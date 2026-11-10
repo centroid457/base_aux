@@ -8,9 +8,13 @@ from .utils import *
 
 from base_aux.clients.m2_manager_1__serial import ClientManager_Serial, ClientSerial
 from base_aux.aux_eq.m4_eq_valid3_derivatives import *
+from base_aux.loggers.m4_print__obj_proc_msg import PrintOPM
 
 from base_aux.clients.m1_client_2__ssh import ClientSsh
 from base_aux.loggers.m3_with_print_waiting import WithPrintWaiting
+
+import ping3
+ping3.EXCEPTIONS = True
 
 
 # ======================================================================================================================
@@ -211,9 +215,13 @@ def _make_dev_3__ssh(address: str) -> Harvest | None:
 
     Отличие от Direct: Direct работает с localhost, где мы уже залогинены.
     """
-    # TODO: ADD pre PING!!!! as step name found
-
     try:
+        if ping3.ping(address, timeout=1):
+            PrintOPM().print_pm("ping", f"SUCCESS {address=}")
+        else:
+            PrintOPM().print_pm("ping", f"FAIL {address=}")
+            return
+
         conn = ClientSsh(
             address=address,
             username="root",
@@ -245,6 +253,12 @@ def _make_dev_4__rssh(address: str) -> Harvest | None:
     vds_password: str = "werSD#$-1"
 
     try:
+        if ping3.ping(vds_address, timeout=1):
+            PrintOPM().print_pm("ping", f"SUCCESS {vds_address=}")
+        else:
+            PrintOPM().print_pm("ping", f"FAIL {vds_address=}")
+            return
+
         conn = ClientSsh(
             address=vds_address,  # MULTITON KEY ID
             port=vds_port,

@@ -21,6 +21,9 @@ from RsInstrument import *
 from base_aux.base_types.m2_info import ObjectInfo
 from base_aux.loggers.m4_print__obj_proc_msg import PrintOPM
 
+import ping3
+ping3.EXCEPTIONS = True
+
 
 # Make sure you have the last version of the RsInstrument
 # RsInstrument.assert_minimum_version('1.53.0')
@@ -55,6 +58,9 @@ class Rth1004:
         """
         self._exc__conn = None
         try:
+            if ping3.ping(self.ip, timeout=1):
+                self._opm.print_pm("ping", f"SUCCESS {self.ip}")
+
             self._opm.print_pm("connect", f"try {self.ip}")
             self._conn = RsInstrument(f'TCPIP::{self.ip}::5025::SOCKET', True, False, 'SelectVisa=socket')
         except Exception as exc:
@@ -213,7 +219,7 @@ def manual():
 # ======================================================================================================================
 def by_oop():
     with Rth1004() as rth1004:
-        pass
+        rth1004
 
 
 # ======================================================================================================================
