@@ -3062,24 +3062,6 @@ def read_csv_and_return_matrix_of_values(csv_path):
     return matrix_of_values
 
 
-def ping(host, return_boolean=True):
-    """ Ping-check for device availability,
-        must work under windows, linux and macOSx
-    """
-    try:
-        output = check_output('ping -n 1 -w 3000 {}'.format(host) if 'win' in system().lower()
-                              else ['ping', '-c 1', '-w 3', host])
-    except Exception as E:
-        logging_and_print_debug("Error while ping {}: '{}' - '{}'".format(
-            host, type(E), E))
-        return False
-
-    if return_boolean:
-        return 'TTL' in str(output).upper()  # if 'TTL' in output -> ping was successful
-    else:
-        return output
-
-
 def execution_statuses(statuses=None):
     """Статус сценария тестирования.
 

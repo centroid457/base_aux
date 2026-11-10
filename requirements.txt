@@ -19,7 +19,7 @@
 # VERSION = (0, 1, 5)   # add plagins pytest-cov/dependency
 # VERSION = (0, 1, 6)   # separate SERVERS block
 # VERSION = (0, 1, 7)   # separate VALIDATION, add pytest-html/dirty-equals
-# VERSION = (0, 1, 8)   # add RsInstrument
+# VERSION = (0, 1, 8)   # add RsInstrument/ping3
 
 # ==========================
 # base ---------------------
@@ -53,6 +53,7 @@ pydantic            #MIT
 gitpython   #BSD3
 docker      #Apache
 psutil      #BSD-3-Clause
+ping3       #MIT
 
 # COMMUNICATE --------------
 pyserial    #BSD3
@@ -60,9 +61,9 @@ pyserial_asyncio    # serial_asyncio
 # aioserial #OSI Approved (MPL-2.0)    =pyserial-asyncio
 smbus2      #MIT/linuxOnly
 telebot     #GPL2
-paramiko
+paramiko    ##GPL2.1
 
-RsInstrument    # VISA for Rohde&Schwarz
+RsInstrument    #MIT  VISA(on Rohde&Schwarz)
 
 # SERVERS -------------------
 Jinja2      #OSI Approved :: BSD License
@@ -75,11 +76,8 @@ uvicorn     #BSD3
 
 # COMMON -------------------
 numpy       #BSD
-
 PyQt5       #GPL3
-
 PyYAML      #MIT
-
 bs4         #MIT
 
 # SPECIAL -------------------
