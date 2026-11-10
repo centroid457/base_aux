@@ -10,31 +10,92 @@ Preconditions:
 - Installed VISA e.g. R&S Visa 5.12.x or newer
 """
 
-from RsInstrument import *  # The RsInstrument package is hosted on pypi.org, see Readme.txt for more details
-import matplotlib.pyplot as plt
+
+# ======================================================================================================================
+from typing import *
 from time import time
+import matplotlib.pyplot as plt
+
+from RsInstrument import *
 
 from base_aux.base_types.m2_info import ObjectInfo
 
 
+# Make sure you have the last version of the RsInstrument
+# RsInstrument.assert_minimum_version('1.53.0')
+
+
+# ======================================================================================================================
 class Rth1004:
-    pass
+    ip: str
+    _conn: RsInstrument
+    _exc__conn: Exception | None = None
 
-    def connect(self):
-        pass
+    # ------------------------------------------------------------------------------------------------------------------
+    def __init__(self, ip: str = f"192.168.75.80"):
+        self.ip = ip
 
-    def disconnect(self):
-        pass
+    # ------------------------------------------------------------------------------------------------------------------
+    def __enter__(self) -> Self | None:
+        if self.connect():
+            return self
 
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.disconnect()
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def connect(self) -> bool:
+        """
+        # rth = RsInstrument('USB0::0x0AAD::0x012F::1317.5000K02/103176::INSTR', True, False)
+        # rth = RsInstrument('TCPIP::192.168.75.80::INSTR', True, False)
+        rth = RsInstrument('TCPIP::192.168.75.80::5025::SOCKET', True, False, 'SelectVisa=socket')
+        """
+        self._exc__conn = None
+        try:
+            print(f"[]")
+            self._conn = RsInstrument(f'TCPIP::{self.ip}::5025::SOCKET', True, False, 'SelectVisa=socket')
+        except Exception as exc:
+            print(f"{exc!r}")
+            self._exc__conn = exc
+            return False
+
+        # EXPLORE ----------------------
+        ObjectInfo(self._conn).print()
+
+        # LOG INTERNAL VALUES ----------
+        print(f"")
+        print(f'{self._conn.idn_string=}')  # 'Rohde&Schwarz,RTH,1317.5000k04/107207,1.80.3.4'
+        print(f'{self._conn.instrument_options=}')  # ['K15']
+        print()
+
+        self.prepare()
+        return True
+
+    def disconnect(self) -> None:
+        self._conn.close()
+
+    def prepare(self) -> None:
+        """
+        GOAL
+        setup values/settings
+        """
+        self._conn.visa_timeout = 6000  # Timeout for VISA Read Operations
+        self._conn.opc_timeout = 3000  # Timeout for opc-synchronised operations
+        self._conn.instrument_status_checking = True  # Error check after each command
+
+        self._conn.clear_status()
+        # rth.reset() # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
+
+    # ------------------------------------------------------------------------------------------------------------------
     def screenshot_save(self):
         pass
 
 
+# ======================================================================================================================
 def main():
     # Make sure you have the last version of the RsInstrument
     # RsInstrument.assert_minimum_version('1.53.0')
     try:
-        # adjust the VISA Resource string to fit your instrument
         # rth = RsInstrument('USB0::0x0AAD::0x012F::1317.5000K02/103176::INSTR', True, False)
         # rth = RsInstrument('TCPIP::192.168.75.80::INSTR', True, False)
         rth = RsInstrument('TCPIP::192.168.75.80::5025::SOCKET', True, False, 'SelectVisa=socket')
@@ -44,18 +105,6 @@ def main():
     except Exception as exc:
         print(f'{exc!r}')
         return
-
-    # PREPARE
-    rth.clear_status()
-    # rth.reset() # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
-
-    # EXPLORE
-    # ObjectInfo(rth).print()
-
-    # INTERNAL VALUES
-    print(f'{rth.idn_string=}')             # 'Rohde&Schwarz,RTH,1317.5000k04/107207,1.80.3.4'
-    print(f'{rth.instrument_options=}')     # ['K15']
-    print()
 
     # REQUESTS ----------------------------------------------------------------------
     # 1=WRITE_STR - нельзя получать значения!!! установка значений! если оно будет - Exception!
@@ -145,6 +194,9 @@ def main():
     rth.close()
 
 
+# ======================================================================================================================
 if __name__ == "__main__":
     main()
 
+
+# ======================================================================================================================

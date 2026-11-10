@@ -11,7 +11,7 @@ from base_aux.privates.m1_privates import *
 from base_aux.alerts.m1_alert0_base import *
 from base_aux.base_types.m2_info import *
 from base_aux.aux_attr.m4_kits import *
-from base_aux.loggers.m1_print import *
+from base_aux.loggers.m1_print_state import *
 
 
 # =====================================================================================================================
