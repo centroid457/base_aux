@@ -19,6 +19,7 @@ import matplotlib.pyplot as plt
 from RsInstrument import *
 
 from base_aux.base_types.m2_info import ObjectInfo
+from base_aux.loggers.m4_print__obj_proc_msg import PrintOPM
 
 
 # Make sure you have the last version of the RsInstrument
@@ -30,10 +31,12 @@ class Rth1004:
     ip: str
     _conn: RsInstrument
     _exc__conn: Exception | None = None
+    _opm: PrintOPM
 
     # ------------------------------------------------------------------------------------------------------------------
     def __init__(self, ip: str = f"192.168.75.80"):
         self.ip = ip
+        self._opm = PrintOPM(self)
 
     # ------------------------------------------------------------------------------------------------------------------
     def __enter__(self) -> Self | None:
@@ -52,27 +55,31 @@ class Rth1004:
         """
         self._exc__conn = None
         try:
-            print(f"[]")
+            self._opm.print_pm("connect", f"try {self.ip}")
             self._conn = RsInstrument(f'TCPIP::{self.ip}::5025::SOCKET', True, False, 'SelectVisa=socket')
         except Exception as exc:
-            print(f"{exc!r}")
+            self._opm.print_pm("connect", f"FAIL {exc!r}")
             self._exc__conn = exc
             return False
 
         # EXPLORE ----------------------
-        ObjectInfo(self._conn).print()
+        # ObjectInfo(self._conn).print()
 
         # LOG INTERNAL VALUES ----------
-        print(f"")
-        print(f'{self._conn.idn_string=}')  # 'Rohde&Schwarz,RTH,1317.5000k04/107207,1.80.3.4'
-        print(f'{self._conn.instrument_options=}')  # ['K15']
+        print()
+        self._opm.print_pm("connect", f"SUCCESS")
+        self._opm.print_pm("connect", f"{self._conn.resource_name=}")       # 'TCPIP::192.168.75.80::5025::SOCKET'
+        self._opm.print_pm("connect", f"{self._conn.idn_string=}")          # 'Rohde&Schwarz,RTH,1317.5000k04/107207,1.80.3.4'
+        self._opm.print_pm("connect", f"{self._conn.instrument_options=}")  # ['K15']
         print()
 
         self.prepare()
         return True
 
     def disconnect(self) -> None:
+        self._opm.print_pm("disconnect", f"try")
         self._conn.close()
+        self._opm.print_pm("disconnect", f"SUCCESS")
 
     def prepare(self) -> None:
         """
@@ -84,15 +91,24 @@ class Rth1004:
         self._conn.instrument_status_checking = True  # Error check after each command
 
         self._conn.clear_status()
-        # rth.reset() # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
+        # self._conn.reset() # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
 
     # ------------------------------------------------------------------------------------------------------------------
     def screenshot_save(self):
-        pass
+        # get screenshot ==========================================================
+        file_path_instr = r'/media/SD/Rohde-Schwarz/RTH/Screenshots/Device_Screenshot.png'
+        # file_path_pc = r'c:\temp\Device_Screenshot.png'
+        file_path_pc = r'-Device_Screenshot.png'
+
+        self._conn.write_str("HCOP:LANG PNG")
+        self._conn.write_str(f"MMEM:NAME '{file_path_instr}'")
+        self._conn.write_str_with_opc("HCOP:IMM")
+        self._conn.read_file_from_instrument_to_pc(file_path_instr, file_path_pc)
+        print(f"screenshot saved {__file__=}/{file_path_pc=}")
 
 
 # ======================================================================================================================
-def main():
+def manual():
     # Make sure you have the last version of the RsInstrument
     # RsInstrument.assert_minimum_version('1.53.0')
     try:
@@ -179,24 +195,30 @@ def main():
     # # plt.show()
     # print()
 
-    # get screenshot ==========================================================
-    file_path_instr = r'/media/SD/Rohde-Schwarz/RTH/Screenshots/Device_Screenshot.png'
-    # file_path_pc = r'c:\temp\Device_Screenshot.png'
-    file_path_pc = r'-Device_Screenshot.png'
-
-    rth.write_str("HCOP:LANG PNG")
-    rth.write_str(f"MMEM:NAME '{file_path_instr}'")
-    rth.write_str_with_opc("HCOP:IMM")
-    rth.read_file_from_instrument_to_pc(file_path_instr, file_path_pc)
-    print(f"screenshot saved {__file__=}/{file_path_pc=}")
+    # # get screenshot ==========================================================
+    # file_path_instr = r'/media/SD/Rohde-Schwarz/RTH/Screenshots/Device_Screenshot.png'
+    # # file_path_pc = r'c:\temp\Device_Screenshot.png'
+    # file_path_pc = r'-Device_Screenshot.png'
+    #
+    # rth.write_str("HCOP:LANG PNG")
+    # rth.write_str(f"MMEM:NAME '{file_path_instr}'")
+    # rth.write_str_with_opc("HCOP:IMM")
+    # rth.read_file_from_instrument_to_pc(file_path_instr, file_path_pc)
+    # print(f"screenshot saved {__file__=}/{file_path_pc=}")
 
     # FINAL ===================================================================
     rth.close()
 
 
 # ======================================================================================================================
+def by_oop():
+    with Rth1004() as rth1004:
+        pass
+
+
+# ======================================================================================================================
 if __name__ == "__main__":
-    main()
+    by_oop()
 
 
 # ======================================================================================================================

@@ -2,10 +2,13 @@ from typing import *
 
 
 # =====================================================================================================================
-class Print_ObjProcessMsg:
+class PrintOPM:
     """
     GOAL
     attempt create specialised standardised print function
+
+    SPECIALLY CREATED FOR
+    Rth1004
     """
     _obj: Any
     name: str
@@ -42,17 +45,17 @@ if __name__ == "__main__":
     class VictimExample:
         pass
 
-    victim = Print_ObjProcessMsg('hello', 'conn')
+    victim = PrintOPM('hello', 'conn')
     victim.print_pm()   # [hello.conn()]
 
-    victim = Print_ObjProcessMsg(None, 'conn')
+    victim = PrintOPM(None, 'conn')
     victim.print_pm()
 
-    victim = Print_ObjProcessMsg(process='conn')
+    victim = PrintOPM(process='conn')
     victim.print_m("start") # [.conn()]start
     victim.print_m("finish")
 
-    victim = Print_ObjProcessMsg(VictimExample())
+    victim = PrintOPM(VictimExample())
     victim.print_m("start") # [VictimExample]start
     victim.print_m("finish")
 
