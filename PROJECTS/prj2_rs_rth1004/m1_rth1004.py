@@ -17,10 +17,22 @@ from time import time
 from base_aux.base_types.m2_info import ObjectInfo
 
 
+class Rth1004:
+    pass
+
+    def connect(self):
+        pass
+
+    def disconnect(self):
+        pass
+
+    def screenshot_save(self):
+        pass
+
+
 def main():
     # Make sure you have the last version of the RsInstrument
     # RsInstrument.assert_minimum_version('1.53.0')
-    rth = None
     try:
         # adjust the VISA Resource string to fit your instrument
         # rth = RsInstrument('USB0::0x0AAD::0x012F::1317.5000K02/103176::INSTR', True, False)
@@ -53,13 +65,14 @@ def main():
     # 2=QUERY - запрос любого значения! если его не будет - Exception!
     print(f'{rth.query('*IDN?')=}')   # Rohde&Schwarz,RTH,1317.5000k04/107207,1.80.3.4
     # print(f'{rth.query("CHAN1:state on")=}')    # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query 'CHAN1:state on' - VISA Timeout error occurred (6000 milliseconds)
+    # print(f'{rth.query('HELLO')=}')   # RsInstrument.Internal.InstrumentErrors.StatusException: 'TCPIP::192.168.75.80::5025::SOCKET': Query 'HELLO' - VISA Timeout error occurred (6000 milliseconds) and ... Instrument error detected: -113,"Undefined header;HELLO"
     print()
 
-    # 3=QUERY_FLOAT -
-    print(f'{rth.query("meas1:result:actual?")=}')
-    print(f'{rth.query_int("meas1:result:actual?")=}')
-    print(f'{rth.query_str("meas1:result:actual?")=}')
-    print(f'{rth.query_float("meas1:result:actual?")=}')
+    # 3=QUERY_STR/INT/FLOAT/
+    print(f'{rth.query("meas1:result:actual?")=}')      # '0'
+    print(f'{rth.query_str("meas1:result:actual?")=}')  # '0'
+    print(f'{rth.query_int("meas1:result:actual?")=}')  # 0
+    print(f'{rth.query_float("meas1:result:actual?")=}')  # 0.0
     print()
 
     # WORK --------------------------------------------------------------------------
@@ -78,52 +91,58 @@ def main():
     print(f'Number of sample points: {rth.query_float("ACQ:POIN?")}')
     print(f'Data capturing elapsed time: {stop - start:.3f}sec')
 
-    # get binary data
-    start = time()
-    rth.write_str("FORMat:DATA INT,16")
-    rth.bin_int_numbers_format = BinIntFormat.Integer16_2bytes
-    rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
-    data_bin = rth.query_bin_or_ascii_int_list("CHAN:DATA?")
+    # # GET DATA ===================================================================
+    # # 1=binary -------------------------------------------------------------------
+    # start = time()
+    # rth.write_str("FORMat:DATA INT,16")
+    # rth.bin_int_numbers_format = BinIntFormat.Integer16_2bytes
+    # rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
+    # data_bin = rth.query_bin_or_ascii_int_list("CHAN:DATA?")
+    #
+    # ch1_scale = rth.query_float("CHAN1:SCAL?")
+    # ch1_offs = rth.query_float("CHAN1:OFFS?")
+    # ch1_pos = rth.query_float("CHAN1:POS?")
+    #
+    # # see RTH manual for details -> Transfer of Waveform Data
+    # factor = ch1_scale * 8 / (255 * 256)
+    # offs = ch1_offs - ch1_pos * ch1_scale
+    # # apply multiplication factor and offset to the raw ADC values
+    # data_bin = [(x * factor + offs) for x in data_bin]
+    #
+    # print(f'Binary waveform transfer elapsed time: {time() - start:.3f}sec')
+    #
+    # plt.title('Binary waveform')
+    # plt.figure(1)
+    # plt.plot(data_bin)
+    #
+    # # 2=ASCII -------------------------------------------------------------------
+    # start = time()
+    # rth.write_str("FORM:DATA ASC")
+    # rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
+    # data_asc = rth.query_bin_or_ascii_float_list("CHAN:DATA?")
+    #
+    # print(f'ASCII waveform transfer elapsed time: {time() - start:.3f}sec')
+    #
+    # plt.title('ASCII waveform')
+    # plt.figure(2)
+    # plt.plot(data_asc)
+    #
+    # # plt.show()
+    # print()
 
-    ch1_scale = rth.query_float("CHAN1:SCAL?")
-    ch1_offs = rth.query_float("CHAN1:OFFS?")
-    ch1_pos = rth.query_float("CHAN1:POS?")
-
-    # see RTH manual for details -> Transfer of Waveform Data
-    factor = ch1_scale * 8 / (255 * 256)
-    offs = ch1_offs - ch1_pos * ch1_scale
-    # apply multiplication factor and offset to the raw ADC values
-    data_bin = [(x * factor + offs) for x in data_bin]
-
-    print(f'Binary waveform transfer elapsed time: {time() - start:.3f}sec')
-
-    plt.figure(1)
-    plt.plot(data_bin)
-    plt.title('Binary waveform')
-
-    # get ASCII data
-    start = time()
-    rth.write_str("FORM:DATA ASC")
-    rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
-    data_asc = rth.query_bin_or_ascii_float_list("CHAN:DATA?")
-
-    print(f'ASCII waveform transfer elapsed time: {time() - start:.3f}sec')
-
-    plt.figure(2)
-    plt.plot(data_asc)
-    plt.title('ASCII waveform')
-
-    # get screenshot
+    # get screenshot ==========================================================
     file_path_instr = r'/media/SD/Rohde-Schwarz/RTH/Screenshots/Device_Screenshot.png'
-    file_path_pc = r'c:\temp\Device_Screenshot.png'
+    # file_path_pc = r'c:\temp\Device_Screenshot.png'
+    file_path_pc = r'-Device_Screenshot.png'
 
     rth.write_str("HCOP:LANG PNG")
     rth.write_str(f"MMEM:NAME '{file_path_instr}'")
     rth.write_str_with_opc("HCOP:IMM")
     rth.read_file_from_instrument_to_pc(file_path_instr, file_path_pc)
+    print(f"screenshot saved {__file__=}/{file_path_pc=}")
 
+    # FINAL ===================================================================
     rth.close()
-    plt.show()
 
 
 if __name__ == "__main__":
