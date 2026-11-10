@@ -19,6 +19,7 @@
 # VERSION = (0, 1, 5)   # add plagins pytest-cov/dependency
 # VERSION = (0, 1, 6)   # separate SERVERS block
 # VERSION = (0, 1, 7)   # separate VALIDATION, add pytest-html/dirty-equals
+# VERSION = (0, 1, 8)   # add RsInstrument
 
 # ==========================
 # base ---------------------
@@ -60,6 +61,8 @@ pyserial_asyncio    # serial_asyncio
 smbus2      #MIT/linuxOnly
 telebot     #GPL2
 paramiko
+
+RsInstrument    # VISA for Rohde&Schwarz
 
 # SERVERS -------------------
 Jinja2      #OSI Approved :: BSD License
