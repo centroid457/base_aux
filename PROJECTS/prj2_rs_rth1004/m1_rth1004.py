@@ -31,6 +31,7 @@ ping3.EXCEPTIONS = True
 
 # ======================================================================================================================
 class Rth1004:
+    DIR_PYTEST: str = "/media/SD/pytest/"
     ip: str
     _conn: RsInstrument
     _exc__conn: Exception | None = None
@@ -83,9 +84,11 @@ class Rth1004:
         return True
 
     def disconnect(self) -> None:
+        print()
         self._opm.print_pm("disconnect", f"try")
         self._conn.close()
         self._opm.print_pm("disconnect", f"SUCCESS")
+        print()
 
     def prepare(self) -> None:
         """
@@ -100,17 +103,60 @@ class Rth1004:
         # self._conn.reset() # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
 
     # ------------------------------------------------------------------------------------------------------------------
-    def screenshot_save(self):
-        # get screenshot ==========================================================
-        file_path_instr = r'/media/SD/Rohde-Schwarz/RTH/Screenshots/Device_Screenshot.png'
-        # file_path_pc = r'c:\temp\Device_Screenshot.png'
-        file_path_pc = r'-Device_Screenshot.png'
+    def screenshot_save(self, target: str = r'-rth1004screenshot.png') -> None:
+        # file_path_instr = r'/media/SD/Rohde-Schwarz/RTH/Screenshots/pyScreen.png'
+        source = rf'{self.DIR_PYTEST}screen.png'
 
-        self._conn.write_str("HCOP:LANG PNG")
-        self._conn.write_str(f"MMEM:NAME '{file_path_instr}'")
-        self._conn.write_str_with_opc("HCOP:IMM")
-        self._conn.read_file_from_instrument_to_pc(file_path_instr, file_path_pc)
-        print(f"screenshot saved {__file__=}/{file_path_pc=}")
+        # self._conn.write_str("HCOPy:LANGuage PNG")  # [PNG (def) | JPG | BMP]
+        self._conn.write_str(f"MMEMory:NAME '{source}'")
+        self._conn.write_str_with_opc("HCOPy:IMMediate")
+        self.file_download(source, target)
+        self._opm.print_pm("screenshot", f"SUCCESS {__file__=}/{target=}")
+
+    def file_download(self, source: str, target: str) -> bool | None:
+        """
+        GOAL
+        download any file from instrument to PC
+        """
+        # file_path_pc = r'c:\temp\Device_Screenshot.png'
+        self._conn.read_file_from_instrument_to_pc(source, target)
+        return
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def cmd__set_param(self, cmd: str) -> bool | None | NoReturn:
+        """
+        GOAL
+        sent ony cmd with NOT expecting response
+        if response - Exception
+
+        "meas1:result:actual?"
+        """
+        try:
+            response = self._conn.write_str(cmd)
+            response = True if response is None else response
+            self._opm.print_pm("cmd__set_param", f"{cmd}--->{response}")
+            return True
+        except Exception as exc:
+            self._opm.print_pm("cmd__set_param", f"INCORRECT USAGE {cmd=}/{exc!r}")
+            raise exc
+
+    def cmd__query_value(self, cmd: str) -> str | None | NoReturn:
+        """
+        GOAL
+        sent ony cmd with expecting response
+        if no response - Exception
+
+        "meas1:result:actual?"
+        """
+        try:
+            response = self._conn.query_str(cmd)
+            # /media/SD/pytest/screen.png /'/media/SD/pytest/screen.png\x00'
+            response = response.strip('\x00')
+            self._opm.print_pm("cmd__query_value", f"{cmd}--->{response}")
+            return response
+        except Exception as exc:
+            self._opm.print_pm("cmd__query_value", f"INCORRECT USAGE {cmd=}/{exc!r}")
+            raise exc
 
 
 # ======================================================================================================================
@@ -162,55 +208,43 @@ def manual():
     print(f'Number of sample points: {rth.query_float("ACQ:POIN?")}')
     print(f'Data capturing elapsed time: {stop - start:.3f}sec')
 
-    # # GET DATA ===================================================================
-    # # 1=binary -------------------------------------------------------------------
-    # start = time()
-    # rth.write_str("FORMat:DATA INT,16")
-    # rth.bin_int_numbers_format = BinIntFormat.Integer16_2bytes
-    # rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
-    # data_bin = rth.query_bin_or_ascii_int_list("CHAN:DATA?")
-    #
-    # ch1_scale = rth.query_float("CHAN1:SCAL?")
-    # ch1_offs = rth.query_float("CHAN1:OFFS?")
-    # ch1_pos = rth.query_float("CHAN1:POS?")
-    #
-    # # see RTH manual for details -> Transfer of Waveform Data
-    # factor = ch1_scale * 8 / (255 * 256)
-    # offs = ch1_offs - ch1_pos * ch1_scale
-    # # apply multiplication factor and offset to the raw ADC values
-    # data_bin = [(x * factor + offs) for x in data_bin]
-    #
-    # print(f'Binary waveform transfer elapsed time: {time() - start:.3f}sec')
-    #
-    # plt.title('Binary waveform')
-    # plt.figure(1)
-    # plt.plot(data_bin)
-    #
-    # # 2=ASCII -------------------------------------------------------------------
-    # start = time()
-    # rth.write_str("FORM:DATA ASC")
-    # rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
-    # data_asc = rth.query_bin_or_ascii_float_list("CHAN:DATA?")
-    #
-    # print(f'ASCII waveform transfer elapsed time: {time() - start:.3f}sec')
-    #
-    # plt.title('ASCII waveform')
-    # plt.figure(2)
-    # plt.plot(data_asc)
-    #
-    # # plt.show()
-    # print()
+    # GET DATA ===================================================================
+    # 1=binary -------------------------------------------------------------------
+    start = time()
+    rth.write_str("FORMat:DATA INT,16")
+    rth.bin_int_numbers_format = BinIntFormat.Integer16_2bytes
+    rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
+    data_bin = rth.query_bin_or_ascii_int_list("CHAN:DATA?")
 
-    # # get screenshot ==========================================================
-    # file_path_instr = r'/media/SD/Rohde-Schwarz/RTH/Screenshots/Device_Screenshot.png'
-    # # file_path_pc = r'c:\temp\Device_Screenshot.png'
-    # file_path_pc = r'-Device_Screenshot.png'
-    #
-    # rth.write_str("HCOP:LANG PNG")
-    # rth.write_str(f"MMEM:NAME '{file_path_instr}'")
-    # rth.write_str_with_opc("HCOP:IMM")
-    # rth.read_file_from_instrument_to_pc(file_path_instr, file_path_pc)
-    # print(f"screenshot saved {__file__=}/{file_path_pc=}")
+    ch1_scale = rth.query_float("CHAN1:SCAL?")
+    ch1_offs = rth.query_float("CHAN1:OFFS?")
+    ch1_pos = rth.query_float("CHAN1:POS?")
+
+    # see RTH manual for details -> Transfer of Waveform Data
+    factor = ch1_scale * 8 / (255 * 256)
+    offs = ch1_offs - ch1_pos * ch1_scale
+    # apply multiplication factor and offset to the raw ADC values
+    data_bin = [(x * factor + offs) for x in data_bin]
+
+    print(f'Binary waveform transfer elapsed time: {time() - start:.3f}sec')
+
+    plt.title('Binary waveform')
+    plt.figure(1)
+    plt.plot(data_bin)
+
+    # 2=ASCII -------------------------------------------------------------------
+    start = time()
+    rth.write_str("FORM:DATA ASC")
+    rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
+    data_asc = rth.query_bin_or_ascii_float_list("CHAN:DATA?")
+
+    print(f'ASCII waveform transfer elapsed time: {time() - start:.3f}sec')
+
+    plt.title('ASCII waveform')
+    plt.figure(2)
+    plt.plot(data_asc)
+
+    # plt.show()
 
     # FINAL ===================================================================
     rth.close()
@@ -219,7 +253,11 @@ def manual():
 # ======================================================================================================================
 def by_oop():
     with Rth1004() as rth1004:
-        rth1004
+        # rth1004.screenshot_save()
+        rth1004.cmd__set_param("chan1:state on")
+        rth1004.cmd__query_value("chan1:state?")
+        rth1004.cmd__set_param("chan1:state off")
+        rth1004.cmd__query_value("chan1:state?")
 
 
 # ======================================================================================================================
