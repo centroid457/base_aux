@@ -123,7 +123,7 @@ class Rth1004:
         return
 
     # ------------------------------------------------------------------------------------------------------------------
-    def cmd__set_param(self, cmd: str) -> bool | None | NoReturn:
+    def cmd__setup(self, cmd: str) -> bool | NoReturn:
         """
         GOAL
         sent ony cmd with NOT expecting response
@@ -158,6 +158,44 @@ class Rth1004:
             self._opm.print_pm("cmd__query_value", f"INCORRECT USAGE {cmd=}/{exc!r}")
             raise exc
 
+    def cmd__query_array(self, channel: int | None = 1, plot: bool = None) -> list[str | float]:
+        # Initiate a single acquisition and wait for it to finish
+        # self._conn.write_str_with_opc("SINGle", 20000)
+
+        # Query array of floats in ASCII format
+        # t = time()
+        # waveform = self._conn.query_bin_or_ascii_float_list(f'FORM ASC;:CHAN{channel}:DATA?')
+        # print(f'Instrument returned {len(waveform)} points, query duration {time() - t:.3f} secs')
+        # print(f"{waveform=}")
+        # return waveform
+
+        # ASCII -------------------------------------------------------------------
+        start = time()
+        self.cmd__setup("FORM:DATA ASC")        # ascii
+        self._conn.data_chunk_size = 100000     # transfer in blocks of 100k bytes (default)
+
+        cmd = f"CHAN:DATA?" if channel is None else f"CHAN{channel}:DATA?"
+        try:
+            result = self._conn.query_bin_or_ascii_float_list(cmd)
+        except Exception as exc:
+            self._opm.print_pm("cmd__query_array", f"wrong CHANNEL? {cmd=}/{exc!r}")
+            result = []
+
+        self._opm.print_pm("cmd__query_array", f"{time() - start:.3f}sec/{len(result)=}/{result[:10]}...")
+
+        # --------------------------------------------------------------------------
+        if plot:
+            self.plot(result, f"{channel=}")
+        return result
+
+    def plot(self, data: list, name: str = None) -> None:
+        if not data:
+            return
+        plt.title(name or "NoName")
+        plt.figure()
+        plt.plot(data)
+        plt.show()
+
 
 # ======================================================================================================================
 def manual():
@@ -174,76 +212,77 @@ def manual():
         print(f'{exc!r}')
         return
 
-    # REQUESTS ----------------------------------------------------------------------
-    # 1=WRITE_STR - нельзя получать значения!!! установка значений! если оно будет - Exception!
-    print(f'{rth.write_str("CHAN1:state on")=}')    # None
-    # print(f'{rth.write_str("*IDN?")=}')     # ValueError: invalid literal for int() with base 10: 'Rohde&Schwarz,RTH,1317.5000k04/107207,1.80.3.4'
+    # # REQUESTS ----------------------------------------------------------------------
+    # # 1=WRITE_STR - нельзя получать значения!!! установка значений! если оно будет - Exception!
+    # print(f'{rth.write_str("CHAN1:state on")=}')    # None
+    # # print(f'{rth.write_str("*IDN?")=}')     # ValueError: invalid literal for int() with base 10: 'Rohde&Schwarz,RTH,1317.5000k04/107207,1.80.3.4'
+    #
+    # # 2=QUERY - запрос любого значения! если его не будет - Exception!
+    # print(f'{rth.query('*IDN?')=}')   # Rohde&Schwarz,RTH,1317.5000k04/107207,1.80.3.4
+    # # print(f'{rth.query("CHAN1:state on")=}')    # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query 'CHAN1:state on' - VISA Timeout error occurred (6000 milliseconds)
+    # # print(f'{rth.query('HELLO')=}')   # RsInstrument.Internal.InstrumentErrors.StatusException: 'TCPIP::192.168.75.80::5025::SOCKET': Query 'HELLO' - VISA Timeout error occurred (6000 milliseconds) and ... Instrument error detected: -113,"Undefined header;HELLO"
+    # print()
+    #
+    # # 3=QUERY_STR/INT/FLOAT/
+    # print(f'{rth.query("meas1:result:actual?")=}')      # '0'
+    # print(f'{rth.query_str("meas1:result:actual?")=}')  # '0'
+    # print(f'{rth.query_int("meas1:result:actual?")=}')  # 0
+    # print(f'{rth.query_float("meas1:result:actual?")=}')  # 0.0
+    # print()
 
-    # 2=QUERY - запрос любого значения! если его не будет - Exception!
-    print(f'{rth.query('*IDN?')=}')   # Rohde&Schwarz,RTH,1317.5000k04/107207,1.80.3.4
-    # print(f'{rth.query("CHAN1:state on")=}')    # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query 'CHAN1:state on' - VISA Timeout error occurred (6000 milliseconds)
-    # print(f'{rth.query('HELLO')=}')   # RsInstrument.Internal.InstrumentErrors.StatusException: 'TCPIP::192.168.75.80::5025::SOCKET': Query 'HELLO' - VISA Timeout error occurred (6000 milliseconds) and ... Instrument error detected: -113,"Undefined header;HELLO"
-    print()
-
-    # 3=QUERY_STR/INT/FLOAT/
-    print(f'{rth.query("meas1:result:actual?")=}')      # '0'
-    print(f'{rth.query_str("meas1:result:actual?")=}')  # '0'
-    print(f'{rth.query_int("meas1:result:actual?")=}')  # 0
-    print(f'{rth.query_float("meas1:result:actual?")=}')  # 0.0
-    print()
-
-    # WORK --------------------------------------------------------------------------
-    # basic settings - to test with RTH probe compensation signal
-    rth.write_str("TIM:SCAL 0.001")
-    rth.write_str("ACQ:WAV FULL")  # relevant if time scale is ≥50 ms/div
-    # rth.write_str("CHAN1:SCAL 0.02")    # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
-    # rth.write_str("CHAN1:POS -2.5")       # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
-    # rth.write_str("TRIG:LEV1:VAL 0.05")   # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
-
-    # rth.write_str("TRIG:MODE SING")   # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
-    start = time()
-    # rth.write_str_with_opc("RUN")
-    stop = time()
-    print('RTH triggered, capturing data ...')
-    print(f'Number of sample points: {rth.query_float("ACQ:POIN?")}')
-    print(f'Data capturing elapsed time: {stop - start:.3f}sec')
+    # # WORK --------------------------------------------------------------------------
+    # # basic settings - to test with RTH probe compensation signal
+    # rth.write_str("TIM:SCAL 0.001")
+    # rth.write_str("ACQ:WAV FULL")  # relevant if time scale is ≥50 ms/div
+    # # rth.write_str("CHAN1:SCAL 0.02")    # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
+    # # rth.write_str("CHAN1:POS -2.5")       # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
+    # # rth.write_str("TRIG:LEV1:VAL 0.05")   # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
+    #
+    # # rth.write_str("TRIG:MODE SING")   # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
+    # start = time()
+    # # rth.write_str_with_opc("RUN")
+    # stop = time()
+    # print('RTH triggered, capturing data ...')
+    # print(f'Number of sample points: {rth.query_float("ACQ:POIN?")}')
+    # print(f'Data capturing elapsed time: {stop - start:.3f}sec')
 
     # GET DATA ===================================================================
-    # 1=binary -------------------------------------------------------------------
-    start = time()
-    rth.write_str("FORMat:DATA INT,16")
-    rth.bin_int_numbers_format = BinIntFormat.Integer16_2bytes
-    rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
-    data_bin = rth.query_bin_or_ascii_int_list("CHAN:DATA?")
-
-    ch1_scale = rth.query_float("CHAN1:SCAL?")
-    ch1_offs = rth.query_float("CHAN1:OFFS?")
-    ch1_pos = rth.query_float("CHAN1:POS?")
-
-    # see RTH manual for details -> Transfer of Waveform Data
-    factor = ch1_scale * 8 / (255 * 256)
-    offs = ch1_offs - ch1_pos * ch1_scale
-    # apply multiplication factor and offset to the raw ADC values
-    data_bin = [(x * factor + offs) for x in data_bin]
-
-    print(f'Binary waveform transfer elapsed time: {time() - start:.3f}sec')
-
-    plt.title('Binary waveform')
-    plt.figure(1)
-    plt.plot(data_bin)
+    # # 1=binary -------------------------------------------------------------------
+    # start = time()
+    # rth.write_str("FORMat:DATA INT,16")
+    # rth.bin_int_numbers_format = BinIntFormat.Integer16_2bytes
+    # rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
+    # data_bin = rth.query_bin_or_ascii_int_list("CHAN:DATA?")
+    # print(f"{data_bin=}")
+    #
+    # # ch1_scale = rth.query_float("CHAN1:SCAL?")
+    # # ch1_offs = rth.query_float("CHAN1:OFFS?")
+    # # ch1_pos = rth.query_float("CHAN1:POS?")
+    # #
+    # # # see RTH manual for details -> Transfer of Waveform Data
+    # # factor = ch1_scale * 8 / (255 * 256)
+    # # offs = ch1_offs - ch1_pos * ch1_scale
+    # # # apply multiplication factor and offset to the raw ADC values
+    # # data_bin = [(x * factor + offs) for x in data_bin]
+    #
+    # print(f'Binary waveform transfer elapsed time: {time() - start:.3f}sec')
+    #
+    # plt.title('Binary waveform')
+    # plt.figure(1)
+    # plt.plot(data_bin)
 
     # 2=ASCII -------------------------------------------------------------------
-    start = time()
-    rth.write_str("FORM:DATA ASC")
-    rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
-    data_asc = rth.query_bin_or_ascii_float_list("CHAN:DATA?")
-
-    print(f'ASCII waveform transfer elapsed time: {time() - start:.3f}sec')
-
-    plt.title('ASCII waveform')
-    plt.figure(2)
-    plt.plot(data_asc)
-
+    # start = time()
+    # rth.write_str("FORM:DATA ASC")  # ascii
+    # rth.data_chunk_size = 100000  # transfer in blocks of 100k bytes (default)
+    # data_asc = rth.query_bin_or_ascii_float_list("CHAN:DATA?")
+    # print(f"{data_asc=}")
+    #
+    # print(f'ASCII waveform transfer elapsed time: {time() - start:.3f}sec')
+    #
+    # plt.title('ASCII waveform')
+    # plt.figure(2)
+    # plt.plot(data_asc)
     # plt.show()
 
     # FINAL ===================================================================
@@ -253,16 +292,23 @@ def manual():
 # ======================================================================================================================
 def by_oop():
     with Rth1004() as rth1004:
+
         # rth1004.screenshot_save()
-        rth1004.cmd__set_param("chan1:state on")
-        rth1004.cmd__query_value("chan1:state?")
-        rth1004.cmd__set_param("chan1:state off")
-        rth1004.cmd__query_value("chan1:state?")
+
+        # rth1004.cmd__set_param("chan1:state on")
+        # rth1004.cmd__query_value("chan1:state?")
+        # rth1004.cmd__set_param("chan1:state off")
+        # rth1004.cmd__query_value("chan1:state?")
+
+        rth1004.cmd__query_array(1, plot=True)
+        rth1004.cmd__query_array(2, plot=True)
+        rth1004.cmd__query_array(3, plot=True)
 
 
 # ======================================================================================================================
 if __name__ == "__main__":
     by_oop()
+    # manual()
 
 
 # ======================================================================================================================
