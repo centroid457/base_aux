@@ -100,7 +100,10 @@ class Rth1004:
         self._conn.instrument_status_checking = True  # Error check after each command
 
         self._conn.clear_status()
-        # self._conn.reset() # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
+
+        # RST - не всегда это нужно! use manually!
+        # self._conn.reset()    # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
+        # self.call__rst()
 
     # ------------------------------------------------------------------------------------------------------------------
     def screenshot_save(self, target: str = r'-rth1004screenshot.png') -> None:
@@ -123,7 +126,7 @@ class Rth1004:
         return
 
     # ------------------------------------------------------------------------------------------------------------------
-    def cmd__setup(self, cmd: str) -> bool | NoReturn:
+    def cmd__setup(self, *cmds: str) -> bool:
         """
         GOAL
         sent ony cmd with NOT expecting response
@@ -131,16 +134,20 @@ class Rth1004:
 
         "meas1:result:actual?"
         """
-        try:
-            response = self._conn.write_str(cmd)
-            response = True if response is None else response
-            self._opm.print_pm("cmd__set_param", f"{cmd}--->{response}")
-            return True
-        except Exception as exc:
-            self._opm.print_pm("cmd__set_param", f"INCORRECT USAGE {cmd=}/{exc!r}")
-            raise exc
+        for cmd in cmds:
+            if not cmd:
+                continue
+            try:
+                response = self._conn.write_str(cmd)
+                response = True if response is None else response
+                self._opm.print_pm("cmd__set_param", f"{cmd}--->{response}")
+            except Exception as exc:
+                self._opm.print_pm("cmd__set_param", f"INCORRECT USAGE {cmd=}/{exc!r}")
+                return False
 
-    def cmd__query_value(self, cmd: str) -> str | None | NoReturn:
+        return True
+
+    def cmd__query_value(self, cmd: str) -> str | None:
         """
         GOAL
         sent ony cmd with expecting response
@@ -152,13 +159,16 @@ class Rth1004:
             response = self._conn.query_str(cmd)
             # /media/SD/pytest/screen.png /'/media/SD/pytest/screen.png\x00'
             response = response.strip('\x00')
-            self._opm.print_pm("cmd__query_value", f"{cmd}--->{response}")
+            self._opm.print_pm("cmd__query_value", f"SUCCESS {cmd}--->{response}")
             return response
         except Exception as exc:
-            self._opm.print_pm("cmd__query_value", f"INCORRECT USAGE {cmd=}/{exc!r}")
-            raise exc
+            self._opm.print_pm("cmd__query_value", f"FAIL {cmd=}/{exc!r}")
+            return
 
     def cmd__query_array(self, channel: int | None = 1, plot: bool = None) -> list[str | float]:
+        """
+        if wait trigger - then no data!
+        """
         # Initiate a single acquisition and wait for it to finish
         # self._conn.write_str_with_opc("SINGle", 20000)
 
@@ -178,7 +188,7 @@ class Rth1004:
         try:
             result = self._conn.query_bin_or_ascii_float_list(cmd)
         except Exception as exc:
-            self._opm.print_pm("cmd__query_array", f"wrong CHANNEL? {cmd=}/{exc!r}")
+            self._opm.print_pm("cmd__query_array", f"wrong CHANNEL or no data? {cmd=}/{exc!r}")
             result = []
 
         self._opm.print_pm("cmd__query_array", f"{time() - start:.3f}sec/{len(result)=}/{result[:10]}...")
@@ -189,12 +199,47 @@ class Rth1004:
         return result
 
     def plot(self, data: list, name: str = None) -> None:
+        # FIXME use object!
         if not data:
             return
         plt.title(name or "NoName")
         plt.figure()
         plt.plot(data)
         plt.show()
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def call__rst(self) -> bool:
+        return self.cmd__setup("*RST")
+
+    def call__autoscale(self) -> bool:
+        """
+        GOAL
+        1. reset trigger!!! DANGER!!!
+        2. autoscale screen
+        """
+        return self.cmd__setup("AUToscale")
+
+    def call__trigger(self, level: float, channel: int | None = None) -> bool:
+        """
+        GOAL
+
+        ПРОВЕРКА СРАБОТКИ ТРИГГЕРА - получение ARRAY непустого!!!
+        """
+        cmds = [
+            # default -----------------------
+            f"trig:source C{channel}" if channel else None,
+            # # "trig:hold:mode OFF",
+
+            # new ---------------------------
+            "trig:type EDGE",
+            "trig:edge:slope EITH",
+            f"trig:lev1:val {level}",
+
+            # RUN ---------------------------
+            # f"RUN",       # DONT CALL HERE!!! it is started already!!!
+            "trig:mode SINGle",     # СРАЗУ СТАРТУЕТ RUN - ИМЕННО ОТ ЭТОЙ КОМАНДЫ!!! если после нее еще раз запустить RUN - будет ошибка!!!
+        ]
+        return self.cmd__setup(*cmds)
 
 
 # ======================================================================================================================
@@ -214,6 +259,7 @@ def manual():
 
     # # REQUESTS ----------------------------------------------------------------------
     # # 1=WRITE_STR - нельзя получать значения!!! установка значений! если оно будет - Exception!
+    # print(f'{rth.write("CHAN1:state on")=}')    # ????????
     # print(f'{rth.write_str("CHAN1:state on")=}')    # None
     # # print(f'{rth.write_str("*IDN?")=}')     # ValueError: invalid literal for int() with base 10: 'Rohde&Schwarz,RTH,1317.5000k04/107207,1.80.3.4'
     #
@@ -292,7 +338,6 @@ def manual():
 # ======================================================================================================================
 def by_oop():
     with Rth1004() as rth1004:
-
         # rth1004.screenshot_save()
 
         # rth1004.cmd__set_param("chan1:state on")
@@ -300,9 +345,15 @@ def by_oop():
         # rth1004.cmd__set_param("chan1:state off")
         # rth1004.cmd__query_value("chan1:state?")
 
+        # rth1004.cmd__query_array(1, plot=True)
+        # rth1004.cmd__query_array(2, plot=True)
+        # rth1004.cmd__query_array(3, plot=True)
+
+        rth1004.call__autoscale()
+        rth1004.call__trigger(4)
         rth1004.cmd__query_array(1, plot=True)
-        rth1004.cmd__query_array(2, plot=True)
-        rth1004.cmd__query_array(3, plot=True)
+        input()
+        rth1004.cmd__query_array(1, plot=True)
 
 
 # ======================================================================================================================
