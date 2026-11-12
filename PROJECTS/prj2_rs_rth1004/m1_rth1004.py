@@ -13,7 +13,7 @@ Preconditions:
 
 # ======================================================================================================================
 from typing import *
-from time import time
+from time import time, sleep
 import matplotlib.pyplot as plt
 
 from RsInstrument import *
@@ -22,6 +22,7 @@ from base_aux.base_types.m2_info import ObjectInfo
 from base_aux.loggers.m4_print__obj_proc_msg import PrintOPM
 
 import pytest
+from random import randint
 
 import ping3
 ping3.EXCEPTIONS = True
@@ -82,7 +83,7 @@ class Rth1004:
         self._opm.print_pm("connect", f"{self._conn.instrument_options=}")  # ['K15']
         print()
 
-        self.prepare()
+        self.setup()
         return True
 
     def disconnect(self) -> None:
@@ -92,7 +93,8 @@ class Rth1004:
         self._opm.print_pm("disconnect", f"SUCCESS")
         print()
 
-    def prepare(self) -> None:
+    # ------------------------------------------------------------------------------------------------------------------
+    def setup(self) -> bool:
         """
         GOAL
         setup values/settings
@@ -106,6 +108,8 @@ class Rth1004:
         # RST - не всегда это нужно! use manually!
         # self._conn.reset()    # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
         # self.call__rst()
+
+        return True
 
     # ------------------------------------------------------------------------------------------------------------------
     def screenshot_save(self, target: str = r'-rth1004screenshot.png') -> None:
@@ -243,9 +247,45 @@ class Rth1004:
         ]
         return self.cmd__setup(*cmds)
 
+    # ------------------------------------------------------------------------------------------------------------------
+    def meas_set(self, index: int = 1, channel: int = 1, mtype: str = "DC", msleep: float = 1) -> bool:
+        cmds = [
+            f"MEAS{index}:ENABle ON",
+            f"MEAS{index}:SOURce C{channel}",
+
+            f"MEAS{index}:TYPE {mtype}",
+                # MIN
+                # MAX
+                # DC - mean value
+
+            # MODE
+
+        ]
+        result = self.cmd__setup(*cmds)
+
+        # SLEEP - otherwise if read MEAS accuses right after setup - timeout error!!!
+        if msleep:
+            sleep(msleep)
+
+        return result
+
+    def meas_get(self, index: int = 1) -> float | None:
+        """
+        NOTE
+        после триггера - значение считывается то что было вычислено на точке сработки триггера!!!
+        и пока не сделаешь Autoscale - оно так и останется его отображать!!!
+        """
+        value = self.cmd__query_value(f"MEAS{index}:RESult:ACTual?")
+        if value is None:
+            return
+
+        return float(value)
+
+
+
 
 # ======================================================================================================================
-def explore_1():
+def test__manual():
     # Make sure you have the last version of the RsInstrument
     # RsInstrument.assert_minimum_version('1.53.0')
     try:
@@ -372,8 +412,6 @@ def test__array(rth1004):
 
 
 def test__trigger(rth1004, uart):
-    from random import randint
-
     rth1004.call__autoscale()
     rth1004.call__trigger(4)
     rth1004.cmd__query_array(1, plot=True)
@@ -381,10 +419,34 @@ def test__trigger(rth1004, uart):
     rth1004.cmd__query_array(1, plot=True)
 
 
-# ======================================================================================================================
-# if __name__ == "__main__":
-#     by_oop()
-#     # manual()
+def test__meas(rth1004, uart):
+    rth1004.call__autoscale()
+    rth1004.meas_set()
+    rth1004.meas_get()
+
+    rth1004.call__trigger(3)
+    rth1004.meas_get()
+    rth1004.cmd__query_array(1, plot=True)
+    rth1004.meas_get()
+    uart.write_read(f"_{randint(100, 999)}rand")
+    rth1004.meas_get()
+    rth1004.cmd__query_array(1, plot=True)
+    rth1004.meas_get()
+
+
+def test__cursor(rth1004, uart):
+    rth1004.call__autoscale()
+    rth1004.meas_set()
+    rth1004.meas_get()
+
+    rth1004.call__trigger(3)
+    rth1004.meas_get()
+    rth1004.cmd__query_array(1, plot=True)
+    rth1004.meas_get()
+    uart.write_read(f"_{randint(100, 999)}rand")
+    rth1004.meas_get()
+    rth1004.cmd__query_array(1, plot=True)
+    rth1004.meas_get()
 
 
 # ======================================================================================================================
