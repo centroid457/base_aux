@@ -114,6 +114,12 @@ class Rth1004:
         return True
 
     def setup_scale(self, xtime: float = None, y: float = None) -> bool:
+        """
+        KEEP CAREFULL - not all scale could be TRIGGERED!
+        UART
+            0.01 - missed!
+            0.001 - good!
+        """
         result = True
         if xtime:
             self.cmd__query_value(f"TIMebase:SCALe?")
@@ -499,7 +505,7 @@ def test_6__cursor(rth1004, uart):
     rth1004.call__trigger(2)
     rth1004.meas_get()
     rth1004.cursor_get()
-    rth1004.cmd__query_array(1, plot=True)
+    # rth1004.cmd__query_array(1, plot=True)
     rth1004.meas_get()
     rth1004.cursor_get()
     uart.write_read(f"_{randint(100, 999)}rand")
