@@ -105,11 +105,23 @@ class Rth1004:
 
         self._conn.clear_status()
 
-        # RST - не всегда это нужно! use manually!
+        self.cmd__setup("OP:MODE YT")
+
+        # RST - не всегда это нужно! use manually! нужно только для PRODUCTION!!!
         # self._conn.reset()    # RsInstrument.Internal.InstrumentErrors.TimeoutException: Query '*STB?'
         # self.call__rst()
 
         return True
+
+    def setup_scale(self, xtime: float = None, y: float = None) -> bool:
+        result = True
+        if xtime:
+            self.cmd__query_value(f"TIMebase:SCALe?")
+            result &= self.cmd__setup(f"TIMebase:SCALe {xtime}")
+        if y:
+            pass    # FIXME: FINISH
+
+        return result
 
     # ------------------------------------------------------------------------------------------------------------------
     def screenshot_save(self, target: str = r'-rth1004screenshot.png') -> None:
@@ -281,7 +293,39 @@ class Rth1004:
 
         return float(value)
 
+    # ------------------------------------------------------------------------------------------------------------------
+    def cursor_set(self, index: int = 1, channel: int = 1, mtype: str = "DC", msleep: float = 1) -> bool:
+        cmds = [
+            f"CURSor:STATe ON",             # all!!!
+            f"CURSor:FUNCtion MEASure",     # обязательно чтобы можно было использовать MEAS TYPE
+            f"CURSor:SOURce C{channel}",
 
+            f"CURSor:MEASurement{index}:TYPE {mtype}",
+                # MIN
+                # MAX
+                # DC - mean value
+
+            # MODE
+        ]
+        result = self.cmd__setup(*cmds)
+
+        # SLEEP - otherwise if read MEAS accuses right after setup - timeout error!!!
+        if msleep:
+            sleep(msleep)
+
+        return result
+
+    def cursor_get(self, index: int = 1) -> float | None:
+        """
+        NOTE
+        после триггера - значение считывается то что было вычислено на точке сработки триггера!!!
+        и пока не сделаешь Autoscale - оно так и останется его отображать!!!
+        """
+        value = self.cmd__query_value(f"CURSor:MEAS{index}:RESult:ACTual?")
+        if value is None:
+            return
+
+        return float(value)
 
 
 # ======================================================================================================================
@@ -394,52 +438,45 @@ def uart() -> 'SerialClient_FirstFree':
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-def test__screenshot(rth1004):
+def test_1__screenshot(rth1004):
     rth1004.screenshot_save()
 
 
-def test__chan_state(rth1004):
+def test_2__chan_state(rth1004):
     rth1004.cmd__setup("chan1:state on")
     rth1004.cmd__query_value("chan1:state?")
     rth1004.cmd__setup("chan1:state off")
     rth1004.cmd__query_value("chan1:state?")
 
 
-def test__array(rth1004):
+def test_3__array(rth1004):
     rth1004.cmd__query_array(1, plot=True)
     rth1004.cmd__query_array(2, plot=True)
     rth1004.cmd__query_array(3, plot=True)
 
 
-def test__trigger(rth1004, uart):
+def test_4__trigger(rth1004, uart):
     rth1004.call__autoscale()
-    rth1004.call__trigger(4)
+    rth1004.call__trigger(2)
     rth1004.cmd__query_array(1, plot=True)
     uart.write_read(f"_{randint(100, 999)}rand")
     rth1004.cmd__query_array(1, plot=True)
 
-
-def test__meas(rth1004, uart):
+def test_4__trigger_value(rth1004, uart):
     rth1004.call__autoscale()
-    rth1004.meas_set()
-    rth1004.meas_get()
+    rth1004.setup_scale(0.001)
 
-    rth1004.call__trigger(3)
-    rth1004.meas_get()
+    rth1004.call__trigger(2)
+    uart.write_read(f"qr12")
     rth1004.cmd__query_array(1, plot=True)
-    rth1004.meas_get()
-    uart.write_read(f"_{randint(100, 999)}rand")
-    rth1004.meas_get()
-    rth1004.cmd__query_array(1, plot=True)
-    rth1004.meas_get()
 
 
-def test__cursor(rth1004, uart):
+def test_5__meas(rth1004, uart):
     rth1004.call__autoscale()
     rth1004.meas_set()
     rth1004.meas_get()
 
-    rth1004.call__trigger(3)
+    rth1004.call__trigger(2)
     rth1004.meas_get()
     rth1004.cmd__query_array(1, plot=True)
     rth1004.meas_get()
@@ -447,6 +484,30 @@ def test__cursor(rth1004, uart):
     rth1004.meas_get()
     rth1004.cmd__query_array(1, plot=True)
     rth1004.meas_get()
+
+
+def test_6__cursor(rth1004, uart):
+    rth1004.call__autoscale()
+    rth1004.setup_scale(0.001)
+
+    rth1004.meas_set()
+    rth1004.cursor_set()
+
+    rth1004.meas_get()
+    rth1004.cursor_get()
+
+    rth1004.call__trigger(2)
+    rth1004.meas_get()
+    rth1004.cursor_get()
+    rth1004.cmd__query_array(1, plot=True)
+    rth1004.meas_get()
+    rth1004.cursor_get()
+    uart.write_read(f"_{randint(100, 999)}rand")
+    rth1004.meas_get()
+    rth1004.cursor_get()
+    rth1004.cmd__query_array(1, plot=True)
+    rth1004.meas_get()
+    rth1004.cursor_get()
 
 
 # ======================================================================================================================
