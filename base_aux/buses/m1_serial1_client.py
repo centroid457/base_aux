@@ -76,7 +76,8 @@ class Exc_SerialRead_FailDecoding(Exception):
 
 
 # =====================================================================================================================
-TYPE__RW_ANSWER_SINGLE = Union[None, str, ValueUnit]
+# TYPE__RW_ANSWER_SINGLE = Union[None, str, ValueUnit]
+TYPE__RW_ANSWER_SINGLE = Union[None, str]
 TYPE__RW_ANSWER = Union[TYPE__RW_ANSWER_SINGLE, list[TYPE__RW_ANSWER_SINGLE]]
 
 
@@ -1125,7 +1126,7 @@ class SerialClient(Logger):
 
         return result
 
-    def read_line(self, _timeout: Optional[float] = None) -> Union[str, ValueUnit, NoReturn]:
+    def read_line(self, _timeout: Optional[float] = None) -> Union[str, NoReturn]:  # Union[str, ValueUnit, NoReturn]
         """
         read line from bus buffer,
 
@@ -1195,8 +1196,8 @@ class SerialClient(Logger):
 
         # NOTE: dont delete! need to direct cmp
         try:
-            # pass
-            data = ValueUnit_NoMulty(data)
+            pass
+            # data = ValueUnit_NoMulty(data)
         except:
             pass
 
