@@ -21,6 +21,8 @@ from RsInstrument import *
 from base_aux.base_types.m2_info import ObjectInfo
 from base_aux.loggers.m4_print__obj_proc_msg import PrintOPM
 
+import pytest
+
 import ping3
 ping3.EXCEPTIONS = True
 
@@ -243,7 +245,7 @@ class Rth1004:
 
 
 # ======================================================================================================================
-def manual():
+def explore_1():
     # Make sure you have the last version of the RsInstrument
     # RsInstrument.assert_minimum_version('1.53.0')
     try:
@@ -336,30 +338,53 @@ def manual():
 
 
 # ======================================================================================================================
-def by_oop():
+@pytest.fixture(scope="session")
+def rth1004() -> Rth1004:
     with Rth1004() as rth1004:
-        # rth1004.screenshot_save()
+        yield rth1004
 
-        # rth1004.cmd__set_param("chan1:state on")
-        # rth1004.cmd__query_value("chan1:state?")
-        # rth1004.cmd__set_param("chan1:state off")
-        # rth1004.cmd__query_value("chan1:state?")
 
-        # rth1004.cmd__query_array(1, plot=True)
-        # rth1004.cmd__query_array(2, plot=True)
-        # rth1004.cmd__query_array(3, plot=True)
+@pytest.fixture(scope="session")
+def uart() -> 'SerialClient_FirstFree':
+    from base_aux.buses.m1_serial2_client_derivatives import SerialClient_FirstFree
 
-        rth1004.call__autoscale()
-        rth1004.call__trigger(4)
-        rth1004.cmd__query_array(1, plot=True)
-        input()
-        rth1004.cmd__query_array(1, plot=True)
+    uart = SerialClient_FirstFree()
+    uart.connect()
+    yield uart
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+def test__screenshot(rth1004):
+    rth1004.screenshot_save()
+
+
+def test__chan_state(rth1004):
+    rth1004.cmd__setup("chan1:state on")
+    rth1004.cmd__query_value("chan1:state?")
+    rth1004.cmd__setup("chan1:state off")
+    rth1004.cmd__query_value("chan1:state?")
+
+
+def test__array(rth1004):
+    rth1004.cmd__query_array(1, plot=True)
+    rth1004.cmd__query_array(2, plot=True)
+    rth1004.cmd__query_array(3, plot=True)
+
+
+def test__trigger(rth1004, uart):
+    from random import randint
+
+    rth1004.call__autoscale()
+    rth1004.call__trigger(4)
+    rth1004.cmd__query_array(1, plot=True)
+    uart.write_read(f"_{randint(100, 999)}rand")
+    rth1004.cmd__query_array(1, plot=True)
 
 
 # ======================================================================================================================
-if __name__ == "__main__":
-    by_oop()
-    # manual()
+# if __name__ == "__main__":
+#     by_oop()
+#     # manual()
 
 
 # ======================================================================================================================
