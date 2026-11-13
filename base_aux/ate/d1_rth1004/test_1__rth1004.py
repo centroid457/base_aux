@@ -1,11 +1,9 @@
-from typing import *
 import pytest
 from random import randint
 
 from RsInstrument import *
 
-from base_aux.ate.m1_rth1004 import Rth1004
-from base_aux.base_types.m2_info import ObjectInfo
+from base_aux.ate.d1_rth1004.m1_rth1004 import Rth1004
 
 
 # ======================================================================================================================
