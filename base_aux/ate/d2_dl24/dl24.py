@@ -1,5 +1,7 @@
 import socket
 import errno
+import time
+import json
 from struct import pack
 from time import sleep,monotonic
 from sys import argv,exit,stdin,stderr
@@ -653,7 +655,6 @@ class Instr_Atorch:
         temp=True
         showtime=False
         showtimeutc=False
-        json=False
         listenonly=False
         minimize=True
         if 'S' in opts: energy=False;limits=False;temp=False;minimize=False
@@ -661,7 +662,6 @@ class Instr_Atorch:
         if 'B' in opts: energy=True
         if 'T' in opts: showtime=True
         if 'U' in opts: showtimeutc=True;showtime=True
-        if 'J' in opts: json=True
         if 'L' in opts: listenonly=True
         if 'M' in opts: minimize=True
         timestr=None
@@ -670,25 +670,16 @@ class Instr_Atorch:
             if showtimeutc: timestr=datetime.utcnow().isoformat()[:23]
             else: timestr=datetime.now().isoformat()[:23]
         a=self.cmd_readstate(energy=energy,limits=limits,temp=temp,timestr=timestr,short=minimize,listenonly=listenonly)
-        if json:
-            from json import dumps
-            print(dumps(a))
-        else:
-            print(a) # TODO: formatting
+        print(json.dumps(a))
 
 
 # ======================================================================================================================
 class PowerLoad:
-    verbcomm=False
-    verbrun=False
-
     qend='\n'  #' '
     lastcmd=''
 
     def __init__(self):
         self.instr=Instr_Atorch()
-
-    strin=''
 
     # console input with timeout, returns '' when timeout, False when stdin closed
     def timeout_stdin(self,timeout=0.1, default=""):
@@ -886,9 +877,9 @@ class PowerLoad:
 
         # verbosity
         elif cmd in ['VERB']:
-            if help: print('  VERB[:opts]    list operations')
-            if help: self.setverb(help=True);return False
-            if not dryrun: self.setverb(opts=cmdarr[1])
+            if help:
+                print('  VERB[:opts]    list operations')
+                return False
 
         # force delay in processing
         elif cmd[:5]=='SLEEP':
@@ -968,7 +959,6 @@ class PowerLoad:
 
         return True
 
-    # list help of commands
     def helpcommands(self):
         helparr=['ON','OFF',
                  '-','xVCUT','xMA','xA',
@@ -1084,7 +1074,7 @@ class PowerLoad:
         from os.path import expanduser
         self.setconfigfilename(name=name,filename=filename)
         fn=expanduser(self.configfilename)
-        if self.verbrun: print('CONFIGFILE:filename:',fn,file=stdlog)
+        print('CONFIGFILE:filename:',fn,file=stdlog)
         try:
             with open(fn,'r') as f:
                 all=f.read().split('\n')
@@ -1094,9 +1084,9 @@ class PowerLoad:
                     a=(s+'=').split('=')
                     self.conf[a[0].strip()]=a[1].strip()
         except Exception as e:
-            if self.verbrun: print('CONFIGFILE:FAIL:',e,file=stderr)
+            print('CONFIGFILE:FAIL:',e,file=stderr)
             return False
-        if self.verbrun: print('CONFIGFILE:',self.conf,file=stdlog)
+        print('CONFIGFILE:',self.conf,file=stdlog)
         return True
 
     # initialize port from configuration in self.conf
@@ -1118,25 +1108,13 @@ class PowerLoad:
             raise Exception()
             exit(1)
 
-    def setverb(self,opts='',help=False):
-        def setverbopts(opts):
-            #if opts=='': opts='L'
-            pload.verbrun=True
-        if opts!='': setverbopts(opts);return
-        for x in argv:
-            if x.upper()[:4]=='VERB':
-                a=(x.upper()+':').split(':')
-                setverbopts(a[1])
-
 
 # ======================================================================================================================
-if __name__ == "__main__":
-    cmds=argv[1:]
+def test_1__():
     cmds = [f"PORT={DEFAULT_SERPORT}", ]
 
     pload=PowerLoad()
-    pload.setverb() # set verbose flags
-    pload.readconf() # set config file
+    pload.readconf()    # set config file
 
     if len(cmds)==1 and (cmds[0][:4].upper()=='TCP=' or cmds[0][:5].upper()=='PORT='): cmds.append('STATE')
     elif cmds==[]: cmds=['STATE']
@@ -1148,12 +1126,10 @@ if __name__ == "__main__":
 
     # now we read the config, processed parameters by a dry run, and know the port to use
     pload.initport()
-    pload.setverb() # set verbose flags again, now for port
 
     pload.instr.connect()
     if pload.isparm('WAIT') or ('waitcomm' in pload.conf and pload.conf['waitcomm']=='1'):
-        if pload.verbrun:
-            print('waiting for incoming data',file=stdlog)
+        print('waiting for incoming data',file=stdlog)
         while not pload.instr.gotupdate(): sleep(0.05);pload.instr.recvdata()
 
     if False:
@@ -1166,6 +1142,42 @@ if __name__ == "__main__":
         finally:
             if pload.lastcmd[:5]=='SLEEP' and pload.qend==' ': print()
             pload.instr.close()
+
+
+# ======================================================================================================================
+def test_2__simple():
+    with serial.Serial(DEFAULT_SERPORT, 9600) as ser:
+        START_BYTE = b'\xff'
+        buffer = None
+        while True:
+            inwaiting = ser.inWaiting()
+            print(f"0={inwaiting=}")
+            if inwaiting > 0:
+                print()
+                read_byte = ser.read()
+                print(f"1={read_byte=}")
+
+                if read_byte == START_BYTE:
+                    read_package = ser.read(35)
+                    parse_package = {
+                      'type':  int(read_package[3]),     # 0x02: report
+                      'vlt':   int.from_bytes(read_package[4:7],  byteorder='big') / 10,
+                      'cur':   int.from_bytes(read_package[7:10], byteorder='big') / 1000,
+                      'watt':  int.from_bytes(read_package[10:13], byteorder='big') / 10,
+                      'wh':    int.from_bytes(read_package[13:17], byteorder='big') / 100,
+                      'price': int.from_bytes(read_package[17:20], byteorder='big') / 100,
+                      'temp':  int.from_bytes(read_package[24:26], byteorder='big'),
+                      'h':     int.from_bytes(read_package[26:28], byteorder='big'),
+                      'm':     int(read_package[28]),
+                      's':     int(read_package[29]),
+                      'backlight': int(read_package[30]),
+                    }
+
+                    print(f"{read_package=}")
+                    print(f"{parse_package=}")
+            else:
+                # -----------------------
+                time.sleep(0.5)
 
 
 # ======================================================================================================================
