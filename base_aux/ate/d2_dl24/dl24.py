@@ -17,8 +17,8 @@ CURRENT_LIMIT = 24.1
 
 # ======================================================================================================================
 class NameBytes:
-    START_BYTE = 0xFF
-    PROTO_SHORTACK = 0x6F
+    START_BYTE: int = 0xFF
+    PROTO_SHORTACK: int = 0x6F
 
     # CMDS -------------
     CMD_A_CLRALL = 0x01
@@ -103,7 +103,7 @@ class LowLevelSerial:
         sent_bytes = self.port.write(data)
         return sent_bytes > 0
 
-    def read(self,l) -> bytes:
+    def read(self,l=1) -> bytes:
         data=self.port.read(l)
         print(f"[{self.address}.read()]{data.hex(':')}")
         return data
@@ -145,8 +145,6 @@ class AtorchDl24:
 
     expectshort=False   # expect short single-byte reply confirmation
     expectans=False
-    packet=[]
-    pacletlong=[]
     longpacketcnt=0
     longpacketcntold=0
 
@@ -177,7 +175,7 @@ class AtorchDl24:
         self.comm.disconnect()
 
     # ------------------------------------------------------------------------------------------------------------------
-    def get_crc(self, data):
+    def get_crc(self, data: bytes):
         sum=0
         #for x in range(2,len(data)-1): sum+=data[x]
         for x in range(0,len(data)):
@@ -185,11 +183,12 @@ class AtorchDl24:
         sum=(sum^0x44) & 0xff
         return sum # dummy function
 
-    def check_crc(self, data):
+    def check_crc(self, data: bytes):
         sum=self.get_crc(data[2:-1])
         if sum==data[-1]:
             return True
 
+    # ------------------------------------------------------------------------------------------------------------------
     # Bluetooth initialization:
     # AT+BMDL24_BLE
 
@@ -323,18 +322,15 @@ class AtorchDl24:
         #print('state',a)
         self.packetlong=[]
 
-    def gotupdate(self):
-        if self.longpacketcnt==self.longpacketcntold: return False
-        self.longpacketcntold=self.longpacketcnt
-        return True
-
     def recvdata(self):
         in_waiting=self.comm.in_waiting()
         if in_waiting==0: return False
         r=self.comm.read(in_waiting)
         for x in r: self.buf.append(x)
         r=self.recvpacket()
-        if r and self.packetlong!=[]: self.handlelongpacket();r=False
+        if r and self.packetlong!=[]:
+            self.handlelongpacket()
+            r=False
         print('receivedAns:',r)
         return r
 
@@ -352,8 +348,11 @@ class AtorchDl24:
         print('REPLY TIMEOUT')
         return False
 
-    def send_px100cmd_raw(self,cmd,d=[0,0]):
+    # _WRITE -----------------------------------------------------------------------------------------------------------
+    def _send_px100cmd_raw(self, cmd: int, d=[0, 0]):
+        print(f"[_send_px100cmd_raw]{cmd.to_bytes()}/{d}")
         packet=pack('>BBBBBB',0xb1,0xb2,cmd,d[0],d[1],0xb6)
+        print(f"[_send_px100cmd_raw]{packet.hex(':')=}")
         for t in range(0,self.retries):
             if cmd<0x10:
                 self.expectshort=True
@@ -366,86 +365,99 @@ class AtorchDl24:
                 return True
         return False
 
-    def send_atorch_raw(self,cmd,d=[0,0,0,0]): # second byte, d[1], seems to always be 0
+    def _send_atorch_raw(self, cmd, d=[0, 0, 0, 0]) -> bool:    # second byte, d[1], seems to always be 0
         # FF 55 11 <adu> <a2> <a3> 00 <a4> <a5> <checksum>
+        packet = pack('>BBBBBBBBB', 0xff, 0x55, 0x11, self.ADU, cmd, d[0], d[1], d[2], d[3])
+        sum = self.get_crc(packet[2:])
+        packet = packet + pack('>B', sum)
+
         for t in range(0,self.retries):
-            packet=pack('>BBBBBBBBB',0xff,0x55,0x11,self.ADU, cmd,d[0],d[1],d[2],d[3])
-            sum=self.get_crc(packet[2:])
-            packet=packet+pack('>B',sum)
             sleep(self.retrydelay)
             self.clearbuf()
             self.comm.write(packet)
-            if self.waitreply(): return True
+            if self.waitreply():
+                return True
         return False
 
-    def px100_query(self,cmd,id='',div=1):
-        print(f'sending PX100 query ({id})')
-        r=self.send_px100cmd_raw(cmd)
+    def _px100_query(self, cmd, id='', div=1):
+        r=self._send_px100cmd_raw(cmd)
         if not r:
             print(f'ERR: no PX100 response ({id})')
             return None
-        if self.packet[0]!=0xCA or self.packet[1]!=0xCB or self.packet[5]!=0xCE or self.packet[6]!=0xCF:
+        if self.packet[0] != 0xCA or self.packet[1] != 0xCB or self.packet[5] != 0xCE or self.packet[6] != 0xCF:
             self.packet=[]
             return None
         val=getint24(self.packet,2)
         self.packet=[]
-        if div!=1: return val/div
+        if div != 1:
+            return val/div
         return val
 
-    def float2pair(self,f):
+    def _float2pair(self, f):
         int1=int(f)
         int2=int((f-int1)*100)
         return [int1,int2]
 
-    # ------------------------------------------------------------------------------------------------------------------
+    # SET --------------------------------------------------------------------------------------------------------------
     def cmd_setcurrent(self,val=0):
-        r=self.send_px100cmd_raw(NameBytes.CMD_SETCURRENT,self.float2pair(val))
+        r=self._send_px100cmd_raw(NameBytes.CMD_SETCURRENT, self._float2pair(val))
         if not r: print('ERR: cannot write command!')
 
     def cmd_setcutoff(self,val=0):
-        r=self.send_px100cmd_raw(NameBytes.CMD_SETCUTOFF,self.float2pair(val))
+        r=self._send_px100cmd_raw(NameBytes.CMD_SETCUTOFF, self._float2pair(val))
         if not r: print('ERR: cannot write command!')
 
     def cmd_setonoff(self,val=0):
-        r=self.send_px100cmd_raw(NameBytes.CMD_ONOFF,[val,0])
+        r=self._send_px100cmd_raw(NameBytes.CMD_ONOFF, [val, 0])
         if not r: print('ERR: cannot write command!')
+
+    def setOnOff(self,val,verify=True):
+        if val!=0 and val!=1: val=0 # todo, error
+        for x in range(0,self.retriescmd):
+            self.cmd_setonoff(val)
+            if not verify: return True
+            res=self.cmd_getonoff()
+            if res==val: return True
+            print(f'ERR: cannot set output, desired={val}, actual={res}')
+        print('ERR: output set failed')
+        return False
+
+    def setON(self):
+        self.setOnOff(1)
+
+    def setOFF(self):
+        self.setOnOff(0)
 
     def cmd_resetcounters(self):
-        r=self.send_px100cmd_raw(NameBytes.CMD_RESET)
+        r=self._send_px100cmd_raw(NameBytes.CMD_RESET)
         if not r: print('ERR: cannot write command!')
 
+    # GET --------------------------------------------------------------------------------------------------------------
     def cmd_getonoff(self):
-        res=self.px100_query(NameBytes.CMD_GETONOFF,id='onoff')
+        res=self._px100_query(NameBytes.CMD_GETONOFF, id='onoff')
         self.out=res
         return res
 
     def cmd_getvolt(self,div=1000):
-        return self.px100_query(NameBytes.CMD_GETV,id='setcurrent',div=div)
+        return self._px100_query(NameBytes.CMD_GETV, id='getvolt', div=div)
 
     def cmd_getamp(self,div=1000):
-        return self.px100_query(NameBytes.CMD_GETA,id='setcurrent',div=div)
+        return self._px100_query(NameBytes.CMD_GETA, id='getcurrent', div=div)
 
     def cmd_getsetcurrent(self):
-        return self.px100_query(NameBytes.CMD_GETSETCURRENT,id='setcurrent',div=100)
+        return self._px100_query(NameBytes.CMD_GETSETCURRENT, id='setcurrent', div=100)
 
     def cmd_getsetcutoff(self):
-        return self.px100_query(NameBytes.CMD_GETSETCUTOFF,id='setcutoff',div=100)
+        return self._px100_query(NameBytes.CMD_GETSETCUTOFF, id='setcutoff', div=100)
 
     def cmd_getah(self,div=1000):
-        return self.px100_query(NameBytes.CMD_GETMAH,id='Ah',div=div)
+        return self._px100_query(NameBytes.CMD_GETMAH, id='Ah', div=div)
 
     def cmd_getwh(self,div=1000):
-        return self.px100_query(NameBytes.CMD_GETMWH,id='Wh',div=div)
+        return self._px100_query(NameBytes.CMD_GETMWH, id='Wh', div=div)
 
     def cmd_gettemp(self):
-        return self.px100_query(NameBytes.CMD_GETTEMP,id='temp')
-
-
-
-
-
-    def cmd_button(self,butt):
-        return self.send_atorch_raw(butt,d=[0,0,0,0])
+        return self._px100_query(NameBytes.CMD_GETTEMP, id='temp')
 
     def cmd_readstate(self,energy=True,limits=True,temp=True,timestr=None,short=True,listenonly=False):
         #return self.state
@@ -473,28 +485,9 @@ class AtorchDl24:
             a['temp']=self.cmd_gettemp()
         return a
 
-    def setOnOff(self,val,verify=True):
-        if val!=0 and val!=1: val=0 # todo, error
-        for x in range(0,self.retriescmd):
-            self.cmd_setonoff(val)
-            if not verify: return True
-            res=self.cmd_getonoff()
-            if res==val: return True
-            print(f'ERR: cannot set output, desired={val}, actual={res}')
-        print('ERR: output set failed')
-        return False
-
-    def setON(self):
-        self.setOnOff(1)
-
-    def setOFF(self):
-        self.setOnOff(0)
-
-    def setTOGGLE(self):
-        if self.cmd_getonoff()==1:
-            self.cmd_setonoff(0)
-        else:
-            self.cmd_setonoff(1)
+    # GET --------------------------------------------------------------------------------------------------------------
+    def cmd_button(self,butt):
+        return self._send_atorch_raw(butt, d=[0, 0, 0, 0])
 
     def setamp(self,val,rel,verify=True):
         if rel: val=val+self.cmd_getsetcurrent()
@@ -554,6 +547,39 @@ class AtorchDl24:
             else: timestr=datetime.now().isoformat()[:23]
         a=self.cmd_readstate(energy=energy,limits=limits,temp=temp,timestr=timestr,short=minimize,listenonly=listenonly)
         print(json.dumps(a))
+
+    def show_long(self):
+        count = 0
+        while True:
+            inwaiting = self.comm.in_waiting()
+            print(f"0={inwaiting=}")
+            if inwaiting > 0:
+                print()
+                read_byte = self.comm.read()
+                print(f"1={read_byte=}")
+
+                if read_byte == NameBytes.START_BYTE.to_bytes():
+                    count += 1
+                    read_package = self.comm.read(35)
+                    print(f"[{count}]{read_package.hex(':')=}")
+                    parse_package = {
+                      'type':  int(read_package[3]),     # 0x02: report
+                      'vlt':   int.from_bytes(read_package[4:7],  byteorder='big') / 10,
+                      'cur':   int.from_bytes(read_package[7:10], byteorder='big') / 1000,
+                      'watt':  int.from_bytes(read_package[10:13], byteorder='big') / 10,
+                      'wh':    int.from_bytes(read_package[13:17], byteorder='big') / 100,
+                      'price': int.from_bytes(read_package[17:20], byteorder='big') / 100,
+                      'temp':  int.from_bytes(read_package[24:26], byteorder='big'),
+                      'h':     int.from_bytes(read_package[26:28], byteorder='big'),
+                      'm':     int(read_package[28]),
+                      's':     int(read_package[29]),
+                      'backlight': int(read_package[30]),
+                    }
+
+                    print(f"{parse_package=}")
+            else:
+                # -----------------------
+                time.sleep(0.5)
 
 
 # ======================================================================================================================
@@ -809,7 +835,6 @@ pass
 # ======================================================================================================================
 def test_0__simple():
     with serial.Serial(DEFAULT_ADDRESS, 9600) as ser:
-        START_BYTE = b'\xff'
         count = 0
         while True:
             inwaiting = ser.inWaiting()
@@ -819,7 +844,7 @@ def test_0__simple():
                 read_byte = ser.read()
                 print(f"1={read_byte=}")
 
-                if read_byte == START_BYTE:
+                if read_byte == NameBytes.START_BYTE.to_bytes():
                     count += 1
                     read_package = ser.read(35)
                     print(f"[{count}]{read_package.hex(':')=}")
@@ -849,6 +874,7 @@ def test_1__instr():
     device.connect()
 
     device.printstate()
+    device.show_long()
 
 
 # ======================================================================================================================
