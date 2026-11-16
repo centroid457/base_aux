@@ -1,10 +1,8 @@
-import socket
-import errno
 import time
 from datetime import datetime
 import json
 from struct import pack
-from time import sleep,monotonic
+from time import sleep
 from sys import argv,exit,stdin,stderr
 from select import select
 
@@ -14,10 +12,7 @@ import serial
 # DEFAULT_SERPORT='/dev/rfcomm0'
 DEFAULT_SERPORT='COM5'
 DEFAULT_BAUDRATE=9600
-DEFAULT_TCPPORT=8888
 CURRENT_LIMIT=24.1
-
-stdlog=stderr
 
 
 # ======================================================================================================================
@@ -32,9 +27,8 @@ class LowLevelSerPort:
     def __init__(self,portname=DEFAULT_SERPORT,baudrate=DEFAULT_BAUDRATE):
         self.serport=portname
         self.baudrate=baudrate
-        pass
 
-    def connect(self):
+    def connect(self) -> bool:
         print('SERPORT:connecting to',self.serport,'@',self.baudrate)
         for t in range(0,self.connretries):
             try:
@@ -46,12 +40,13 @@ class LowLevelSerPort:
             except Exception as e:
                 print('PORTCONNERR:',e)
                 sleep(1)
+
         if not self.connected:
             print('ERRPORTCONN: cannot connect to',self.serport,'- too many retries. Aborting.')
-            exit(12)
+            return False
 
         print('SERPORT:connected')
-        return None
+        return True
 
     def close(self):
         if self.port==None:
@@ -258,11 +253,9 @@ class Instr_Atorch:
             if (self.expectshort and self.buf[0]==self.PROTO_SHORTACK) \
                     or (self.expectans and self.buf[0]==0xCA) \
                     or (self.buf[0]==0xff):
-                if disc: print(file=stdlog)
                 return True
             if not disc: disc=True;print('discard:')
             print(f' {self.buf.pop(0):02x}')
-        if disc: print(file=stdlog)
         return False
 
     def clearbuf(self):
@@ -571,6 +564,9 @@ class Instr_Atorch:
 
 # ======================================================================================================================
 class PowerLoad:
+    """
+    ЭТО ПРЕОБРАЗОВАТЕЛЬ UPPER LEVEL!!! когда стирочные команды выполняются в консоли терминала ко скрипту! - TODO: DEPRECATE DELETE
+    """
     def __init__(self, address: str = DEFAULT_SERPORT, baudrate: int = DEFAULT_BAUDRATE):
         self.address = address
         self.baudrate = baudrate
