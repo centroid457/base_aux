@@ -34,7 +34,7 @@ class LowLevelSerPort:
         pass
 
     def connect(self):
-        print('SERPORT:connecting to',self.serport,'@',self.baudrate,file=stdlog)
+        print('SERPORT:connecting to',self.serport,'@',self.baudrate)
         for t in range(0,self.connretries):
             try:
                 if t>0: print('retrying...',t)
@@ -46,18 +46,18 @@ class LowLevelSerPort:
                 print('PORTCONNERR:',e)
                 sleep(1)
         if not self.connected:
-            print('ERRPORTCONN: cannot connect to',self.serport,'- too many retries. Aborting.',file=stdlog)
+            print('ERRPORTCONN: cannot connect to',self.serport,'- too many retries. Aborting.')
             exit(12)
 
-        print('SERPORT:connected',file=stdlog)
+        print('SERPORT:connected')
         return None
 
     def close(self):
         if self.port==None:
-            print('SERPORT:neverOpened',file=stdlog)
+            print('SERPORT:neverOpened')
             return
         self.port.close()
-        print('SERPORT:closed',file=stdlog)
+        print('SERPORT:closed')
         return
 
     def send(self,raw,showpacket=None):
@@ -79,94 +79,6 @@ class LowLevelSerPort:
 
     def avail(self):
         return self.port.in_waiting
-
-
-# ======================================================================================================================
-class LowLevelTcpPort:
-    ipaddr=None             # target IP
-    ipport=None             # target port
-    sock=None
-    timeout=3
-    flushtimeout=0.02
-    connretries=5
-    connected=False
-
-    reconnect=True
-    default_timeout=5   # reconnect timeout for data loss
-    time_lastread=-1
-
-    buf=None
-
-    def __init__(self,addr,port):
-        self.ipaddr=addr
-        self.ipport=port
-
-    def connect(self):
-        print('SOCK:connecting to',self.ipaddr,':',self.ipport,file=stdlog)
-        self.sock=socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.sock.settimeout(self.timeout)
-        for t in range(0,self.connretries):
-            try:
-                if t>0:
-                    print('SOCK:connection retrying...',t,file=stdlog)
-                self.sock.connect( (self.ipaddr,self.ipport) )
-                self.connected=True
-                break
-            except Exception as e:
-                print('SOCKCONNERR:',e)
-                sleep(min(0.5+t,5)) # increase retries delay, max. 5s
-        if not self.connected:
-            print('ERRSOCKCONN: cannot connect to',self.ipaddr,':',self.ipport,'- too many retries. Aborting.',file=stdlog)
-            exit(12)
-        self.sock.setblocking(False) # nonblocking
-
-        print('SOCK:connected',file=stdlog)
-        self.time_lastread=monotonic()
-        return self.sock
-
-    def close(self):
-        print('SOCK:closed',file=stdlog)
-        self.sock.close()
-
-    def send(self,raw,showpacket=None):
-        if showpacket!=None: showpacket(raw,name='SOCK:SEND',check=False,file=stdlog)
-        try:  return self.sock.sendall(raw)
-        except socket.error as e:
-            print('SOCK:SEND:ERR:',e,file=stderr)
-            if self.reconnect: self.connect()
-
-    # WARN: ignores l
-    def recv(self,l,showpacket=None):
-        #    res=self.sock.recv(l)
-        res=self.buf
-        if showpacket!=None: showpacket(res,name='SOCK:RECV',check=False,file=stdlog)
-        return res
-
-    def recvflush(self):
-        #print('flush')
-        self.sock.settimeout(self.flushtimeout)
-        try: n=len(self.sock.recv(1024))
-        except socket.timeout: n=0
-        self.sock.settimeout(self.timeout)
-        return n
-
-    # actual reading happens here, do recv() if result nonzero!
-    def avail(self):
-        #return self.port.in_waiting
-        try: self.buf=self.sock.recv(256)
-        except socket.error as e:
-            err=e.args[0]
-            if err == errno.EAGAIN or err == errno.EWOULDBLOCK:
-                if monotonic()-self.time_lastread>self.default_timeout:
-                    print('SOCK:RECV:TIMEOUT',file=stderr)
-                    try: self.close()
-                    except Exception as e: print('SOCK:CLOSE:ERR:',e,file=stderr)
-                    self.connect()
-                return 0
-            print('SOCK:RECV:ERR:',e,file=stderr)
-            if self.reconnect: self.connect()
-        self.time_lastread=monotonic()
-        return len(self.buf)
 
 
 # ======================================================================================================================
@@ -255,47 +167,38 @@ class Instr_Atorch:
         self.state={}
 
     def initport(self,comm):
-        #print('INITPORT')
+        print('INITPORT')
         self.comm=comm
 
     def connect(self):
         self.comm.connect()
 
-    #  def disconnect(self):
-    #    #print('xxx',self.comm)
-    #    self.comm.close()
-
     def close(self):
-        if self.offoff: self.setOFF();
+        if self.offoff:
+            self.setOFF()
         self.comm.close()
-
-
-    def strpacket(self,p):
-        return ':'.join(f'{x:02x}' for x in p)
 
     # show hexdump of packet, optionally check crc
     def showpacket(self,p,name='',check=False):
-        print(name,':'.join(f'{x:02x}' for x in p),end='',file=stdlog)
-        if p==b'': print(name,'(empty)')
-        elif check:
-            #print(' CRC:',f'{self.atorch_get_crc(p[2:-1]):02x}',file=stdlog)
-            if self.atorch_check_crc(p): print(' (correct)',file=stdlog)
-            else: print(' (CRC FAIL)',file=stdlog)
-        else: print(file=stdlog)
+        print(name,':'.join(f'{x:02x}' for x in p))
+        if p and check:
+            #print(' CRC:',f'{self.atorch_get_crc(p[2:-1]):02x}')
+            if self.check_crc(p):
+                print(' (correct)')
+            else:
+                print(' (CRC FAIL)')
 
-
-    def atorch_get_crc(self, data):
+    def get_crc(self, data):
         sum=0
         #for x in range(2,len(data)-1): sum+=data[x]
         for x in range(0,len(data)): sum+=data[x]
         sum=(sum^0x44) & 0xff
         return sum # dummy function
 
-    def atorch_check_crc(self,data):
-        sum=self.atorch_get_crc(data[2:-1])
-        #print('[',sum,']')
-        if sum==data[-1]: return True;return False
-
+    def check_crc(self, data):
+        sum=self.get_crc(data[2:-1])
+        if sum==data[-1]:
+            return True
 
     # Bluetooth initialization:
     # AT+BMDL24_BLE
@@ -354,15 +257,15 @@ class Instr_Atorch:
         disc=False # was anything discarded?
         if discard:
             disc=True
-            print(f'discard: {cmt} {self.buf.pop(0):02x}',end='',file=stdlog)
+            print(f'discard: {cmt} {self.buf.pop(0):02x}')
         while len(self.buf)>0:
             if (self.expectshort and self.buf[0]==self.PROTO_SHORTACK) \
                     or (self.expectans and self.buf[0]==0xCA) \
                     or (self.buf[0]==0xff):
                 if disc: print(file=stdlog)
                 return True
-            if not disc: disc=True;print('discard:',end='',file=stdlog)
-            print(f' {self.buf.pop(0):02x}',end='',file=stdlog)
+            if not disc: disc=True;print('discard:')
+            print(f' {self.buf.pop(0):02x}')
         if disc: print(file=stdlog)
         return False
 
@@ -370,7 +273,8 @@ class Instr_Atorch:
         self.buf=[]
 
     def recvpacket(self):#
-        if not self.flushbuf(): return False
+        if not self.flushbuf():
+            return False
 
         if self.buf[0]==self.PROTO_SHORTACK:
             self.packet=[self.buf.pop(0)]
@@ -394,8 +298,7 @@ class Instr_Atorch:
                         if len(self.buf)<36: return False
                         self.packetlong=self.buf[:36].copy()
                         self.buf=self.buf[36:]
-                        #            self.showpacket(self.packetlong,name='long status',check=True)
-                        if self.atorch_check_crc(self.packetlong): return True
+                        if self.check_crc(self.packetlong): return True
                         self.packetlong=[]
                         return False
                     if self.buf[2]==0x02: # FF 55 02 - 8-byte command response
@@ -406,7 +309,7 @@ class Instr_Atorch:
                         elif self.packet[3]==3: s='reply:UNSUPPORTED'
                         else: s=f'reply:UNKNOWN:{self.packet[3]:02x}'
                         self.showpacket(self.packet,name=s,check=True)
-                        if self.atorch_check_crc(self.packet): return True
+                        if self.check_crc(self.packet): return True
                         self.packet=[]
                         return False
             self.flushbuf(discard=True,cmt='in_statusmsg')
@@ -450,41 +353,43 @@ class Instr_Atorch:
         for x in r: self.buf.append(x)
         r=self.recvpacket()
         if r and self.packetlong!=[]: self.handlelongpacket();r=False
-        print('receivedAns:',r,file=stdlog)
+        print('receivedAns:',r)
         return r
-
 
     def waitreply(self,expectshort=False,retries=0):
         #if retries<1: retries=self.waitretries
-        if retries<1: retries=self.waitretries
+        if retries<1:
+            retries=self.waitretries
         for t in range(0,retries):
             sleep(self.retrydelay)
             self.packet=[]
             self.recvdata()
             if self.packet!=[]:
-                #self.showpacket(self.packet,name='wait:',force=True)
                 if self.packet[0]==self.PROTO_SHORTACK and not expectshort: continue
                 return True
-        print('REPLY TIMEOUT',file=stdlog)
+        print('REPLY TIMEOUT')
         return False
 
     def send_px100cmd_raw(self,cmd,d=[0,0]):
         packet=pack('>BBBBBB',0xb1,0xb2,cmd,d[0],d[1],0xb6)
         for t in range(0,self.retries):
-            if cmd<0x10: self.expectshort=True
-            else:        self.expectans=True
+            if cmd<0x10:
+                self.expectshort=True
+            else:
+                self.expectans=True
             self.showpacket(packet,name='SEND:')
             sleep(self.retrydelay)
             self.clearbuf()
             self.comm.send(packet)
-            if self.waitreply(expectshort=(cmd<0x10), retries=self.waitretries*(t+1)): return True
+            if self.waitreply(expectshort=(cmd<0x10), retries=self.waitretries*(t+1)):
+                return True
         return False
 
     def send_atorch_raw(self,cmd,d=[0,0,0,0]): # second byte, d[1], seems to always be 0
         # FF 55 11 <adu> <a2> <a3> 00 <a4> <a5> <checksum>
         for t in range(0,self.retries):
             packet=pack('>BBBBBBBBB',0xff,0x55,0x11,self.ADU, cmd,d[0],d[1],d[2],d[3])
-            sum=self.atorch_get_crc(packet[2:])
+            sum=self.get_crc(packet[2:])
             packet=packet+pack('>B',sum)
             self.showpacket(packet,name='SEND:')
             sleep(self.retrydelay)
@@ -494,13 +399,13 @@ class Instr_Atorch:
         return False
 
     def px100_query(self,cmd,id='',div=1):
-        print(f'sending PX100 query ({id})',file=stdlog)
+        print(f'sending PX100 query ({id})')
         r=self.send_px100cmd_raw(cmd)
         if not r:
-            print(f'ERR: no PX100 response ({id})',file=stdlog)
+            print(f'ERR: no PX100 response ({id})')
             return None
         if self.packet[0]!=0xCA or self.packet[1]!=0xCB or self.packet[5]!=0xCE or self.packet[6]!=0xCF:
-            self.showpacket(self.packet,name=f'ERR: bad PX100 response ({id})',force=True)
+            self.showpacket(self.packet,name=f'ERR: bad PX100 response ({id})')
             self.packet=[]
             return None
         self.showpacket(self.packet[2:5],name=f'PX100-value ({id})')
@@ -509,7 +414,6 @@ class Instr_Atorch:
         if div!=1: return val/div
         return val
 
-
     def float2pair(self,f):
         int1=int(f)
         int2=int((f-int1)*100)
@@ -517,19 +421,19 @@ class Instr_Atorch:
 
     def cmd_setcurrent(self,val=0):
         r=self.send_px100cmd_raw(self.CMD_SETCURRENT,self.float2pair(val))
-        if not r: print('ERR: cannot send command!',file=stdlog)
+        if not r: print('ERR: cannot send command!')
 
     def cmd_setcutoff(self,val=0):
         r=self.send_px100cmd_raw(self.CMD_SETCUTOFF,self.float2pair(val))
-        if not r: print('ERR: cannot send command!',file=stdlog)
+        if not r: print('ERR: cannot send command!')
 
     def cmd_setonoff(self,val=0):
         r=self.send_px100cmd_raw(self.CMD_ONOFF,[val,0])
-        if not r: print('ERR: cannot send command!',file=stdlog)
+        if not r: print('ERR: cannot send command!')
 
     def cmd_resetcounters(self):
         r=self.send_px100cmd_raw(self.CMD_RESET)
-        if not r: print('ERR: cannot send command!',file=stdlog)
+        if not r: print('ERR: cannot send command!')
 
     def cmd_getonoff(self):
         res=self.px100_query(self.CMD_GETONOFF,id='onoff')
@@ -560,7 +464,6 @@ class Instr_Atorch:
     def cmd_button(self,butt):
         return self.send_atorch_raw(butt,d=[0,0,0,0])
 
-
     def cmd_readstate(self,energy=True,limits=True,temp=True,timestr=None,short=True,listenonly=False):
         #return self.state
         a={}
@@ -587,7 +490,6 @@ class Instr_Atorch:
             a['temp']=self.cmd_gettemp()
         return a
 
-
     def setOnOff(self,val,verify=True):
         if val!=0 and val!=1: val=0 # todo, error
         for x in range(0,self.retriescmd):
@@ -606,9 +508,10 @@ class Instr_Atorch:
         self.setOnOff(0)
 
     def setTOGGLE(self):
-        if self.cmd_getonoff()==1: self.cmd_setonoff(0)
-        else: self.cmd_setonoff(1)
-
+        if self.cmd_getonoff()==1:
+            self.cmd_setonoff(0)
+        else:
+            self.cmd_setonoff(1)
 
     def setamp(self,val,rel,verify=True):
         if rel: val=val+self.cmd_getsetcurrent()
@@ -675,14 +578,11 @@ class Instr_Atorch:
 
 # ======================================================================================================================
 class PowerLoad:
-    qend='\n'  #' '
-    lastcmd=''
-
     def __init__(self):
         self.instr=Instr_Atorch()
 
     # console input with timeout, returns '' when timeout, False when stdin closed
-    def timeout_stdin(self,timeout=0.1, default=""):
+    def timeout_stdin(self,timeout=0.1):
         inputs, outputs, errors = select([stdin], [], [], timeout)
         if not inputs: return ''
         s=stdin.readline()
@@ -701,37 +601,22 @@ class PowerLoad:
         except: return n
 
     # handle individual command; dryrun only checks validity, help only prints command description
-    def handlecommand(self,cmdorig,dryrun,help=False,mainhelp=False,singlelisten=False):
-        print('CMD:',cmdorig,file=stdlog)
+    def handlecommand(self,cmdorig,dryrun,singlelisten=False):
+        help = False
+        print('CMD:',cmdorig)
         cmdarr=(cmdorig+':::').split(':') # enforce minimal length of parameters array
         cmd=cmdarr[0].upper()
-        self.lastcmd=cmd
-        if cmd=='': return True
-
-        # help
+        if cmd=='':
+            return True
         elif cmd in ['HELP','LIST','?','-H','--HELP']:
-            if help: print(' HELP            list commands');return False
-            if mainhelp:
-                self.helpcommands()
-                exit(0)
-            elif not dryrun: self.helpcommands()
+            if not dryrun: self.helpcommands()
         elif cmd=='CFGFILE':
             if help: print('  CFGFILE        generate config file template to stdout');return False
             self.makecfgfile()
         elif cmd=='-':
             if help or not dryrun: print();return True
 
-        elif cmd[:4]=='TCP=':
-            if help: print('  TCP=addr[:port]           set connection via TCP');return False
-            if dryrun:
-                a=(cmdorig[4:]+':'+str(DEFAULT_TCPPORT)).split(':')
-                self.conf['host']=a[0]
-                self.conf['port']=int(a[1])
-                for x in ['serport','baudrate']:
-                    if x in self.conf: self.conf.pop(x)
-
         elif cmd[:5]=='PORT=':
-            if help: print('  PORT=/dev/ttyport[@baud]  set connection via serial port');return False
             if dryrun:
                 a=(cmdorig[5:]+'@'+str(DEFAULT_BAUDRATE)).split('@')
                 self.conf['serport']=DEFAULT_SERPORT if a[0]=='' else a[0]
@@ -739,35 +624,33 @@ class PowerLoad:
                 for x in ['host','port']:
                     if x in self.conf: self.conf.pop(x)
 
-
         # single-word queries
         elif cmd=='QV':
-            if help: print('  QV             query actual voltage');return False
-            if not dryrun: print(self.instr.cmd_getvolt(),end=self.qend)
+            if not dryrun:
+                print(self.instr.cmd_getvolt())
         elif cmd=='QA' or cmd=='QI':
-            if help: print('  QA             query actual current');return False
-            if not dryrun: print(self.instr.cmd_getamp(),end=self.qend)
+            if not dryrun: print(self.instr.cmd_getamp())
         #    elif cmd=='QBV' or cmd=='QVB':
         #      if help: print('  QBV            query battery voltage');return False
-        #      if not dryrun: self.instr.sync();print(self.instr.getreg('V_BAT')/self.instr.vmult,end=self.qend)
+        #      if not dryrun: self.instr.sync();print(self.instr.getreg('V_BAT')/self.instr.vmult)
         elif cmd=='QMV':
             if help: print('  QMV            query actual voltage, integer millivolts');return False
-            if not dryrun: print(self.instr.cmd_getvolt(div=1),end=self.qend)
+            if not dryrun: print(self.instr.cmd_getvolt(div=1))
         elif cmd=='QMA':
             if help: print('  QMA            query actual current, integer milliamps');return False
-            if not dryrun: print(self.instr.cmd_getamp(div=1),end=self.qend)
+            if not dryrun: print(self.instr.cmd_getamp(div=1))
         elif cmd=='QVCUT':
             if help: print('  QVCUT          query cutoff voltage');return False
-            if not dryrun: print(self.instr.cmd_getsetcutoff(),end=self.qend)
+            if not dryrun: print(self.instr.cmd_getsetcutoff())
         elif cmd=='QOUT':
             if help: print('  QOUT           query output state');return False
-            if not dryrun: print(self.instr.cmd_getonoff(),end=self.qend)
+            if not dryrun: print(self.instr.cmd_getonoff())
         #    elif cmd=='QTE':
         #      if help: print('  QTE            query external temperature');return False
-        #      if not dryrun: self.instr.sync();print(self.instr.getreg('EXT_C'),end=self.qend)
+        #      if not dryrun: self.instr.sync();print(self.instr.getreg('EXT_C'))
         elif cmd=='QTI':
             if help: print('  QTI            query internal temperature');return False
-            if not dryrun: print(self.instr.cmd_gettemp(),end=self.qend)
+            if not dryrun: print(self.instr.cmd_gettemp())
 
         # energy counters
         elif cmd=='RESET':
@@ -775,17 +658,15 @@ class PowerLoad:
             if not dryrun: self.instr.cmd_resetcounters()
         elif cmd=='QAH':
             if help: print('  QAH            query amp-hour counter');return False
-            if not dryrun: print(self.instr.cmd_getah(div=1000),end=self.qend)
+            if not dryrun: print(self.instr.cmd_getah(div=1000))
         elif cmd=='QMAH':
             if help: print('  QMAH           query amp-hour counter in integer mAh');return False
-            if not dryrun: print(self.instr.cmd_getah(div=1),end=self.qend)
+            if not dryrun: print(self.instr.cmd_getah(div=1))
         elif cmd=='QWH':
             if help: print('  QWH            query watt-hour counter');return False
-            if not dryrun: print(self.instr.cmd_getwh(div=1000),end=self.qend)
-        elif cmd=='QMWH':
-            if help: print('  QMWH           query watt-hour counter in integer mWh');return False
-            if not dryrun: print(self.instr.cmd_getwh(div=1),end=self.qend)
-
+            if not dryrun: print(self.instr.cmd_getwh(div=1000))
+        elif cmd=='QMWH':   # query watt-hour counter in integer mWh
+            if not dryrun: print(self.instr.cmd_getwh(div=1))
 
         # output switch control
         elif cmd=='ON':
@@ -797,7 +678,6 @@ class PowerLoad:
         elif cmd=='TOGGLE':
             if help: print('  TOGGLE         toggle output');return False
             if not dryrun: self.instr.setTOGGLE()
-
 
         # volt/amp settings
         elif cmd[-4:]=='VCUT':
@@ -816,7 +696,6 @@ class PowerLoad:
             try: val,rel=self.floatrel(cmd[:-1])
             except: print('[Unknown current to set:',cmd,']',file=stderr);return False
             if not dryrun: self.instr.setamp(val,rel=rel)
-
 
         # take commands from stdin, help-only here
         elif cmd in ['STDIN']:
@@ -856,9 +735,7 @@ class PowerLoad:
 
         # output formatting
         elif cmd in ['LINE','ONELINE']:
-            if help: print('  LINE           output the Q-queries as space-separated instead of newline-separated');return False
-            self.qend=' '
-
+            pass
 
         elif cmd in ['WAIT']:
             if help: print('  WAIT           wait for communication from device');return False
@@ -983,42 +860,15 @@ class PowerLoad:
     def verifycommands(self,cmds):
         ok=True
         for x in cmds:
-            if not self.handlecommand(x,True,mainhelp=True): ok=False
+            if not self.handlecommand(x,True):
+                ok=False
         return ok
 
     # dryrun of commands to check validity, then run live
     def handlecommands(self,cmds):
-        #print("COMMANDS:",cmds)
-        #    for x in cmds: self.handlecommand(x,False)
-        for t in range(0,len(cmds)):
-            cmd=cmds[t].upper()
-            #print('CMD:',cmd)
-            counter=-1 # endless
-            # recursive running of loop
-            if cmd[:5]=='LOOP:':
-                if len(cmd)>5: counter=int(cmd[5:]) # error check already done in dryrun parse
-                while counter!=0:
-                    counter-=1
-                    self.handlecommands(cmds[t+1:])
-                    #if counter==0: break
-                break
-
-            # from now, everything comes from stdin
-            elif cmd=='STDIN':
-                #print('STDIN')
-                while True:
-                    self.instr.recvdata()
-                    s=self.timeout_stdin()
-                    if s==False: break # pipe closed
-                    if s!='':
-                        #print('STDIN:',s)
-                        #if s.upper()[:6]=='LISTEN': print('ERR: cannot recurse LISTEN',file=stderr);continue
-                        if s.upper()=='STDIN':      print('ERR: cannot recurse STDIN',file=stderr);continue
-                        if self.handlecommand(s,True): self.handlecommand(s,False,singlelisten=True) # check validity, execute if good
-
-            else:
-                if self.qend==' ' and cmd[:5]=='SLEEP': print()
-                self.handlecommand(cmd,False)
+        print("COMMANDS:",cmds)
+        for x in cmds:
+            self.handlecommand(x,False)
 
     # ------------------------------------------------------------------------------------------------------------------
     conf={}
@@ -1042,18 +892,18 @@ class PowerLoad:
         if self.configfilename==None: self.setconfigfilename()
         print('# config file goes to '+self.configfilename)
         print("""
-# physical serial TTY
-# serport=/dev/ttyUSB0
-# baudrate=115200
-## wait for communication from device before sending data
-# waitcomm=1
-
-# plain TCP socket
-# host=dt24p.local
-# port=8888
-
-# physical port takes precedence if both are defined
-""")
+        # physical serial TTY
+        # serport=/dev/ttyUSB0
+        # baudrate=115200
+        ## wait for communication from device before sending data
+        # waitcomm=1
+        
+        # plain TCP socket
+        # host=dt24p.local
+        # port=8888
+        
+        # physical port takes precedence if both are defined
+        """)
         exit(0)
 
     # integer from string, with error handling
@@ -1069,86 +919,48 @@ class PowerLoad:
             if x.upper()==parm.upper(): return True
         return False
 
-    # read configfile - name=process name, filename=direct config file name
-    def readconf(self,name=None,filename=None):
-        from os.path import expanduser
-        self.setconfigfilename(name=name,filename=filename)
-        fn=expanduser(self.configfilename)
-        print('CONFIGFILE:filename:',fn,file=stdlog)
-        try:
-            with open(fn,'r') as f:
-                all=f.read().split('\n')
-                for s in all:
-                    if '#' in s: continue
-                    if '=' not in s: continue
-                    a=(s+'=').split('=')
-                    self.conf[a[0].strip()]=a[1].strip()
-        except Exception as e:
-            print('CONFIGFILE:FAIL:',e,file=stderr)
-            return False
-        print('CONFIGFILE:',self.conf,file=stdlog)
-        return True
-
     # initialize port from configuration in self.conf
     def initport(self):
-        #global comm,port,self.instr
-        if 'serport' in self.conf:
-            port=self.conf['serport']
-            baud=DEFAULT_BAUDRATE if 'baudrate' not in self.conf else self.cfgint(self.conf['baudrate'],default=DEFAULT_BAUDRATE)
-            self.instr.initport(LowLevelSerPort(port,baud))
-            self.default_minimize=False
-        elif 'host' in self.conf:
-            host=self.conf['host']
-            port=DEFAULT_TCPPORT if 'port' not in self.conf else self.cfgint(self.conf['port'],default=DEFAULT_TCPPORT)
-            self.instr.initport(LowLevelTcpPort(host,port))
-            self.default_minimize=True
-        else:
-            print(f'{self.conf=}ERROR: unknown serial port or TCP host',file=stderr)
-            print(f'Use TCP=<host>[:port] or PORT=[/dev/tty...]',file=stderr)
-            raise Exception()
-            exit(1)
+        port=self.conf['serport']
+        baud=DEFAULT_BAUDRATE if 'baudrate' not in self.conf else self.cfgint(self.conf['baudrate'],default=DEFAULT_BAUDRATE)
+        self.instr.initport(LowLevelSerPort(port,baud))
+        self.default_minimize=False
 
 
 # ======================================================================================================================
 def test_1__():
-    cmds = [f"PORT={DEFAULT_SERPORT}", ]
+    cmds=[f"PORT={DEFAULT_SERPORT}", 'STATE']
 
-    pload=PowerLoad()
-    pload.readconf()    # set config file
+    device=PowerLoad()
 
-    if len(cmds)==1 and (cmds[0][:4].upper()=='TCP=' or cmds[0][:5].upper()=='PORT='): cmds.append('STATE')
-    elif cmds==[]: cmds=['STATE']
-
-    if not pload.verifycommands(cmds):
+    if not device.verifycommands(cmds):
         print(cmds)
         print('Command error.',file=stderr)
         exit(1)
 
     # now we read the config, processed parameters by a dry run, and know the port to use
-    pload.initport()
+    device.initport()
 
-    pload.instr.connect()
-    if pload.isparm('WAIT') or ('waitcomm' in pload.conf and pload.conf['waitcomm']=='1'):
-        print('waiting for incoming data',file=stdlog)
-        while not pload.instr.gotupdate(): sleep(0.05);pload.instr.recvdata()
+    device.instr.connect()
+    if device.isparm('WAIT') or ('waitcomm' in device.conf and device.conf['waitcomm']=='1'):
+        print('waiting for incoming data')
+        while not device.instr.gotupdate():
+            sleep(0.05)
+            device.instr.recvdata()
 
-    if False:
-        pload.handlecommands(cmds)
-        pload.instr.close() # no exception catching, for debug
-    else:
-        try:
-            pload.handlecommands(cmds)
-        except KeyboardInterrupt: pass # clean break
-        finally:
-            if pload.lastcmd[:5]=='SLEEP' and pload.qend==' ': print()
-            pload.instr.close()
+    try:
+        device.handlecommands(cmds)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        device.instr.close()
 
 
 # ======================================================================================================================
 def test_2__simple():
     with serial.Serial(DEFAULT_SERPORT, 9600) as ser:
         START_BYTE = b'\xff'
-        buffer = None
+        count = 0
         while True:
             inwaiting = ser.inWaiting()
             print(f"0={inwaiting=}")
@@ -1158,7 +970,9 @@ def test_2__simple():
                 print(f"1={read_byte=}")
 
                 if read_byte == START_BYTE:
+                    count += 1
                     read_package = ser.read(35)
+                    print(f"[{count}]{read_package.hex(':')=}")
                     parse_package = {
                       'type':  int(read_package[3]),     # 0x02: report
                       'vlt':   int.from_bytes(read_package[4:7],  byteorder='big') / 10,
@@ -1173,7 +987,6 @@ def test_2__simple():
                       'backlight': int(read_package[30]),
                     }
 
-                    print(f"{read_package=}")
                     print(f"{parse_package=}")
             else:
                 # -----------------------
