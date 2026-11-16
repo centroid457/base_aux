@@ -121,10 +121,10 @@ using a tty-style port and a raw TCP socket, with no fancy RFC2217 support. If t
 pyserial syntax is available with the port.
 
 The software defines a hierarchy of classes:
-* [[c|class LowLevelSerPort]] - for wired /dev/ttyX ports or full virtual ports
+* [[c|class LowLevelSerial]] - for wired /dev/ttyX ports or full virtual ports
 * [[c|class LowLevelTcpPort]] - for raw TCP sockets, TasmoCOM style
-* [[c|class Instr_Atorch]] - functions specific for the DL24P and other Atorch devices, protocol, commands
-* [[c|class PowerLoad]] - command interpreter, configfile reader
+* [[c|class AtorchDl24]] - functions specific for the DL24P and other Atorch devices, protocol, commands
+* [[c|class StringCmds]] - command interpreter, configfile reader
 
 
 

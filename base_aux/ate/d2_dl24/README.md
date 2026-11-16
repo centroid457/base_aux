@@ -257,10 +257,10 @@ pyserial syntax is available with the port.
 
 
 The software defines a hierarchy of classes:
-* class LowLevelSerPort - for wired /dev/ttyX ports or full virtual ports
+* class LowLevelSerial - for wired /dev/ttyX ports or full virtual ports
 * class LowLevelTcpPort - for raw TCP sockets, TasmoCOM style
 * class Instr\_Atorch - functions specific for the DL24P and other Atorch devices, protocol, commands
-* class PowerLoad - command interpreter, configfile reader
+* class StringCmds - command interpreter, configfile reader
 
 
 
