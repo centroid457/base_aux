@@ -36,21 +36,21 @@ class NameBytes:
     BUTTON_PLUS=CMD_A_BUTTON_RIGHT
     BUTTON_MINUS=CMD_A_BUTTON_LEFT
 
-    CMD_ONOFF=0x01
-    CMD_SETCURRENT=0x02
-    CMD_SETCUTOFF=0x03
+    CMD_SET__ONOFF=0x01
+    CMD_SET__CURRENT=0x02
+    CMD_SET__CUTOFF=0x03
     CMD_SETTIMEOUT=0x04
-    CMD_RESET=0x05
+    CMD_RESET__COUNTERS=0x05
 
-    CMD_GETONOFF=0x10
+    CMD_GET__ONOFF=0x10
     CMD_GETV=0x11
     CMD_GETA=0x12
     CMD_GETTIMER=0x13
     CMD_GETMAH=0x14
     CMD_GETMWH=0x15
     CMD_GETTEMP=0x16
-    CMD_GETSETCUTOFF=0x18
-    CMD_GETSETCURRENT=0x17
+    CMD_GET__PRESETCUTOFF=0x18
+    CMD_GET__PRESETCURRENT=0x17
     CMD_GETSETTIMER=0x19
 
 
@@ -105,7 +105,7 @@ class LowLevelSerial:
 
     def read(self,l=1) -> bytes:
         data=self.port.read(l)
-        print(f"[{self.address}.read()]{data.hex(':')}")
+        print(f"[{self.address}.read()]len={len(data)}/{data.hex(':')}")
         return data
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -116,22 +116,28 @@ class LowLevelSerial:
 
     def in_waiting(self) -> int:
         in_waiting = self.port.in_waiting
-        print(f"[{self.address}.in_waiting()]{in_waiting}")
+        # print(f"[{self.address}.in_waiting()]{in_waiting}")
         return in_waiting
 
 
 # ======================================================================================================================
-def getint24(l,n):
-    return (l[n]<<16) + (l[n+1]<<8) + l[n+2]
+def int__from_bytes(source: bytes | list[int], start: int = 0, count: int = 1, bigendian: bool = True):
+    return int.from_bytes(source[start:start+count], 'big' if bigendian else "little")
 
 
-def getint16(l,n):
-    return (l[n]<<8) + l[n+1]
+def float__split_integer_and_fraction(source: float | int) -> tuple[int, int]:
+    """
+    GOAL
+    prepare float value to use in bytes
+    """
+    p1_int = int(source)
+    p2_fract = int((source-p1_int)*100)
+    return (p1_int, p2_fract)
 
 
 # ======================================================================================================================
 class AtorchDl24:
-    dodelay=False
+    dodelay = False
 
     usesocket=False
     comm=None
@@ -149,8 +155,6 @@ class AtorchDl24:
     longpacketcntold=0
 
     offoff=False        # switch output off at program close
-
-    out=None
     stopoff=False
 
     instrtype=None
@@ -163,7 +167,6 @@ class AtorchDl24:
         self.buf=[]
         self.packet=[]
         self.packetlong=[]
-        self.state={}
 
     # ------------------------------------------------------------------------------------------------------------------
     def connect(self):
@@ -171,7 +174,7 @@ class AtorchDl24:
 
     def disconnect(self):
         if self.offoff:
-            self.setOFF()
+            self.cmd_set__off()
         self.comm.disconnect()
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -240,8 +243,6 @@ class AtorchDl24:
     # set cutoff     18           xx   yy   zz          10s mV
     # set timer      19           hh   mm   ss
 
-    #  buf=bytearray()
-
     def flushbuf(self,discard=False,cmt=''):
         disc=False # was anything discarded?
         if discard:
@@ -308,50 +309,51 @@ class AtorchDl24:
         #              03   -voltage--  -milliamps-  -amphours--  ----energy-----   usbd+   usbd-   -temp-  --hhhh---mm--ss  bk
         #             ADU      0.1v       0.001a       0.01Ah
         self.longpacketcnt+=1
-        a=self.state
+        a={}
         l=self.packetlong
         self.instrtype=l[3]
         self.ADU=self.instrtype
         # for ADU=2; todo, other decoding
-        a['V']=getint24(l,4)/10
-        a['A']=getint24(l,7)/1000
-        a['temp']=getint16(l,24)
+        a['V']=int__from_bytes(l,4, 3)/10
+        a['A']=int__from_bytes(l,7, 3)/1000
+        a['temp']=int__from_bytes(l,24, 3)
         #a['aH']=getint24(l,10)/100
         #a['energy']=getint24(l,13)
         #a['price']=getint24(l,16)/100
-        #print('state',a)
         self.packetlong=[]
 
-    def recvdata(self):
+    def read_data(self):
         in_waiting=self.comm.in_waiting()
-        if in_waiting==0: return False
+        if in_waiting==0:
+            return False
         r=self.comm.read(in_waiting)
         for x in r: self.buf.append(x)
         r=self.recvpacket()
         if r and self.packetlong!=[]:
             self.handlelongpacket()
             r=False
-        print('receivedAns:',r)
         return r
 
     def waitreply(self,expectshort=False,retries=0):
-        #if retries<1: retries=self.waitretries
         if retries<1:
             retries=self.waitretries
         for t in range(0,retries):
             sleep(self.retrydelay)
             self.packet=[]
-            self.recvdata()
+            self.read_data()
             if self.packet!=[]:
-                if self.packet[0]==NameBytes.PROTO_SHORTACK and not expectshort: continue
+                if self.packet[0]==NameBytes.PROTO_SHORTACK and not expectshort:
+                    continue
                 return True
         print('REPLY TIMEOUT')
         return False
 
     # _WRITE -----------------------------------------------------------------------------------------------------------
-    def _send_px100cmd_raw(self, cmd: int, d=[0, 0]):
-        print(f"[_send_px100cmd_raw]{cmd.to_bytes()}/{d}")
-        packet=pack('>BBBBBB',0xb1,0xb2,cmd,d[0],d[1],0xb6)
+    def _send_px100cmd_raw(self, cmd: int, value: float | int = 0) -> bool:
+        value_paired = float__split_integer_and_fraction(value)
+        print(f"[_send_px100cmd_raw]{cmd.to_bytes()}/{value=}/{value_paired=}")
+        packet=pack('>BBBBBB',0xb1,0xb2,cmd,value_paired[0],value_paired[1],0xb6)
+        # packet=pack('>BBBBBBBB', 0xFF, 0x55,0xb1,0xb2,cmd,d[0],d[1],0xb6)     # НЕ БУДЕТ ТАК РАБОТАТЬ не ответит устройство
         print(f"[_send_px100cmd_raw]{packet.hex(':')=}")
         for t in range(0,self.retries):
             if cmd<0x10:
@@ -363,6 +365,8 @@ class AtorchDl24:
             self.comm.write(packet)
             if self.waitreply(expectshort=(cmd<0x10), retries=self.waitretries*(t+1)):
                 return True
+
+        print('[_send_px100cmd_raw] FAIL')
         return False
 
     def _send_atorch_raw(self, cmd, d=[0, 0, 0, 0]) -> bool:    # second byte, d[1], seems to always be 0
@@ -379,125 +383,91 @@ class AtorchDl24:
                 return True
         return False
 
-    def _px100_query(self, cmd, id='', div=1):
-        r=self._send_px100cmd_raw(cmd)
-        if not r:
-            print(f'ERR: no PX100 response ({id})')
-            return None
+    def _px100_query(self, cmd, id='', div=1) -> float | int | None:
+        if not self._send_px100cmd_raw(cmd):
+            return
         if self.packet[0] != 0xCA or self.packet[1] != 0xCB or self.packet[5] != 0xCE or self.packet[6] != 0xCF:
             self.packet=[]
             return None
-        val=getint24(self.packet,2)
+        val=int__from_bytes(self.packet,2, 3)
         self.packet=[]
         if div != 1:
             return val/div
         return val
 
-    def _float2pair(self, f):
-        int1=int(f)
-        int2=int((f-int1)*100)
-        return [int1,int2]
-
     # SET --------------------------------------------------------------------------------------------------------------
-    def cmd_setcurrent(self,val=0):
-        r=self._send_px100cmd_raw(NameBytes.CMD_SETCURRENT, self._float2pair(val))
-        if not r: print('ERR: cannot write command!')
+    def _cmd_set__onoff(self, val) -> bool:
+        return self._send_px100cmd_raw(NameBytes.CMD_SET__ONOFF, val)
 
-    def cmd_setcutoff(self,val=0):
-        r=self._send_px100cmd_raw(NameBytes.CMD_SETCUTOFF, self._float2pair(val))
-        if not r: print('ERR: cannot write command!')
+    def cmd_set__on(self) -> bool:
+        return self._cmd_set__onoff(1)
 
-    def cmd_setonoff(self,val=0):
-        r=self._send_px100cmd_raw(NameBytes.CMD_ONOFF, [val, 0])
-        if not r: print('ERR: cannot write command!')
+    def cmd_set__off(self) -> bool:
+        return self._cmd_set__onoff(0)
 
-    def setOnOff(self,val,verify=True):
-        if val!=0 and val!=1: val=0 # todo, error
-        for x in range(0,self.retriescmd):
-            self.cmd_setonoff(val)
-            if not verify: return True
-            res=self.cmd_getonoff()
-            if res==val: return True
-            print(f'ERR: cannot set output, desired={val}, actual={res}')
-        print('ERR: output set failed')
-        return False
+    def cmd_set__current(self, val=0) -> bool:
+        return self._send_px100cmd_raw(NameBytes.CMD_SET__CURRENT, val)
 
-    def setON(self):
-        self.setOnOff(1)
+    def cmd_set__cutoff(self, val=0) -> bool:
+        return self._send_px100cmd_raw(NameBytes.CMD_SET__CUTOFF, val)
 
-    def setOFF(self):
-        self.setOnOff(0)
-
-    def cmd_resetcounters(self):
-        r=self._send_px100cmd_raw(NameBytes.CMD_RESET)
-        if not r: print('ERR: cannot write command!')
+    def cmd_reset__counters(self) -> bool:
+        return self._send_px100cmd_raw(NameBytes.CMD_RESET__COUNTERS)
 
     # GET --------------------------------------------------------------------------------------------------------------
-    def cmd_getonoff(self):
-        res=self._px100_query(NameBytes.CMD_GETONOFF, id='onoff')
-        self.out=res
-        return res
+    def cmd_get__onoff(self):
+        return self._px100_query(NameBytes.CMD_GET__ONOFF, id='onoff')
 
-    def cmd_getvolt(self,div=1000):
-        return self._px100_query(NameBytes.CMD_GETV, id='getvolt', div=div)
+    def cmd_get__preset_current(self):
+        return self._px100_query(NameBytes.CMD_GET__PRESETCURRENT, id='preset_current', div=100)
 
-    def cmd_getamp(self,div=1000):
-        return self._px100_query(NameBytes.CMD_GETA, id='getcurrent', div=div)
+    def cmd_get__preset_cutoff(self):
+        return self._px100_query(NameBytes.CMD_GET__PRESETCUTOFF, id='preset_cutoff', div=100)
 
-    def cmd_getsetcurrent(self):
-        return self._px100_query(NameBytes.CMD_GETSETCURRENT, id='setcurrent', div=100)
+    # GET --------------------------------------------------------------------------------------------------------------
+    def cmd_meas__volt(self, div=1000):
+        return self._px100_query(NameBytes.CMD_GETV, id='V', div=div)
 
-    def cmd_getsetcutoff(self):
-        return self._px100_query(NameBytes.CMD_GETSETCUTOFF, id='setcutoff', div=100)
+    def cmd_meas__amp(self, div=1000):
+        return self._px100_query(NameBytes.CMD_GETA, id='A', div=div)
 
-    def cmd_getah(self,div=1000):
+    def cmd_meas__ah(self, div=1000):
         return self._px100_query(NameBytes.CMD_GETMAH, id='Ah', div=div)
 
-    def cmd_getwh(self,div=1000):
+    def cmd_meas__wh(self, div=1000):
         return self._px100_query(NameBytes.CMD_GETMWH, id='Wh', div=div)
 
-    def cmd_gettemp(self):
-        return self._px100_query(NameBytes.CMD_GETTEMP, id='temp')
+    def cmd_meas__temp(self):
+        return self._px100_query(NameBytes.CMD_GETTEMP, id='C')
 
-    def cmd_readstate(self,energy=True,limits=True,temp=True,timestr=None,short=True,listenonly=False):
-        #return self.state
-        a={}
-
-        if timestr!=None: a['time']=timestr
-        if not listenonly:
-            a['out']=self.cmd_getonoff()
-            self.out=a['out']
-
-        a.update(self.state)
-        if listenonly: return a
-
-        a['V']=self.cmd_getvolt()
-        if short: return a
-
-        a['A']=self.cmd_getamp()
-        if energy:
-            a['Ah']=self.cmd_getah()
-            a['Wh']=self.cmd_getwh()
-        if limits:
-            a['Iset']=self.cmd_getsetcurrent()
-            a['Vcut']=self.cmd_getsetcutoff()
-        if temp:
-            a['temp']=self.cmd_gettemp()
-        return a
+    # GET --------------------------------------------------------------------------------------------------------------
+    def cmd_readstate(self):
+        result={}
+        result['time']=datetime.now().isoformat()[:23]
+        result['onoff']=self.cmd_get__onoff()
+        result['V']=self.cmd_meas__volt()
+        result['A']=self.cmd_meas__amp()
+        result['Ah']=self.cmd_meas__ah()
+        result['Wh']=self.cmd_meas__wh()
+        result['C']=self.cmd_meas__temp()
+        result['Iset']=self.cmd_get__preset_current()
+        result['Vcut']=self.cmd_get__preset_cutoff()
+        print(json.dumps(result))
+        return result
 
     # GET --------------------------------------------------------------------------------------------------------------
     def cmd_button(self,butt):
-        return self._send_atorch_raw(butt, d=[0, 0, 0, 0])
+        return self._send_atorch_raw(butt)
 
     def setamp(self,val,rel,verify=True):
-        if rel: val=val+self.cmd_getsetcurrent()
+        if rel: val=val+self.cmd_get__preset_current()
         val=round(val,2) # for readback
         if val<0: val=0
         if val>CURRENT_LIMIT: val=CURRENT_LIMIT
         for x in range(0,self.retriescmd):
-            self.cmd_setcurrent(val)
+            self.cmd_set__current(val)
             if not verify: return True
-            res=self.cmd_getsetcurrent()
+            res=self.cmd_get__preset_current()
             if res==val: return True
             print(f'ERR: cannot set current, desired={val}, actual={res}')
         print('ERR: current set failed')
@@ -508,9 +478,9 @@ class AtorchDl24:
         if val<0: val=0
         if val>255.2: val=255.2
         for x in range(0,self.retriescmd):
-            self.cmd_setcutoff(val)
+            self.cmd_set__cutoff(val)
             if not verify: return True
-            res=self.cmd_getsetcutoff()
+            res=self.cmd_get__preset_cutoff()
             if res==val: return True
             print(f'ERR: cannot set cutoff voltage, desired={val}, actual={res}')
         print('ERR: cutoff voltage set failed')
@@ -520,333 +490,23 @@ class AtorchDl24:
     def printtype(self):
         typeid={1:'AC sensor',2:'DC sensor',3:'DC/USB sensor'}
         while self.instrtype==None:
-            self.recvdata()
+            self.read_data()
         print(f'TYPE: {self.instrtype},',typeid[self.instrtype] if self.instrtype in typeid else 'unknown')
 
-    def printstate(self,opts=''):
-        # print('          opts:  J=JSON, S=short (V/A only), T=show time, U=show UTC time, A=show all, B=force battery, M=minimize queries, L=listen-only')
-        opts=opts.upper()
-        energy=True
-        limits=True
-        temp=True
-        showtime=False
-        showtimeutc=False
-        listenonly=False
-        minimize=True
-        if 'S' in opts: energy=False;limits=False;temp=False;minimize=False
-        if 'A' in opts: energy=True;limits=True;temp=True;minimize=False
-        if 'B' in opts: energy=True
-        if 'T' in opts: showtime=True
-        if 'U' in opts: showtimeutc=True;showtime=True
-        if 'L' in opts: listenonly=True
-        if 'M' in opts: minimize=True
-        timestr=None
-        if showtime:
-            if showtimeutc:
-                timestr=datetime.utcnow().isoformat()[:23]
-            else: timestr=datetime.now().isoformat()[:23]
-        a=self.cmd_readstate(energy=energy,limits=limits,temp=temp,timestr=timestr,short=minimize,listenonly=listenonly)
-        print(json.dumps(a))
-
-    def show_long(self):
-        count = 0
-        while True:
+    def monitor(self, count: int = None):
+        while count is None or count > 0:
             inwaiting = self.comm.in_waiting()
-            print(f"0={inwaiting=}")
+            if inwaiting:
+                print(f"0={inwaiting=}")
             if inwaiting > 0:
                 print()
                 read_byte = self.comm.read()
                 print(f"1={read_byte=}")
 
                 if read_byte == NameBytes.START_BYTE.to_bytes():
-                    count += 1
+                    if count is not None:
+                        count -= 1
                     read_package = self.comm.read(35)
-                    print(f"[{count}]{read_package.hex(':')=}")
-                    parse_package = {
-                      'type':  int(read_package[3]),     # 0x02: report
-                      'vlt':   int.from_bytes(read_package[4:7],  byteorder='big') / 10,
-                      'cur':   int.from_bytes(read_package[7:10], byteorder='big') / 1000,
-                      'watt':  int.from_bytes(read_package[10:13], byteorder='big') / 10,
-                      'wh':    int.from_bytes(read_package[13:17], byteorder='big') / 100,
-                      'price': int.from_bytes(read_package[17:20], byteorder='big') / 100,
-                      'temp':  int.from_bytes(read_package[24:26], byteorder='big'),
-                      'h':     int.from_bytes(read_package[26:28], byteorder='big'),
-                      'm':     int(read_package[28]),
-                      's':     int(read_package[29]),
-                      'backlight': int(read_package[30]),
-                    }
-
-                    print(f"{parse_package=}")
-            else:
-                # -----------------------
-                time.sleep(0.5)
-
-
-# ======================================================================================================================
-# class StringCmds:
-#     """
-#     ЭТО ПРЕОБРАЗОВАТЕЛЬ UPPER LEVEL!!! когда стирочные команды выполняются в консоли терминала ко скрипту! - TODO: DEPRECATE DELETE
-#     """
-#     def __init__(self, address: str = DEFAULT_ADDRESS, baudrate: int = DEFAULT_BAUDRATE):
-#         self.address = address
-#         self.baudrate = baudrate
-#         self.instr=AtorchDl24(self.address, self.baudrate)
-#
-#     # console input with timeout, returns '' when timeout, False when stdin closed
-#     def timeout_stdin(self,timeout=0.1):
-#         inputs, outputs, errors = select([stdin], [], [], timeout)
-#         if not inputs: return ''
-#         s=stdin.readline()
-#         if len(s)==0: return False # stdin closed
-#         return s.strip()
-#
-#     # return float and if it is absolute or relative
-#     def floatrel(self,val):
-#         rel=False
-#         if val[0]=='+' or val[0]=='-':
-#             rel=True
-#         f=float(val)
-#         return f,rel
-#
-#     def handlecommand(self, cmdorig, singlelisten=False):
-#         help = False
-#         print(f'{cmdorig=}')
-#         cmdarr=(cmdorig+':::').upper().split(':')   # enforce minimal length of parameters array
-#         cmd=cmdarr[0]
-#         if cmd=='':
-#             return True
-#
-#         # single-word queries
-#         elif cmd=='QV':
-#             print(self.instr.cmd_getvolt())
-#         elif cmd=='QA' or cmd=='QI':
-#             print(self.instr.cmd_getamp())
-#         #    elif cmd=='QBV' or cmd=='QVB':
-#         #      if help: print('  QBV            query battery voltage');return False
-#         #      self.instr.sync();print(self.instr.getreg('V_BAT')/self.instr.vmult)
-#         elif cmd=='QMV':
-#             if help: print('  QMV            query actual voltage, integer millivolts');return False
-#             print(self.instr.cmd_getvolt(div=1))
-#         elif cmd=='QMA':
-#             if help: print('  QMA            query actual current, integer milliamps');return False
-#             print(self.instr.cmd_getamp(div=1))
-#         elif cmd=='QVCUT':
-#             if help: print('  QVCUT          query cutoff voltage');return False
-#             print(self.instr.cmd_getsetcutoff())
-#         elif cmd=='QOUT':
-#             if help: print('  QOUT           query output state');return False
-#             print(self.instr.cmd_getonoff())
-#         #    elif cmd=='QTE':
-#         #      if help: print('  QTE            query external temperature');return False
-#         #      self.instr.sync();print(self.instr.getreg('EXT_C'))
-#         elif cmd=='QTI':
-#             if help: print('  QTI            query internal temperature');return False
-#             print(self.instr.cmd_gettemp())
-#
-#         # energy counters
-#         elif cmd=='RESET':
-#             if help: print('  RESET          reset energy counters');return False
-#             self.instr.cmd_resetcounters()
-#         elif cmd=='QAH':
-#             if help: print('  QAH            query amp-hour counter');return False
-#             print(self.instr.cmd_getah(div=1000))
-#         elif cmd=='QMAH':
-#             if help: print('  QMAH           query amp-hour counter in integer mAh');return False
-#             print(self.instr.cmd_getah(div=1))
-#         elif cmd=='QWH':
-#             if help: print('  QWH            query watt-hour counter');return False
-#             print(self.instr.cmd_getwh(div=1000))
-#         elif cmd=='QMWH':   # query watt-hour counter in integer mWh
-#             print(self.instr.cmd_getwh(div=1))
-#
-#         # output switch control
-#         elif cmd=='ON':
-#             if help: print('  ON             enable output');return False
-#             self.instr.setON()
-#         elif cmd=='OFF':
-#             if help: print('  OFF            disable output');return False
-#             self.instr.setOFF()
-#         elif cmd=='TOGGLE':
-#             if help: print('  TOGGLE         toggle output');return False
-#             self.instr.setTOGGLE()
-#
-#         # volt/amp settings
-#         elif cmd[-4:]=='VCUT':
-#             if help: print('  nn.nnVCUT      set cutoff voltage');return False
-#             try: val,rel=self.floatrel(cmd[:-4])
-#             except: print('[Unknown voltage to set:',cmd,']',file=stderr);return False
-#             if rel: print('[No relative value for voltage cutoff!]');return False
-#             self.instr.setcutoff(val)
-#         elif cmd[-2:]=='MA':
-#             if help: print('  nn.nnMA        set output current');return False
-#             try: val,rel=self.floatrel(cmd[:-2])
-#             except: print('[Unknown current to set:',cmd,']',file=stderr);return False
-#             self.instr.setamp(val/1000,rel=rel)
-#         elif cmd[-1:]=='A':
-#             if help: print('  nn.nnA         set output current');return False
-#             try: val,rel=self.floatrel(cmd[:-1])
-#             except: print('[Unknown current to set:',cmd,']',file=stderr);return False
-#             self.instr.setamp(val,rel=rel)
-#
-#         # take commands from stdin, help-only here
-#         elif cmd in ['STDIN']:
-#             if help: print('  STDIN          read commands from stdin');return False
-#             #self.instr.bat=True
-#
-#         elif cmd=='LISTEN':
-#             if help: print('  LISTEN[:opts[:count]]  listen to status reports, query data, handle stdin')
-#             if help: print('  LISTEN[:opts[:off]]    listen, until off')
-#             if help: self.instr.printstate();return False
-#             stopoff=False;cnt=-1
-#             if cmdarr[2]=='': pass
-#             elif cmdarr[2].upper()=='OFF': stopoff=True
-#             else:
-#                 try: cnt=int(cmdarr[2])
-#                 except: print('[Unknown count:',cmdorig,']');return False
-#                 if cmdarr[2].upper()=='OFF': stopoff=True
-#
-#             while True:
-#                 if not singlelisten:
-#                     s=self.timeout_stdin()
-#                     if s:
-#                         #print('STDIN:',s)
-#                         if s.upper()[:6]=='LISTEN': print('ERR: cannot recurse LISTEN',file=stderr);continue
-#                         if self.handlecommand(s,True): self.handlecommand(s,False) # check validity, execute if good
-#                 self.instr.recvdata()
-#                 if self.instr.gotupdate():
-#                     #print(self.instr.state,self.instr.cmd_readstate())
-#                     #d=self.instr.state.copy()
-#                     #d.update(self.instr.cmd_readstate())
-#                     #print(d)
-#                     self.instr.printstate(opts=cmdarr[1])
-#                     if singlelisten: break
-#                     cnt-=1
-#                     if cnt==0: break
-#                     if (stopoff or self.instr.stopoff) and self.instr.out==0: break
-#
-#         # output formatting
-#         elif cmd in ['LINE','ONELINE']:
-#             pass
-#
-#         elif cmd in ['WAIT']:
-#             if help: print('  WAIT           wait for communication from device');return False
-#
-#         elif cmd in ['ROBUST']:
-#             if help: print('  ROBUST         increase timeouts and retries');return False
-#             self.instr.robust=True
-#
-#         elif cmd in ['OFFOFF']:
-#             if help: print('  OFFOFF         switch output off on program exit');return False
-#             self.instr.offoff=True
-#
-#         elif cmd in ['STOPOFF']:
-#             if help: print('  STOPOFF        stop loop on output off');return False
-#             self.instr.stopoff=True
-#
-#         # verbosity
-#         elif cmd in ['VERB']:
-#             if help:
-#                 print('  VERB[:opts]    list operations')
-#                 return False
-#
-#         # force delay in processing
-#         elif cmd[:5]=='SLEEP':
-#             if help: print('  SLEEPxx        sleep for xx seconds');return False
-#             s=cmd[5:]+cmdarr[1]
-#             if s!='':
-#                 try: secs=float(s)
-#                 except: print('['+cmd+': Unknown delay to set:',s,']');return False
-#             else: secs=1
-#
-#             for x in range(0,int(secs/0.1)):
-#                 sleep(0.1)
-#                 self.instr.recvdata()
-#
-#         # perform loop, help and validation only here
-#         elif cmd=='LOOP':
-#             if help: print('  LOOP:[xx]      loop for xx time or endless if not specified');return False
-#             no=cmdarr[1]
-#             if no!='':
-#                 try: int(no)
-#                 except: print('[Unknown loops count:',cmd,' seen as "'+no+'" ]');return False
-#
-#         # show device type
-#         elif cmd=='TYPE':
-#             if help: print('  TYPE           print detected device type');return False
-#             self.instr.printtype()
-#
-#         # show device type
-#         elif cmd=='BUTTON':
-#             if help: print('  BUTTON:[+-SO]  press button (Plus, Minus, Setup, OnOff)');return False
-#             butt=cmdarr[1][:1].upper()
-#             if   butt=='+': b=self.instr.BUTTON_PLUS
-#             elif butt=='-': b=self.instr.BUTTON_MINUS
-#             elif butt=='S': b=self.instr.BUTTON_SETUP
-#             elif butt=='O': b=self.instr.BUTTON_ONOFF
-#             else: print('[Unknown button code:'+cmdorig+' ]');return False
-#             self.instr.cmd_button(b)
-#
-#         elif cmd=='RAWPROTO':
-#             if help: print('  RAWPROTO:xx[:xx:xx:xx:xx]   raw Atorch protocol send, cmd + 4 payloads');return False
-#             try: barr=bytearray.fromhex((cmdorig[9:]+' 00 00 00 00 00').replace(':',' '))[:5]
-#             except: print('[cannot interpret hex string: "'+cmdorig+'" ]');return False
-#             self.instr.send_atorch_raw(barr[0],d=barr[1:])
-#
-#         elif cmd=='RAWPX100':
-#             if help: print('  RAWPX100:xx[:xx:xx]         raw PX100 protocol send, cmd + 2 payloads');return False
-#             try: barr=bytearray.fromhex((cmdorig[9:]+' 00 00 00').replace(':',' '))[:3]
-#             except: print('[cannot interpret hex string: "'+cmdorig+'" ]');return False
-#             self.instr.send_px100cmd_raw(barr[0],d=barr[1:])
-#
-#         elif cmd=='RAWSEND':
-#             if help: print('  RAWSEND:xx[:xx:xx:...]      raw serial protocol data send');return False
-#             try: barr=bytearray.fromhex(cmdorig[8:].replace(':',' '))
-#             except: print('[cannot interpret hex string: "'+cmdorig+'" ]');return False
-#             self.instr.comm.send(barr)
-#             sleep(0.1)
-#             self.instr.waitreply(retries=30)
-#
-#         elif cmd=='NORETRY':
-#             if help: print('  NORETRY                     do not retry timeouted commands');return False
-#             self.instr.retriescmd=1
-#             self.instr.retries=1
-#
-#         elif cmd in ['STATE','STAT','STATUS']:
-#             if help: print('  STATE[:opts]   print setting state in JSON format')
-#             self.instr.printstate(opts=cmdarr[1])
-#
-#         elif cmd in ['JSTATE','JSTAT','JSTATUS','STATEJ','STATJ','STATUSJ']:
-#             if help: print('  STATEJ[:opts]  print setting state in JSON format, like opts=J')
-#             self.instr.printstate(opts='J'+cmdarr[1])
-#             #if self.instr.stopoff and self.instr.out==0:
-#
-#         else: print('[Unknown command:',cmdorig,']',file=stderr);return False
-#
-#         return True
-#
-#     def handlecommands(self,cmds):
-#         print("COMMANDS:",cmds)
-#         for x in cmds:
-#             self.handlecommand(x,False)
-
-pass
-
-
-# ======================================================================================================================
-def test_0__simple():
-    with serial.Serial(DEFAULT_ADDRESS, 9600) as ser:
-        count = 0
-        while True:
-            inwaiting = ser.inWaiting()
-            print(f"0={inwaiting=}")
-            if inwaiting > 0:
-                print()
-                read_byte = ser.read()
-                print(f"1={read_byte=}")
-
-                if read_byte == NameBytes.START_BYTE.to_bytes():
-                    count += 1
-                    read_package = ser.read(35)
                     print(f"[{count}]{read_package.hex(':')=}")
                     parse_package = {
                       'type':  int(read_package[3]),     # 0x02: report
@@ -873,24 +533,8 @@ def test_1__instr():
     device=AtorchDl24()
     device.connect()
 
-    device.printstate()
-    device.show_long()
-
-
-# ======================================================================================================================
-def test_2__stringCmds():
-    pass
-    # cmds=['STATE', ]
-    #
-    # device=StringCmds()
-    # device.instr.connect()
-    #
-    # try:
-    #     device.handlecommands(cmds)
-    # except KeyboardInterrupt:
-    #     pass
-    # finally:
-    #     device.instr.close()
+    device.cmd_readstate()
+    device.monitor(2)
 
 
 # ======================================================================================================================
