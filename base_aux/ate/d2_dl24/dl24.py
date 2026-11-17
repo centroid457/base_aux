@@ -3,9 +3,6 @@ from datetime import datetime
 import json
 from struct import pack
 from time import sleep
-from sys import argv,exit,stdin,stderr
-from select import select
-
 import serial
 
 
@@ -16,42 +13,102 @@ CURRENT_LIMIT = 24.1
 
 
 # ======================================================================================================================
+PKG_SCHEMAS = dict(
+    monitor={
+            # name: (index, count, validator, be),
+            "start_bytes": (0, 2, [0xFF, 0x55]),
+            "msg_type": (2, 1, 0x01),
+            "dev_type": (3, 1),
+            "voltage": (4, 3),
+            "current": (7, 3),
+            "power": (10, 3),
+            "power_counter": (13, 4),
+            "price": (17, 3),
+            "frequency": (20, 2),
+            "pfactor": (22, 2),
+            "temp": (24, 2),
+            "h": (26, 2),
+            "m": (28, 1),
+            "s": (29, 1),
+            "backlight": (30, 1),
+            "unk1": (31, 1),
+            "unk2": (32, 1),
+            "unk3": (33, 1),
+            "unk4": (34, 1),
+            "crc": (35, 1),
+        },
+    cmd_request={
+        "start_bytes": (0, 2, [0xB1, 0xB2]),
+        "cmd": (2, 1),
+        "value": (3, 2),
+        "stop_bytes": (5, 1, [0xb6,]),
+    },
+    cmd_responce={
+        "start_bytes": (0, 2, [0xCA, 0xCB]),
+        "value": (2, 3),
+        "stop_bytes": (35, 1, [0xCE, 0xCF]),
+    }
+)
+
+
+class Base_BytePackage:
+    def __init__(self, source: list[int] | bytes, schema):
+        self.source: list[int] | bytes = source
+        self.schema: dict[str, tuple[int, int] | tuple[int, int, bool]] = schema
+
+    @property
+    def length_expected(self) -> int:
+        pass
+
+    @property
+    def source_bytes(self) -> bytes:
+        pass
+
+    @property
+    def source_ints(self) -> list[int]:
+        pass
+
+    def __str__(self):
+        pass
+
+
+# ======================================================================================================================
 class NameBytes:
     START_BYTE: int = 0xFF
     PROTO_SHORTACK: int = 0x6F
 
     # CMDS -------------
     CMD_A_CLRALL = 0x01
-    CMD_A_CLRCAP=0x02
-    CMD_A_CLRTIME=0x03
-    CMD_A_SETBACKLIGHT=0x21
-    CMD_A_SETCOST=0x22
-    CMD_A_BUTTON_SET=0x31
-    CMD_A_BUTTON_OK=0x32
-    CMD_A_BUTTON_RIGHT=0x33
-    CMD_A_BUTTON_LEFT=0x34
+    CMD_A_CLRCAP = 0x02
+    CMD_A_CLRTIME = 0x03
+    CMD_A_SETBACKLIGHT = 0x21
+    CMD_A_SETCOST = 0x22
+    CMD_A_BUTTON_SET = 0x31
+    CMD_A_BUTTON_OK = 0x32
+    CMD_A_BUTTON_RIGHT = 0x33
+    CMD_A_BUTTON_LEFT = 0x34
 
-    BUTTON_SETUP=CMD_A_BUTTON_SET
-    BUTTON_ONOFF=CMD_A_BUTTON_OK
-    BUTTON_PLUS=CMD_A_BUTTON_RIGHT
-    BUTTON_MINUS=CMD_A_BUTTON_LEFT
+    BUTTON_SETUP = CMD_A_BUTTON_SET
+    BUTTON_ONOFF = CMD_A_BUTTON_OK
+    BUTTON_PLUS = CMD_A_BUTTON_RIGHT
+    BUTTON_MINUS = CMD_A_BUTTON_LEFT
 
-    CMD_SET__ONOFF=0x01
-    CMD_SET__CURRENT=0x02
-    CMD_SET__CUTOFF=0x03
-    CMD_SETTIMEOUT=0x04
-    CMD_RESET__COUNTERS=0x05
+    CMD_SET__ONOFF = 0x01
+    CMD_SET__CURRENT = 0x02
+    CMD_SET__CUTOFF = 0x03
+    CMD_SETTIMEOUT = 0x04
+    CMD_RESET__COUNTERS = 0x05
 
-    CMD_GET__ONOFF=0x10
-    CMD_GETV=0x11
-    CMD_GETA=0x12
-    CMD_GETTIMER=0x13
-    CMD_GETMAH=0x14
-    CMD_GETMWH=0x15
-    CMD_GETTEMP=0x16
-    CMD_GET__PRESETCUTOFF=0x18
-    CMD_GET__PRESETCURRENT=0x17
-    CMD_GETSETTIMER=0x19
+    CMD_GET__ONOFF = 0x10
+    CMD_GETV = 0x11
+    CMD_GETA = 0x12
+    CMD_GETTIMER = 0x13
+    CMD_GETMAH = 0x14
+    CMD_GETMWH = 0x15
+    CMD_GETTEMP = 0x16
+    CMD_GET__PRESETCUTOFF = 0x18
+    CMD_GET__PRESETCURRENT = 0x17
+    CMD_GETSETTIMER = 0x19
 
 
 # ======================================================================================================================
@@ -360,11 +417,11 @@ class AtorchDl24:
                 self.expectshort=True
             else:
                 self.expectans=True
-            sleep(self.retrydelay)
             self.clearbuf()
             self.comm.write(packet)
             if self.waitreply(expectshort=(cmd<0x10), retries=self.waitretries*(t+1)):
                 return True
+            sleep(self.retrydelay)
 
         print('[_send_px100cmd_raw] FAIL')
         return False
@@ -386,10 +443,10 @@ class AtorchDl24:
     def _px100_query(self, cmd, id='', div=1) -> float | int | None:
         if not self._send_px100cmd_raw(cmd):
             return
-        if self.packet[0] != 0xCA or self.packet[1] != 0xCB or self.packet[5] != 0xCE or self.packet[6] != 0xCF:
+        if self.packet[:2] != [0xCA, 0xCB] or self.packet[-2:] != [0xCE, 0xCF]:
             self.packet=[]
             return None
-        val=int__from_bytes(self.packet,2, 3)
+        val = int__from_bytes(self.packet,2, 3)
         self.packet=[]
         if div != 1:
             return val/div
@@ -419,10 +476,10 @@ class AtorchDl24:
         return self._px100_query(NameBytes.CMD_GET__ONOFF, id='onoff')
 
     def cmd_get__preset_current(self):
-        return self._px100_query(NameBytes.CMD_GET__PRESETCURRENT, id='preset_current', div=100)
+        return self._px100_query(NameBytes.CMD_GET__PRESETCURRENT, id='Iset', div=100)
 
     def cmd_get__preset_cutoff(self):
-        return self._px100_query(NameBytes.CMD_GET__PRESETCUTOFF, id='preset_cutoff', div=100)
+        return self._px100_query(NameBytes.CMD_GET__PRESETCUTOFF, id='Ucutoff', div=100)
 
     # GET --------------------------------------------------------------------------------------------------------------
     def cmd_meas__volt(self, div=1000):
@@ -452,7 +509,7 @@ class AtorchDl24:
         result['C']=self.cmd_meas__temp()
         result['Iset']=self.cmd_get__preset_current()
         result['Vcut']=self.cmd_get__preset_cutoff()
-        print(json.dumps(result))
+        print(json.dumps(result, indent=2))
         return result
 
     # GET --------------------------------------------------------------------------------------------------------------
@@ -487,19 +544,12 @@ class AtorchDl24:
         return False
 
     # ------------------------------------------------------------------------------------------------------------------
-    def printtype(self):
-        typeid={1:'AC sensor',2:'DC sensor',3:'DC/USB sensor'}
-        while self.instrtype==None:
-            self.read_data()
-        print(f'TYPE: {self.instrtype},',typeid[self.instrtype] if self.instrtype in typeid else 'unknown')
-
-    def monitor(self, count: int = None):
+    def read_monitor(self, count: int = None):
         while count is None or count > 0:
             inwaiting = self.comm.in_waiting()
             if inwaiting:
-                print(f"0={inwaiting=}")
-            if inwaiting > 0:
                 print()
+                print(f"0={inwaiting=}")
                 read_byte = self.comm.read()
                 print(f"1={read_byte=}")
 
@@ -507,22 +557,25 @@ class AtorchDl24:
                     if count is not None:
                         count -= 1
                     read_package = self.comm.read(35)
-                    print(f"[{count}]{read_package.hex(':')=}")
+                    print(f"[{count+1}]{(NameBytes.START_BYTE.to_bytes() + read_package).hex(':')=}")
                     parse_package = {
-                      'type':  int(read_package[3]),     # 0x02: report
-                      'vlt':   int.from_bytes(read_package[4:7],  byteorder='big') / 10,
-                      'cur':   int.from_bytes(read_package[7:10], byteorder='big') / 1000,
-                      'watt':  int.from_bytes(read_package[10:13], byteorder='big') / 10,
-                      'wh':    int.from_bytes(read_package[13:17], byteorder='big') / 100,
-                      'price': int.from_bytes(read_package[17:20], byteorder='big') / 100,
-                      'temp':  int.from_bytes(read_package[24:26], byteorder='big'),
-                      'h':     int.from_bytes(read_package[26:28], byteorder='big'),
-                      'm':     int(read_package[28]),
-                      's':     int(read_package[29]),
+                      'type_msg':   int(read_package[2]),     # 0x02: report
+                      'type_dev':   int(read_package[3]),     # 0x02: report
+                      'V':      int__from_bytes(read_package, 4, 2) / 10,
+                      'A':      int__from_bytes(read_package, 7, 3) / 1000,
+                      'Ah':     int__from_bytes(read_package, 10, 2) / 100,
+                      'Wh':     int__from_bytes(read_package, 13, 3) / 0.1,
+                      'price':  int__from_bytes(read_package, 17, 3) / 100,
+                      'C':      int__from_bytes(read_package, 24, 1),
+                      'h':      int__from_bytes(read_package, 25, 2),
+                      'm':      int__from_bytes(read_package, 27, 1),
+
+                      's':     int(read_package[28]),
+                      '29':     int(read_package[29]),
                       'backlight': int(read_package[30]),
                     }
 
-                    print(f"{parse_package=}")
+                    print(json.dumps(parse_package, indent=2))
             else:
                 # -----------------------
                 time.sleep(0.5)
@@ -534,7 +587,7 @@ def test_1__instr():
     device.connect()
 
     device.cmd_readstate()
-    device.monitor(2)
+    device.read_monitor(1)
 
 
 # ======================================================================================================================
