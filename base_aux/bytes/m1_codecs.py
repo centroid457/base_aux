@@ -21,19 +21,20 @@ class Abc_CodecBytes(ABC):
     def decode(self, raw: bytes) -> float | int | str: ...
 
     @abstractmethod
-    def encode(self, value: float | int, count: int) -> bytes | NoReturn: ...
+    def encode(self, value: float | int) -> bytes | NoReturn: ...
 
 
 # ----------------------------------------------------------------------------------------------------------------------
 class Base_CodecBytes(Abc_CodecBytes):
-    scale: int | float | None = None    # devider for raw_value to get expecting scaled value
+    count: int
     big_endian: bool = True
+    scale: int | float | None = None    # devider for raw_value to get expecting scaled value
 
     @property
     def byteorder(self) -> Literal["little", "big"]:
         return "big" if self.big_endian else "little"
 
-    def encode_any(self, value: Any, count: int) -> bytes | NoReturn:
+    def encode_any(self, value: Any) -> bytes | NoReturn:
         """
         общий шорткат: сырые байты / list[int] — как есть, иначе encode()
         """
@@ -42,13 +43,13 @@ class Base_CodecBytes(Abc_CodecBytes):
         elif is__int_seq(value):
             raw = bytes(value)
         else:
-            raw = self.encode(value, count)
+            raw = self.encode(value)
         return raw
 
-    def _check__encoded_count(self, raw: bytes, count: int) -> None | NoReturn:
-        # TODO: DONT FORGET PPLY IT IN ANY ENCODE!!!
-        if len(raw) != count:
-            raise ValueError(f"{self.__class__.__name__}: ожидалось {count=} байт, получено {len(raw)} ({raw.hex(':')})")
+    def _check__encoded_count(self, raw: bytes) -> None | NoReturn:
+        # TODO: DONT FORGET APPLY IT IN ANY ENCODE!!!
+        if len(raw) != self.count:
+            raise ValueError(f"{self.__class__.__name__}: ожидалось {self.count=} байт, получено {len(raw)} ({raw.hex(':')})")
 
     def _scaling__to_raw(self, source: int | float | Any) -> int | float | Any:
         if not self.scale or self.scale == 1:
@@ -65,14 +66,17 @@ class Base_CodecBytes(Abc_CodecBytes):
 
 # ======================================================================================================================
 class Base_CodecBytes_Num(Base_CodecBytes):
-    def __init__(self, scale: int | float | None = None, big_endian: bool = True):
-        self.scale = scale
+    def __init__(self, count: int, big_endian: bool = True, scale: int | float | None = None):
+        self.count = count
         self.big_endian = big_endian
+
+        self.scale = scale
 
 
 # ----------------------------------------------------------------------------------------------------------------------
 class Base_CodecBytes_Str(Base_CodecBytes):
-    def __init__(self, big_endian: bool = True):
+    def __init__(self, count: int, big_endian: bool = True):
+        self.count = count
         self.big_endian: bool = big_endian
 
 
@@ -87,8 +91,8 @@ class CodecBytes_NumRaw(Base_CodecBytes_Num):
     def decode(self, raw: bytes) -> int:
         return int.from_bytes(raw, self.byteorder) if raw else 0
 
-    def encode(self, value: float | int, count: int) -> bytes | NoReturn:
-        return int(value).to_bytes(count, self.byteorder)
+    def encode(self, value: float | int) -> bytes | NoReturn:
+        return int(value).to_bytes(self.count, self.byteorder)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -103,12 +107,12 @@ class CodecBytes_NumInt(Base_CodecBytes_Num):
         value_raw = int.from_bytes(raw, self.byteorder) if raw else 0
         return self._scaling__from_raw(value_raw)
 
-    def encode(self, value: float | int, count: int) -> bytes | NoReturn:
+    def encode(self, value: float | int) -> bytes | NoReturn:
         # value_unscaled = int(self._scaling__to_raw(value))
         value_unscaled = self._scaling__to_raw(value)
 
-        raw = value_unscaled.to_bytes(count, self.byteorder)
-        self._check__encoded_count(raw, count)
+        raw = value_unscaled.to_bytes(self.count, self.byteorder)
+        self._check__encoded_count(raw)
         return raw
 
 
@@ -123,7 +127,7 @@ class CodecBytes_NumInt1Frac1(Base_CodecBytes_Num):
         part_frac = raw[1] if self.big_endian else raw[0]
         return part_int + part_frac / 100.0
 
-    def encode(self, value: float | int, count: int) -> bytes | NoReturn:
+    def encode(self, value: float | int) -> bytes | NoReturn:
         part_int = int(value)
         part_frac = int(round((value - part_int) * 100))
         if not (0 <= part_int <= 255 and 0 <= part_frac <= 255):
