@@ -74,8 +74,11 @@ class Base_BytePackage:
 
 # ======================================================================================================================
 class NameBytes:
+    # ATORCH ---------------------------------------------
     START_BYTE: int = 0xFF
-    PROTO_SHORTACK: int = 0x6F
+
+    # PX100 ----------------------------------------------
+    SINGLEBYTE_ACK: int = 0x6F  # one byte acknowledgment - подтверждение команды установки
 
     # CMDS -------------
     CMD_A_CLRALL = 0x01
@@ -209,10 +212,7 @@ class AtorchDl24:
     # ------------------------------------------------------------------------------------------------------------------
     def __init__(self, address: str = DEFAULT_ADDRESS, baudrate: int = DEFAULT_BAUDRATE):
         self.comm = LowLevelSerial(address, baudrate)
-
-        self.buf=[]
-        self.packet=[]
-        self.packetlong=[]
+        self._px100_last_reply: list[int] = []
 
     # ------------------------------------------------------------------------------------------------------------------
     def connect(self):
@@ -238,7 +238,10 @@ class AtorchDl24:
             return True
 
     # _WRITE -----------------------------------------------------------------------------------------------------------
-    def _write_px100(self, cmd: int, value: float | int = 0) -> bool:
+    def _send_px100__cmd(self, cmd: int, value: float | int = 0) -> bool:
+        """
+        SET OR QUERY
+        """
         value_paired = float__split_integer_and_fraction(value)
         print(f"[_write_px100]{cmd.to_bytes()}/{value=}/{value_paired=}")
         packet=pack('>BBBBBB',0xb1,0xb2,cmd,value_paired[0],value_paired[1],0xb6)
@@ -246,39 +249,48 @@ class AtorchDl24:
         print(f"[_write_px100]{packet.hex(':')=}")
         for t in range(0,self.retries):
             self.comm.write(packet)
-            if self._wait_px100_reply():
+            if self._wait_px100__reply():
                 return True
             sleep(self.retrydelay)
 
         print('[_write_px100] FAIL')
         return False
 
-    def _wait_px100_reply(self) -> bool:
-        buf = b''
+    def _wait_px100__reply(self) -> bool:
+        """
+        GOAL
+        wait both reply variants for px100
+        1. setup
+        2. singleByte ack
+        """
+        data_read = b''
         for _ in range(self.waitretries):
             sleep(self.retrydelay)
-            n = self.comm.in_waiting()
-            if n:
-                buf += self.comm.read(n)
-            if buf[:1] == bytes([NameBytes.PROTO_SHORTACK]):
-                self.packet = [NameBytes.PROTO_SHORTACK]
+
+            in_waiting = self.comm.in_waiting()
+            if in_waiting:
+                data_read += self.comm.read(in_waiting)
+
+            if data_read[:1] == bytes([NameBytes.SINGLEBYTE_ACK]):
+                self._px100_last_reply = [NameBytes.SINGLEBYTE_ACK]
                 return True
-            i = buf.find(b'\xca\xcb')
-            if i >= 0 and len(buf) >= i + 7:
-                cand = buf[i:i + 7]
+
+            i = data_read.find(b'\xca\xcb')
+            if i >= 0 and len(data_read) >= i + 7:
+                cand = data_read[i:i + 7]
                 if cand[-2:] == b'\xce\xcf':
-                    self.packet = list(cand)
+                    self._px100_last_reply = list(cand)
                     return True
         return False
 
-    def _write_read_px100(self, cmd, id='', div=1) -> float | int | None:
-        if not self._write_px100(cmd):
+    def _query_px100__value(self, cmd, div: int = 1) -> float | int | None:
+        if not self._send_px100__cmd(cmd):
             return
-        if self.packet[:2] != [0xCA, 0xCB] or self.packet[-2:] != [0xCE, 0xCF]:
-            self.packet=[]
+        if self._px100_last_reply[:2] != [0xCA, 0xCB] or self._px100_last_reply[-2:] != [0xCE, 0xCF]:
+            self._px100_last_reply=[]
             return None
-        val = int__from_bytes(self.packet,2, 3)
-        self.packet=[]
+        val = int__from_bytes(self._px100_last_reply, 2, 3)
+        self._px100_last_reply=[]
         if div != 1:
             return val/div
         return val
@@ -299,7 +311,7 @@ class AtorchDl24:
 
     # SET --------------------------------------------------------------------------------------------------------------
     def _cmd_set__onoff(self, val) -> bool:
-        return self._write_px100(NameBytes.CMD_SET__ONOFF, val)
+        return self._send_px100__cmd(NameBytes.CMD_SET__ONOFF, val)
 
     def cmd_set__on(self) -> bool:
         return self._cmd_set__onoff(1)
@@ -308,39 +320,39 @@ class AtorchDl24:
         return self._cmd_set__onoff(0)
 
     def cmd_set__current(self, val=0) -> bool:
-        return self._write_px100(NameBytes.CMD_SET__CURRENT, val)
+        return self._send_px100__cmd(NameBytes.CMD_SET__CURRENT, val)
 
     def cmd_set__cutoff(self, val=0) -> bool:
-        return self._write_px100(NameBytes.CMD_SET__CUTOFF, val)
+        return self._send_px100__cmd(NameBytes.CMD_SET__CUTOFF, val)
 
     def cmd_reset__counters(self) -> bool:
-        return self._write_px100(NameBytes.CMD_RESET__COUNTERS)
+        return self._send_px100__cmd(NameBytes.CMD_RESET__COUNTERS)
 
     # GET --------------------------------------------------------------------------------------------------------------
     def cmd_get__onoff(self):
-        return self._write_read_px100(NameBytes.CMD_GET__ONOFF, id='onoff')
+        return self._query_px100__value(NameBytes.CMD_GET__ONOFF)
 
     def cmd_get__preset_current(self):
-        return self._write_read_px100(NameBytes.CMD_GET__PRESETCURRENT, id='Iset', div=100)
+        return self._query_px100__value(NameBytes.CMD_GET__PRESETCURRENT, div=100)
 
     def cmd_get__preset_cutoff(self):
-        return self._write_read_px100(NameBytes.CMD_GET__PRESETCUTOFF, id='Ucutoff', div=100)
+        return self._query_px100__value(NameBytes.CMD_GET__PRESETCUTOFF, div=100)
 
     # GET --------------------------------------------------------------------------------------------------------------
     def cmd_meas__volt(self, div=1000):
-        return self._write_read_px100(NameBytes.CMD_GETV, id='V', div=div)
+        return self._query_px100__value(NameBytes.CMD_GETV, div=div)
 
     def cmd_meas__amp(self, div=1000):
-        return self._write_read_px100(NameBytes.CMD_GETA, id='A', div=div)
+        return self._query_px100__value(NameBytes.CMD_GETA, div=div)
 
     def cmd_meas__ah(self, div=1000):
-        return self._write_read_px100(NameBytes.CMD_GETMAH, id='Ah', div=div)
+        return self._query_px100__value(NameBytes.CMD_GETMAH, div=div)
 
     def cmd_meas__wh(self, div=1000):
-        return self._write_read_px100(NameBytes.CMD_GETMWH, id='Wh', div=div)
+        return self._query_px100__value(NameBytes.CMD_GETMWH, div=div)
 
     def cmd_meas__temp(self):
-        return self._write_read_px100(NameBytes.CMD_GETTEMP, id='C')
+        return self._query_px100__value(NameBytes.CMD_GETTEMP)
 
     # GET --------------------------------------------------------------------------------------------------------------
     def cmd_readstate(self):

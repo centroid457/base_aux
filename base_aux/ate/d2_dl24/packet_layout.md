@@ -12,7 +12,21 @@ Atorch DL24 существует как минимум два различных
 
 https://github.com/CursedHardware/atorch-console/blob/master/docs/protocol-design.md#command
 
-# 0=PACKETS BLOCKS
+===================================================
+# PROTOCOL-1=PX100
+
+## RESPONSE
+
+1. SHORT OK
+0x6F
+
+2. RETURN VALUE 
+
+
+===================================================
+# PROTOCOL-2=ATORCH
+
+## 0=PACKETS BLOCKS
 not for all!!!
 
 Offset	Field	        Block size	Note
@@ -22,16 +36,16 @@ Offset	Field	        Block size	Note
 Last byte	Checksum	1 byte	    Checksum Algorithm
 
 
-# 1block=2bytes=START BYTES
+## 1block=2bytes=START BYTES
 FF 55
 
-# 2block=1byte=MSG TYPE
+## 2block=1byte=MSG TYPE
 Value	Payload size    Note
 01	    32 byte	        Report periodic
 02	    4 byte	        Reply
 11	    6 byte	        Command
 
-# 3block=1byte=Device Type
+## 3block=1byte=Device Type
 01		AC Meter Report
 02		DC Meter Report
 03		USB Meter Report
