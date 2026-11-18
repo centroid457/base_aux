@@ -194,27 +194,16 @@ def float__split_integer_and_fraction(source: float | int) -> tuple[int, int]:
 
 # ======================================================================================================================
 class AtorchDl24:
-    dodelay = False
-
-    usesocket=False
     comm=None
 
     timeout=3
     retries=3 # command send retries, low level
     retriescmd=3 # setting command retries
-    #  waitretries=20 # response wait retries
     waitretries=50 # response wait retries
     retrydelay=0.05 # response wait
 
-    expectshort=False   # expect short single-byte reply confirmation
-    expectans=False
-    longpacketcnt=0
-    longpacketcntold=0
-
     offoff=False        # switch output off at program close
-    stopoff=False
 
-    instrtype=None
     ADU=2       # read from instrtype, this is default; possibly specify in config
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -248,200 +237,42 @@ class AtorchDl24:
         if sum==data[-1]:
             return True
 
-    # ------------------------------------------------------------------------------------------------------------------
-    # Bluetooth initialization:
-    # AT+BMDL24_BLE
-
-    # https://github.com/devanlai/webvoltmeter/blob/master/REVERSE.md
-    # DL24P protocol, 1-per-second, 36-byte: (pfct=power factor, bk=backlight)
-    #                  x4               x8               xc               x10              x14              x18              x1c              x20
-    #                  4                8                12               16               20               24               28               32
-    # [FF][55][01][02] [00][00][00][00] [00][00][00][00] [12][00][00][00] [00][00][00][00] [00][00][00][00] [00][17][00][00] [0A][33][3c][00] [00][00][00][E1]
-    # [FF][55][01][02] [00][00][33][00] [00][00][00][00] [12][00][00][00] [00][00][00][00] [00][00][00][00] [00][17][00][00] [0A][33][3c][00] [00][00][00][9C]
-    #              01   -voltage--  -milliamps-  ---power---  ----energy-----  --price?--   -freq-  -pfct-   -temp-                   bk
-    #              02   -voltage--  -milliamps-  -amphours--  ----energy-----  --price?--           -pfct-   -temp-  --hhhh---mm--ss  bk
-    #              03   -voltage--  -milliamps-  -amphours--  ----energy-----   usbd+   usbd-   -temp-  --hhhh---mm--ss  bk
-    #             ADU      0.1v       0.001a       0.01Ah
-
-    # command packet: (unspec=00, except ADU=1..3)
-    # FF 55 11 <adu> <a2> <a3> 00 <a4> <a5> <checksum>
-    # clr_all         01
-    # clr_cap         02
-    # clr_time        03
-    # set_bklit       21                val
-    # set_cost        22 [23:16] 00 [15:8][7:0]
-    # butt_set        31
-    # butt_ok         32
-    # butt_right      33
-    # butt_left       34
-
-
-    # https://github.com/misdoro/Electronic_load_px100/blob/master/protocol_PX-100_2_70.md
-    # PX100 command packet:
-    #            B1 B2 [cmd] [d1] [d2] B6
-    # on/off            01    xx   00       xx=01 for on, 00 for off
-    # set current       02    xx   yy       xx=integer, yy=decimal (00..99d)
-    # set cutoff v      03    xx   yy       ""
-    # set timeout       04    xx   yy       xxyy as unsigned int in seconds
-    # reset counters    05    00   00
-    #
-    # command response: 0x6F = self.PROTO_SHORTACK
-    #
-    # query response data:
-    #               cmd:   CA CB [d1] [d2] [d3] CE CF
-    # load enabled   10           00   00   xx          xx=00 or 01
-    # measured mV    11           xx   yy   zz          xxyyzz, 24bit int
-    # measured mA    12           xx   yy   zz
-    # timer value    13           hh   mm   ss
-    # cap mAh        14           xx   yy   zz
-    # cap mWh        15           xx   yy   zz
-    # mosfet 'c      16           xx   yy   zz
-    # set current    17           xx   yy   zz          10s mA
-    # set cutoff     18           xx   yy   zz          10s mV
-    # set timer      19           hh   mm   ss
-
-    def flushbuf(self,discard=False,cmt=''):
-        disc=False # was anything discarded?
-        if discard:
-            disc=True
-            print(f'discard: {cmt} {self.buf.pop(0):02x}')
-        while len(self.buf)>0:
-            if (self.expectshort and self.buf[0]==NameBytes.PROTO_SHORTACK) \
-                    or (self.expectans and self.buf[0]==0xCA) \
-                    or (self.buf[0]==0xff):
-                return True
-            if not disc: disc=True;print('discard:')
-            print(f' {self.buf.pop(0):02x}')
-        return False
-
-    def clearbuf(self):
-        self.buf=[]
-
-    def recvpacket(self):
-        if not self.flushbuf():
-            return False
-
-        if self.buf[0]==NameBytes.PROTO_SHORTACK:
-            self.packet=[self.buf.pop(0)]
-            self.expectshort=False
-            return True
-
-        while len(self.buf)>0:
-            if self.buf[0]==0xCA:
-                if len(self.buf)<7: return False # too short
-                if self.buf[1]!=0xCB or self.buf[5]!=0xCE or self.buf[6]!=0xCF:
-                    self.flushbuf(discard=True,cmt='in_shortreply');continue
-                self.packet=self.buf[:7].copy()
-                self.buf=self.buf[7:]
-                return True
-            if self.buf[0]==0xFF:
-                if len(self.buf)<3: return False
-                if self.buf[1]==0x55: #self.flushbuf(discard=True,cmt='2');continue
-                    if self.buf[2]==0x01: # FF 55 01 - repeated status message
-                        if len(self.buf)<36: return False
-                        self.packetlong=self.buf[:36].copy()
-                        self.buf=self.buf[36:]
-                        if self.check_crc(self.packetlong): return True
-                        self.packetlong=[]
-                        return False
-                    if self.buf[2]==0x02: # FF 55 02 - 8-byte command response
-                        if len(self.buf)<8: return False
-                        self.packet=self.buf[:8].copy()
-                        self.buf=self.buf[8:]
-                        if self.packet[3]==1: s='reply'
-                        elif self.packet[3]==3: s='reply:UNSUPPORTED'
-                        else: s=f'reply:UNKNOWN:{self.packet[3]:02x}'
-                        if self.check_crc(self.packet): return True
-                        self.packet=[]
-                        return False
-            self.flushbuf(discard=True,cmt='in_statusmsg')
-        return False
-
-    def handlelongpacket(self):
-        #                  4                8                12               16               20               24               28               32
-        # [FF][55][01][02] [00][00][00][00] [00][00][00][00] [12][00][00][00] [00][00][00][00] [00][00][00][00] [00][17][00][00] [0A][33][3c][00] [00][00][00][E1]
-        # [FF][55][01][02] [00][00][33][00] [00][00][00][00] [12][00][00][00] [00][00][00][00] [00][00][00][00] [00][17][00][00] [0A][33][3c][00] [00][00][00][9C]
-        #              01   -voltage--  -milliamps-  ---power---  ----energy-----  --price?--   -freq-  -pfct-   -temp-                   bk
-        #              02   -voltage--  -milliamps-  -amphours--  ----energy-----  --price?--           -pfct-   -temp-  --hhhh---mm--ss  bk
-        #              03   -voltage--  -milliamps-  -amphours--  ----energy-----   usbd+   usbd-   -temp-  --hhhh---mm--ss  bk
-        #             ADU      0.1v       0.001a       0.01Ah
-        self.longpacketcnt+=1
-        a={}
-        l=self.packetlong
-        self.instrtype=l[3]
-        self.ADU=self.instrtype
-        # for ADU=2; todo, other decoding
-        a['V']=int__from_bytes(l,4, 3)/10
-        a['A']=int__from_bytes(l,7, 3)/1000
-        a['temp']=int__from_bytes(l,24, 3)
-        #a['aH']=getint24(l,10)/100
-        #a['energy']=getint24(l,13)
-        #a['price']=getint24(l,16)/100
-        self.packetlong=[]
-
-    def read_data(self):
-        in_waiting=self.comm.in_waiting()
-        if in_waiting==0:
-            return False
-        r=self.comm.read(in_waiting)
-        for x in r: self.buf.append(x)
-        r=self.recvpacket()
-        if r and self.packetlong!=[]:
-            self.handlelongpacket()
-            r=False
-        return r
-
-    def waitreply(self,expectshort=False,retries=0):
-        if retries<1:
-            retries=self.waitretries
-        for t in range(0,retries):
-            sleep(self.retrydelay)
-            self.packet=[]
-            self.read_data()
-            if self.packet!=[]:
-                if self.packet[0]==NameBytes.PROTO_SHORTACK and not expectshort:
-                    continue
-                return True
-        print('REPLY TIMEOUT')
-        return False
-
     # _WRITE -----------------------------------------------------------------------------------------------------------
-    def _send_px100cmd_raw(self, cmd: int, value: float | int = 0) -> bool:
+    def _write_px100(self, cmd: int, value: float | int = 0) -> bool:
         value_paired = float__split_integer_and_fraction(value)
-        print(f"[_send_px100cmd_raw]{cmd.to_bytes()}/{value=}/{value_paired=}")
+        print(f"[_write_px100]{cmd.to_bytes()}/{value=}/{value_paired=}")
         packet=pack('>BBBBBB',0xb1,0xb2,cmd,value_paired[0],value_paired[1],0xb6)
         # packet=pack('>BBBBBBBB', 0xFF, 0x55,0xb1,0xb2,cmd,d[0],d[1],0xb6)     # НЕ БУДЕТ ТАК РАБОТАТЬ не ответит устройство
-        print(f"[_send_px100cmd_raw]{packet.hex(':')=}")
+        print(f"[_write_px100]{packet.hex(':')=}")
         for t in range(0,self.retries):
-            if cmd<0x10:
-                self.expectshort=True
-            else:
-                self.expectans=True
-            self.clearbuf()
             self.comm.write(packet)
-            if self.waitreply(expectshort=(cmd<0x10), retries=self.waitretries*(t+1)):
+            if self._wait_px100_reply():
                 return True
             sleep(self.retrydelay)
 
-        print('[_send_px100cmd_raw] FAIL')
+        print('[_write_px100] FAIL')
         return False
 
-    def _send_atorch_raw(self, cmd, d=[0, 0, 0, 0]) -> bool:    # second byte, d[1], seems to always be 0
-        # FF 55 11 <adu> <a2> <a3> 00 <a4> <a5> <checksum>
-        packet = pack('>BBBBBBBBB', 0xff, 0x55, 0x11, self.ADU, cmd, d[0], d[1], d[2], d[3])
-        sum = self.get_crc(packet[2:])
-        packet = packet + pack('>B', sum)
-
-        for t in range(0,self.retries):
+    def _wait_px100_reply(self) -> bool:
+        buf = b''
+        for _ in range(self.waitretries):
             sleep(self.retrydelay)
-            self.clearbuf()
-            self.comm.write(packet)
-            if self.waitreply():
+            n = self.comm.in_waiting()
+            if n:
+                buf += self.comm.read(n)
+            if buf[:1] == bytes([NameBytes.PROTO_SHORTACK]):
+                self.packet = [NameBytes.PROTO_SHORTACK]
                 return True
+            i = buf.find(b'\xca\xcb')
+            if i >= 0 and len(buf) >= i + 7:
+                cand = buf[i:i + 7]
+                if cand[-2:] == b'\xce\xcf':
+                    self.packet = list(cand)
+                    return True
         return False
 
-    def _px100_query(self, cmd, id='', div=1) -> float | int | None:
-        if not self._send_px100cmd_raw(cmd):
+    def _write_read_px100(self, cmd, id='', div=1) -> float | int | None:
+        if not self._write_px100(cmd):
             return
         if self.packet[:2] != [0xCA, 0xCB] or self.packet[-2:] != [0xCE, 0xCF]:
             self.packet=[]
@@ -452,9 +283,23 @@ class AtorchDl24:
             return val/div
         return val
 
+    def _write_atorch(self, cmd, d=[0, 0, 0, 0]) -> bool:    # second byte, d[1], seems to always be 0
+        # FF 55 11 <adu> <a2> <a3> 00 <a4> <a5> <checksum>
+        packet = pack('>BBBBBBBBB', 0xff, 0x55, 0x11, self.ADU, cmd, d[0], d[1], d[2], d[3])
+        sum = self.get_crc(packet[2:])
+        packet = packet + pack('>B', sum)
+
+        for t in range(0,self.retries):
+            sleep(self.retrydelay)
+            # self.clearbuf()
+            self.comm.write(packet)
+            # if self.waitreply():
+            #     return True
+        return False
+
     # SET --------------------------------------------------------------------------------------------------------------
     def _cmd_set__onoff(self, val) -> bool:
-        return self._send_px100cmd_raw(NameBytes.CMD_SET__ONOFF, val)
+        return self._write_px100(NameBytes.CMD_SET__ONOFF, val)
 
     def cmd_set__on(self) -> bool:
         return self._cmd_set__onoff(1)
@@ -463,39 +308,39 @@ class AtorchDl24:
         return self._cmd_set__onoff(0)
 
     def cmd_set__current(self, val=0) -> bool:
-        return self._send_px100cmd_raw(NameBytes.CMD_SET__CURRENT, val)
+        return self._write_px100(NameBytes.CMD_SET__CURRENT, val)
 
     def cmd_set__cutoff(self, val=0) -> bool:
-        return self._send_px100cmd_raw(NameBytes.CMD_SET__CUTOFF, val)
+        return self._write_px100(NameBytes.CMD_SET__CUTOFF, val)
 
     def cmd_reset__counters(self) -> bool:
-        return self._send_px100cmd_raw(NameBytes.CMD_RESET__COUNTERS)
+        return self._write_px100(NameBytes.CMD_RESET__COUNTERS)
 
     # GET --------------------------------------------------------------------------------------------------------------
     def cmd_get__onoff(self):
-        return self._px100_query(NameBytes.CMD_GET__ONOFF, id='onoff')
+        return self._write_read_px100(NameBytes.CMD_GET__ONOFF, id='onoff')
 
     def cmd_get__preset_current(self):
-        return self._px100_query(NameBytes.CMD_GET__PRESETCURRENT, id='Iset', div=100)
+        return self._write_read_px100(NameBytes.CMD_GET__PRESETCURRENT, id='Iset', div=100)
 
     def cmd_get__preset_cutoff(self):
-        return self._px100_query(NameBytes.CMD_GET__PRESETCUTOFF, id='Ucutoff', div=100)
+        return self._write_read_px100(NameBytes.CMD_GET__PRESETCUTOFF, id='Ucutoff', div=100)
 
     # GET --------------------------------------------------------------------------------------------------------------
     def cmd_meas__volt(self, div=1000):
-        return self._px100_query(NameBytes.CMD_GETV, id='V', div=div)
+        return self._write_read_px100(NameBytes.CMD_GETV, id='V', div=div)
 
     def cmd_meas__amp(self, div=1000):
-        return self._px100_query(NameBytes.CMD_GETA, id='A', div=div)
+        return self._write_read_px100(NameBytes.CMD_GETA, id='A', div=div)
 
     def cmd_meas__ah(self, div=1000):
-        return self._px100_query(NameBytes.CMD_GETMAH, id='Ah', div=div)
+        return self._write_read_px100(NameBytes.CMD_GETMAH, id='Ah', div=div)
 
     def cmd_meas__wh(self, div=1000):
-        return self._px100_query(NameBytes.CMD_GETMWH, id='Wh', div=div)
+        return self._write_read_px100(NameBytes.CMD_GETMWH, id='Wh', div=div)
 
     def cmd_meas__temp(self):
-        return self._px100_query(NameBytes.CMD_GETTEMP, id='C')
+        return self._write_read_px100(NameBytes.CMD_GETTEMP, id='C')
 
     # GET --------------------------------------------------------------------------------------------------------------
     def cmd_readstate(self):
@@ -514,7 +359,7 @@ class AtorchDl24:
 
     # GET --------------------------------------------------------------------------------------------------------------
     def cmd_button(self,butt):
-        return self._send_atorch_raw(butt)
+        return self._write_atorch(butt)
 
     def setamp(self,val,rel,verify=True):
         if rel: val=val+self.cmd_get__preset_current()
@@ -544,7 +389,8 @@ class AtorchDl24:
         return False
 
     # ------------------------------------------------------------------------------------------------------------------
-    def read_monitor(self, count: int = None):
+    def read__periodic_frame(self, count: int = None) -> dict[str, int | float]:
+        parse_package = {}
         while count is None or count > 0:
             inwaiting = self.comm.in_waiting()
             if inwaiting:
@@ -567,9 +413,9 @@ class AtorchDl24:
                       'Wh':     int__from_bytes(read_package, 13, 3) / 0.1,
                       'price':  int__from_bytes(read_package, 17, 3) / 100,
                       'C':      int__from_bytes(read_package, 24, 1),
+
                       'h':      int__from_bytes(read_package, 25, 2),
                       'm':      int__from_bytes(read_package, 27, 1),
-
                       's':     int(read_package[28]),
                       '29':     int(read_package[29]),
                       'backlight': int(read_package[30]),
@@ -580,6 +426,7 @@ class AtorchDl24:
                 # -----------------------
                 time.sleep(0.5)
 
+        return parse_package
 
 # ======================================================================================================================
 def test_1__instr():
@@ -587,7 +434,7 @@ def test_1__instr():
     device.connect()
 
     device.cmd_readstate()
-    device.read_monitor(1)
+    device.read__periodic_frame(1)
 
 
 # ======================================================================================================================
