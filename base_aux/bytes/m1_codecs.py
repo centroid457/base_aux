@@ -3,12 +3,20 @@ from abc import ABC, abstractmethod
 
 
 # ======================================================================================================================
-def is__raw_bytes(source: Any) -> bool:
+TYPING__BYTES_DRAFT = bytes | bytearray | list[int] | tuple[int, ...]
+
+
+def _is__raw_bytes(source: Any) -> bool:
     return isinstance(source, (bytes, bytearray))
 
 
-def is__int_seq(source: Any) -> bool:
+def _is__int_seq(source: Any) -> bool:
     return isinstance(source, (list, tuple)) and all(isinstance(i, int) and 0 <= i <= 255 for i in source)
+
+
+def is__bytes_represented(source: Any) -> bool:
+    return _is__raw_bytes(source) or _is__int_seq(source)
+
 
 
 # def normalize_bytes(source: Any) -> bytes:
@@ -18,7 +26,7 @@ def is__int_seq(source: Any) -> bool:
 # ======================================================================================================================
 class Abc_CodecBytes(ABC):
     @abstractmethod
-    def decode(self, raw: bytes) -> float | int | str: ...
+    def _decode(self, raw: TYPING__BYTES_DRAFT) -> float | int | str: ...
 
     @abstractmethod
     def _encode(self, value: float | int) -> bytes | NoReturn: ...
@@ -35,35 +43,46 @@ class Base_CodecBytes(Abc_CodecBytes):
 
     def __init__(self, *, count: int, big_endian: bool = True, scale: int | float | None = None) -> None | NoReturn:
         self.count = count
+        if self.count < 1:
+            raise ValueError(f"{self.__class__.__name__}: count должен быть >= 1/{self.count}")
+
         self.big_endian = big_endian
+
         self.scale = scale
         if self.scale is not None and self.scale <= 0:
             raise ValueError(f"{self.__class__.__name__}: scale некорректен /{self.scale=}")
 
         self._validate_inits_or_raise()
 
+    # USER -------------------------------------------------------------------------------------------------------------
+    def decode_any(self, source: Any) -> float | int | str | NoReturn:
+        if is__bytes_represented(source):
+            raw = bytes(source)
+            self._check__raw_len(raw)
+            return self._decode(source)
+        else:
+            return source
+
+    def encode_any(self, source: Any) -> bytes | NoReturn:
+        """
+        общий шорткат: сырые байты / list[int] — как есть, иначе _encode()
+        """
+        if is__bytes_represented(source):
+            raw = bytes(source)
+        else:
+            raw = self._encode(source)
+        self._check__raw_len(raw)
+        return raw
+
     # ------------------------------------------------------------------------------------------------------------------
     @property
     def byteorder(self) -> Literal["little", "big"]:
         return "big" if self.big_endian else "little"
 
-    def encode_any(self, value: Any) -> bytes | NoReturn:
-        """
-        общий шорткат: сырые байты / list[int] — как есть, иначе _encode()
-        """
-        if is__raw_bytes(value):
-            raw = bytes(value)
-        elif is__int_seq(value):
-            raw = bytes(value)
-        else:
-            raw = self._encode(value)
-        self._check__encoded_count(raw)
-        return raw
-
     # ------------------------------------------------------------------------------------------------------------------
-    def _check__encoded_count(self, raw: bytes) -> None | NoReturn:
+    def _check__raw_len(self, raw: TYPING__BYTES_DRAFT) -> None | NoReturn:
         if len(raw) != self.count:
-            raise ValueError(f"{self.__class__.__name__}: ожидалось {self.count=} байт, получено {len(raw)} ({raw.hex(':')})")
+            raise ValueError(f"{self.__class__.__name__}: ожидалось {self.count=} байт, получено {len(raw)=}/({raw.hex(':')})")
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
@@ -85,10 +104,11 @@ class Base_CodecBytes(Abc_CodecBytes):
 
         return source / self.scale
 
-    # ------------------------------------------------------------------------------------------------------------------
+    # NEW CLASS --------------------------------------------------------------------------------------------------------
     def _validate_inits_or_raise(self) -> None | NoReturn: pass
 
-    def decode(self, raw: bytes) -> float | int:
+    def _decode(self, raw: TYPING__BYTES_DRAFT) -> float | int:
+        self._check__raw_len(raw)
         value_raw = int.from_bytes(raw, self.byteorder) if raw else 0
         return self._scaling__from_raw(value_raw)
 
@@ -111,7 +131,7 @@ class Base_CodecBytes(Abc_CodecBytes):
 # ======================================================================================================================
 class CodecBytes_NumRaw(Base_CodecBytes):
     """
-    «Без преобразований»: decode → big-endian int (удобно для crc), _encode → int в байты.
+    «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
     Сырые bytes/list[int] и так проходят через encode_any() без вызова _encode().
 
     scale - не используются!
@@ -127,7 +147,7 @@ class CodecBytes_NumInt(Base_CodecBytes):
     зашифрованное целое число!
     его можно превратить в декодированное float через scale!
 
-    Целое с опциональным scale и byteorder. _encode = round(value*scale), decode = raw/scale.
+    Целое с опциональным scale и byteorder. _encode = round(value*scale), _decode = raw/scale.
     """
     pass
 
@@ -145,12 +165,15 @@ class CodecBytes_NumInt1Frac1(Base_CodecBytes):
         if self.scale_is_used:
             raise ValueError(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
-    def decode(self, raw: bytes) -> float:
+    def _decode(self, raw: TYPING__BYTES_DRAFT) -> float:
         part_int = raw[0] if self.big_endian else raw[1]
         part_frac = raw[1] if self.big_endian else raw[0]
         return part_int + part_frac / 100.0
 
     def _encode(self, value: float | int) -> bytes | NoReturn:
+        if value < 0:
+            raise ValueError(f"{self.__class__.__name__}: отрицательные значения не поддерживаются/{value=}")
+
         part_int = int(value)
         part_frac = int(round((value - part_int) * 100))
         if not (0 <= part_int <= 255 and 0 <= part_frac <= 255):
