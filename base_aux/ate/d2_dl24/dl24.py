@@ -116,17 +116,16 @@ class NameBytes:
 
 # ======================================================================================================================
 class LowLevelSerial:
-    address=None
-    baudrate=0
+    address: str = None
+    baudrate: int = 0
 
-    port=None
+    port: serial.Serial = None
     timeout=3
     connretries=5
-    connected=False
 
     def __init__(self, address=DEFAULT_ADDRESS, baudrate=DEFAULT_BAUDRATE):
-        self.address=address
-        self.baudrate=baudrate
+        self.address = address
+        self.baudrate = baudrate
 
     # ------------------------------------------------------------------------------------------------------------------
     def connect(self) -> bool:
@@ -135,26 +134,25 @@ class LowLevelSerial:
             try:
                 if t>0: print('retrying...',t)
                 #self.port=self.serial.Serial(self.address,self.baudrate, timeout=self.timeout)
-                self.port=serial.serial_for_url(self.address,self.baudrate, timeout=self.timeout)
-                self.connected=True
+                self.port = serial.serial_for_url(self.address,self.baudrate, timeout=self.timeout)
                 break
             except Exception as e:
                 print('PORTCONN_ERR:',e)
                 sleep(1)
 
-        if not self.connected:
-            print('ERRPORTCONN: cannot connect to',self.address,'- too many retries. Aborting.')
+        if self.port is None:
+            print(f'[{self.address}.connect()] FAIl cannot connect to', self.address, '- too many retries. Aborting.')
             return False
 
-        print('SERPORT:connected')
+        print(f'[{self.address}.connect()] OK')
         return True
 
     def disconnect(self) -> None:
-        if self.port==None:
-            print('SERPORT:neverOpened')
+        if self.port is None:
+            print(f'[{self.address}.disconnect()]neverOpened')
             return
         self.port.close()
-        print('SERPORT:closed')
+        print(f'[{self.address}.disconnect()]closed')
         return
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -170,9 +168,8 @@ class LowLevelSerial:
 
     # ------------------------------------------------------------------------------------------------------------------
     def rbuf_flush(self) -> None:
-        self.in_waiting()
+        # self.in_waiting()
         self.port.reset_input_buffer()
-        return
 
     def in_waiting(self) -> int:
         in_waiting = self.port.in_waiting
@@ -197,11 +194,11 @@ def float__split_integer_and_fraction(source: float | int) -> tuple[int, int]:
 
 # ======================================================================================================================
 class AtorchDl24:
-    comm=None
+    con: LowLevelSerial = None
 
     timeout=3
     retries=3 # command send retries, low level
-    retriescmd=3 # setting command retries
+    retriescmd_verify=3 # setting command retries
     waitretries=50 # response wait retries
     retrydelay=0.05 # response wait
 
@@ -210,18 +207,18 @@ class AtorchDl24:
     ADU=2       # read from instrtype, this is default; possibly specify in config
 
     # ------------------------------------------------------------------------------------------------------------------
-    def __init__(self, address: str = DEFAULT_ADDRESS, baudrate: int = DEFAULT_BAUDRATE):
-        self.comm = LowLevelSerial(address, baudrate)
+    def __init__(self, address: str = DEFAULT_ADDRESS):
+        self.con = LowLevelSerial(address, DEFAULT_BAUDRATE)
         self._px100_last_reply: list[int] = []
 
     # ------------------------------------------------------------------------------------------------------------------
     def connect(self):
-        self.comm.connect()
+        self.con.connect()
 
     def disconnect(self):
         if self.offoff:
             self.cmd_set__off()
-        self.comm.disconnect()
+        self.con.disconnect()
 
     # ------------------------------------------------------------------------------------------------------------------
     def get_crc(self, data: bytes):
@@ -248,7 +245,7 @@ class AtorchDl24:
         # packet=pack('>BBBBBBBB', 0xFF, 0x55,0xb1,0xb2,cmd,d[0],d[1],0xb6)     # НЕ БУДЕТ ТАК РАБОТАТЬ не ответит устройство
         print(f"[_write_px100]{packet.hex(':')=}")
         for t in range(0,self.retries):
-            self.comm.write(packet)
+            self.con.write(packet)
             if self._wait_px100__reply():
                 return True
             sleep(self.retrydelay)
@@ -267,9 +264,9 @@ class AtorchDl24:
         for _ in range(self.waitretries):
             sleep(self.retrydelay)
 
-            in_waiting = self.comm.in_waiting()
+            in_waiting = self.con.in_waiting()
             if in_waiting:
-                data_read += self.comm.read(in_waiting)
+                data_read += self.con.read(in_waiting)
 
             if data_read[:1] == bytes([NameBytes.SINGLEBYTE_ACK]):
                 self._px100_last_reply = [NameBytes.SINGLEBYTE_ACK]
@@ -304,7 +301,7 @@ class AtorchDl24:
         for t in range(0,self.retries):
             sleep(self.retrydelay)
             # self.clearbuf()
-            self.comm.write(packet)
+            self.con.write(packet)
             # if self.waitreply():
             #     return True
         return False
@@ -369,33 +366,43 @@ class AtorchDl24:
         print(json.dumps(result, indent=2))
         return result
 
-    # GET --------------------------------------------------------------------------------------------------------------
+    # SET --------------------------------------------------------------------------------------------------------------
     def cmd_button(self,butt):
         return self._write_atorch(butt)
 
-    def setamp(self,val,rel,verify=True):
-        if rel: val=val+self.cmd_get__preset_current()
-        val=round(val,2) # for readback
-        if val<0: val=0
-        if val>CURRENT_LIMIT: val=CURRENT_LIMIT
-        for x in range(0,self.retriescmd):
+    def set__preset_current(self, val, rel, verify: bool = True):
+        if rel:
+            val=val+self.cmd_get__preset_current()
+        val=round(val,2)    # for readback
+        if val<0:
+            val=0
+        if val>CURRENT_LIMIT:
+            val=CURRENT_LIMIT
+
+        for x in range(0, self.retriescmd_verify):
             self.cmd_set__current(val)
-            if not verify: return True
-            res=self.cmd_get__preset_current()
-            if res==val: return True
+            if not verify:
+                return True
+            res = self.cmd_get__preset_current()
+            if res == val:
+                return True
             print(f'ERR: cannot set current, desired={val}, actual={res}')
         print('ERR: current set failed')
         return False
 
-    def setcutoff(self,val,verify=True):
+    def set__cutoff(self, val, verify: bool = True):
         val=round(val,2) # for readback
-        if val<0: val=0
-        if val>255.2: val=255.2
-        for x in range(0,self.retriescmd):
+        if val<0:
+            val=0
+        if val>255.2:
+            val=255.2
+        for x in range(0, self.retriescmd_verify):
             self.cmd_set__cutoff(val)
-            if not verify: return True
+            if not verify:
+                return True
             res=self.cmd_get__preset_cutoff()
-            if res==val: return True
+            if res==val:
+                return True
             print(f'ERR: cannot set cutoff voltage, desired={val}, actual={res}')
         print('ERR: cutoff voltage set failed')
         return False
@@ -404,33 +411,33 @@ class AtorchDl24:
     def read__periodic_frame(self, count: int = None) -> dict[str, int | float]:
         parse_package = {}
         while count is None or count > 0:
-            inwaiting = self.comm.in_waiting()
+            inwaiting = self.con.in_waiting()
             if inwaiting:
                 print()
                 print(f"0={inwaiting=}")
-                read_byte = self.comm.read()
+                read_byte = self.con.read()
                 print(f"1={read_byte=}")
 
                 if read_byte == NameBytes.START_BYTE.to_bytes():
                     if count is not None:
                         count -= 1
-                    read_package = self.comm.read(35)
+                    read_package = self.con.read(35)
                     print(f"[{count+1}]{(NameBytes.START_BYTE.to_bytes() + read_package).hex(':')=}")
                     parse_package = {
                       'type_msg':   int(read_package[2]),     # 0x02: report
-                      'type_dev':   int(read_package[3]),     # 0x02: report
-                      'V':      int__from_bytes(read_package, 4, 2) / 10,
-                      'A':      int__from_bytes(read_package, 7, 3) / 1000,
-                      'Ah':     int__from_bytes(read_package, 10, 2) / 100,
-                      'Wh':     int__from_bytes(read_package, 13, 3) / 0.1,
-                      'price':  int__from_bytes(read_package, 17, 3) / 100,
-                      'C':      int__from_bytes(read_package, 24, 1),
+                      'type_dev':   int(read_package[3]),
+                      'V':          int__from_bytes(read_package, 4, 2) / 10,
+                      'A':          int__from_bytes(read_package, 7, 3) / 1000,
+                      'Ah':         int__from_bytes(read_package, 10, 2) / 100,
+                      'Wh':         int__from_bytes(read_package, 13, 3) / 0.1,
+                      'price':      int__from_bytes(read_package, 17, 3) / 100,
+                      'C':          int__from_bytes(read_package, 24, 1),
 
-                      'h':      int__from_bytes(read_package, 25, 2),
-                      'm':      int__from_bytes(read_package, 27, 1),
-                      's':     int(read_package[28]),
-                      '29':     int(read_package[29]),
-                      'backlight': int(read_package[30]),
+                      'h':          int__from_bytes(read_package, 25, 2),
+                      'm':          int__from_bytes(read_package, 27, 1),
+                      's':          int(read_package[28]),
+                      '29':         int(read_package[29]),
+                      'backlight':  int(read_package[30]),
                     }
 
                     print(json.dumps(parse_package, indent=2))
@@ -439,6 +446,7 @@ class AtorchDl24:
                 time.sleep(0.5)
 
         return parse_package
+
 
 # ======================================================================================================================
 def test_1__instr():
