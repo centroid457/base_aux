@@ -21,7 +21,10 @@ class Abc_CodecBytes(ABC):
     def decode(self, raw: bytes) -> float | int | str: ...
 
     @abstractmethod
-    def encode(self, value: float | int) -> bytes | NoReturn: ...
+    def _encode(self, value: float | int) -> bytes | NoReturn: ...
+
+    @abstractmethod
+    def _validate_inits_or_rase(self) -> None | NoReturn: ...
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -33,8 +36,11 @@ class Base_CodecBytes(Abc_CodecBytes):
     def __init__(self, *, count: int, big_endian: bool = True, scale: int | float | None = None) -> None | NoReturn:
         self.count = count
         self.big_endian = big_endian
-
         self.scale = scale
+        if self.scale_is_used and self.scale < 0:
+            raise ValueError(f"{self.__class__.__name__}: scale некорректен /{self.scale=}")
+
+        self._validate_inits_or_rase()
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
@@ -43,14 +49,15 @@ class Base_CodecBytes(Abc_CodecBytes):
 
     def encode_any(self, value: Any) -> bytes | NoReturn:
         """
-        общий шорткат: сырые байты / list[int] — как есть, иначе encode()
+        общий шорткат: сырые байты / list[int] — как есть, иначе _encode()
         """
         if is__raw_bytes(value):
             raw = bytes(value)
         elif is__int_seq(value):
             raw = bytes(value)
         else:
-            raw = self.encode(value)
+            raw = self._encode(value)
+        self._check__encoded_count(raw)
         return raw
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -84,7 +91,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         value_raw = int.from_bytes(raw, self.byteorder) if raw else 0
         return self._scaling__from_raw(value_raw)
 
-    def encode(self, value: float | int) -> bytes | NoReturn:
+    def _encode(self, value: float | int) -> bytes | NoReturn:
         # SELECT LOGIC --------------------------------------------
         # value=5.1, scale=10 → _scaling__to_raw вернёт 51.00000000000001 (float),
         # и .to_bytes упадёт с AttributeError.
@@ -97,21 +104,18 @@ class Base_CodecBytes(Abc_CodecBytes):
         # SELECT LOGIC --------------------------------------------
 
         raw = value_unscaled.to_bytes(self.count, self.byteorder)
-        self._check__encoded_count(raw)
         return raw
 
 
 # ======================================================================================================================
 class CodecBytes_NumRaw(Base_CodecBytes):
     """
-    «Без преобразований»: decode → big-endian int (удобно для crc), encode → int в байты.
-    Сырые bytes/list[int] и так проходят через encode_any() без вызова encode().
+    «Без преобразований»: decode → big-endian int (удобно для crc), _encode → int в байты.
+    Сырые bytes/list[int] и так проходят через encode_any() без вызова _encode().
 
     scale - не используются!
     """
-    def __init__(self, **kwargs) -> None | NoReturn:
-        super().__init__(**kwargs)
-
+    def _validate_inits_or_rase(self) -> None | NoReturn:
         if self.scale_is_used:
             raise ValueError(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
@@ -122,7 +126,7 @@ class CodecBytes_NumInt(Base_CodecBytes):
     зашифрованное целое число!
     его можно превратить в декодированное float через scale!
 
-    Целое с опциональным scale и byteorder. encode = round(value*scale), decode = raw/scale.
+    Целое с опциональным scale и byteorder. _encode = round(value*scale), decode = raw/scale.
     """
 
 
@@ -132,9 +136,7 @@ class CodecBytes_NumInt1Frac1(Base_CodecBytes):
     «Целая часть, дробная часть×100» — как float__split_integer_and_fraction.
     Работает при count=2 (hi=целое, lo=дробь×100), порядок задаётся big_endian.
     """
-    def __init__(self, **kwargs) -> None | NoReturn:
-        super().__init__(**kwargs)
-
+    def _validate_inits_or_rase(self) -> None | NoReturn:
         if self.count != 2:
             raise ValueError(f"{self.__class__.__name__}: поддерживает только count=2/{self.count=}")
 
@@ -146,7 +148,7 @@ class CodecBytes_NumInt1Frac1(Base_CodecBytes):
         part_frac = raw[1] if self.big_endian else raw[0]
         return part_int + part_frac / 100.0
 
-    def encode(self, value: float | int) -> bytes | NoReturn:
+    def _encode(self, value: float | int) -> bytes | NoReturn:
         part_int = int(value)
         part_frac = int(round((value - part_int) * 100))
         if not (0 <= part_int <= 255 and 0 <= part_frac <= 255):
@@ -154,7 +156,6 @@ class CodecBytes_NumInt1Frac1(Base_CodecBytes):
             raise ValueError(f"{self.__class__.__name__}: не влезает в 2 байта {value!r}")
 
         raw = bytes([part_int, part_frac]) if self.big_endian else bytes([part_frac, part_int])
-        self._check__encoded_count(raw)
         return raw
 
 
