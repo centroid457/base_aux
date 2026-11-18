@@ -59,7 +59,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         if is__bytes_represented(source):
             raw = bytes(source)
             self._check__raw_len(raw)
-            return self._decode(source)
+            return self._decode(raw)
         else:
             return source
 
