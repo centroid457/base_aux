@@ -1,25 +1,19 @@
 """
-================================================================================
-SPRAVOCNIK: BYTES & HEX В PYTHON ДЛЯ РАБОТЫ С UART/ДАТЧИКАМИ
-================================================================================
-Версия: 1.0
 Для кого: Инженеры, работающие с RFID, ультразвуком, Bluetooth, UART в Linux
-================================================================================
 """
+import pytest
 
-def _rules__raws_hex__understanding():
-    data_raw: bytes = b'\x00EXT CORE 3.01 (107900)'
-    print("data_raw=", data_raw)
-    # data_raw= b'\x00EXT CORE 3.01 (107900)'
 
-    data_hex_from_raw: str = data_raw.hex().upper()
-    print("data_hex_from_raw=", data_hex_from_raw)
-    # data_hex_from_raw= 0045585420434f524520332e3031202831303739303029
+# ======================================================================================================================
+def test_0__raws_hex__understanding():
+    data_bytes: bytes = b'\x00EXT CORE 3.01 (107900)'
+    print(f"{data_bytes=}")     # data_bytes= b'\x00EXT CORE 3.01 (107900)'
+
+    data_hex_from_raw: str = data_bytes.hex().upper()
+    print(f"{data_hex_from_raw=}")    # data_hex_from_raw= 0045585420434f524520332e3031202831303739303029
 
     data_raw_from_hex: bytes = bytes.fromhex(data_hex_from_raw)
-    print("data_raw_from_hex=", data_raw_from_hex)
-    # data_raw_from_hex= b'\x00EXT CORE 3.01 (107900)'
-
+    print(f"{data_raw_from_hex=}")  # data_raw_from_hex= b'\x00EXT CORE 3.01 (107900)'
 
     # 2=если мы в начале имеем байтстроку самого hex --------------------
     output_hex_bytes = b'312c3331302c32342c30372c37392c3039362c2c30382c31352c3039392c32342a37380d0a2447504753562c342c322c31332c30392c34342c3132372c32342c31312c30332c3234392c2c31342c31332c3139302c2c31362c31332c3033372c2a37340d0a2447504753562c342c332c31332c31382c30352c3335382c2c32302c30392c3239362c32322c32312c35302c3236382c32312c32372c31382c3036342c2a37460d0a2447504753562c342c342c31332c33302c35352c3234322c2a34430d0a24474c4753562c312c312c30302a36350d0a24474e474c4c2c2c2c2c2c3135323833332e30302c562c4e2a35410d0ab5620a04fa0045585420434f52'
@@ -43,94 +37,165 @@ def _rules__raws_hex__understanding():
 # ПРИНЦИП: bytes vs bytearray - неизменяемые vs изменяемые байтовые строки
 
 # 1.1 Создание bytes (неизменяемый)
-for index, data in enumerate([
-    # 1=Из строки ASCII -----------------------------------
-    b'Hello',
+@pytest.mark.parametrize(
+    argnames="source",
+    argvalues=[
+        # 1=ASCII -----------------------------------
+        b'012ABCXYZ',   # ascii - direct ascii
+        b'\x30\x31\x32\x41\x42\x43\x58\x59\x5A',   # ascii - force Bytes = hex-escape
+        b'\x30\x31\x32ABCXYZ',   # ascii - direct ascii+force Bytes
 
-    # 2=Из списка чисел 0-255 -----------------------------
-    bytes([0x48, 0x65, 0x6C]),
-    bytes([1, 10, 99, 100, 255]),
+        b'\x00\x11\xaa\xbb\xcc\xdd\xff',    # none Ascii - only bytes
 
-    # нечитаемые - отображаются c \x, ascii - напрямую!!!
-    bytes([0x00, 0x11, 0xAA, 0xBB, 0xCC, 0xDD, 0xFF]),      # нечитаемые=b'\x00\x11\xaa\xbb\xcc\xdd\xff'
-    bytes([0x30, 0x31, 0x32, 0x41, 0x42, 0x43, 0x58, 0x59, 0x5A,]),      # читаемые=b'012ABCXYZ'
-    bytes([0x00, 0x11, 0x22, 0x58, 0x59, 0x5A, 0xCC, 0xDD, 0xFF]),    # СМЕШАННЫЕ=b'\x00\x11"XYZ\xcc\xdd\xff'
+        # 2=INT 0-255 -----------------------------
+        bytes([0x48, 0x65, 0x6C]),
+        bytes([1, 10, 99, 100, 255]),
 
-    # 3=Из hex-строки[0-9a-fA-F] --------------------------
-    bytes.fromhex('48656C'),
-    bytes.fromhex('123456'),
-    # bytes.fromhex('zz'),    # ValueError: non-hexadecimal number found in fromhex() arg at position 0
-    bytes.fromhex(      # МНОЖЕСТВЕННЫЕ СТРОКИ РАЗБИТЫЕ УДОБНО
-        "A0290181000120"
-        "3000E2806894000050035FD77070"  # ← EPC (первое чтение)
-        "430A430A"                       # ← extra
-        "3000E2806894000050035FD77070"  # ← EPC (второе чтение, дубликат)
-        "100401F7"                       # ← extra + хвост
-    )
+        # нечитаемые - отображаются c \x, ascii - напрямую!!!
+        bytes([0x00, 0x11, 0xAA, 0xBB, 0xCC, 0xDD, 0xFF]),      # нечитаемые=b'\x00\x11\xaa\xbb\xcc\xdd\xff'
+        bytes([0x30, 0x31, 0x32, 0x41, 0x42, 0x43, 0x58, 0x59, 0x5A,]),      # читаемые=b'012ABCXYZ'
+        bytes([0x00, 0x11, 0x22, 0x58, 0x59, 0x5A, 0xCC, 0xDD, 0xFF]),    # СМЕШАННЫЕ=b'\x00\x11"XYZ\xcc\xdd\xff'
 
-]):
-    print(index, data)
+        # 3=HEX-строки[0-9a-fA-F] --------------------------
+        bytes.fromhex('48656C'),
+        bytes.fromhex('123456'),
+        # bytes.fromhex('zz'),    # ValueError: non-hexadecimal number found in fromhex() arg at position 0
+        bytes.fromhex(      # МНОЖЕСТВЕННЫЕ СТРОКИ РАЗБИТЫЕ УДОБНО
+            "A0290181000120"
+            "3000E2806894000050035FD77070"  # ← EPC (первое чтение)
+            "430A430A"                       # ← extra
+            "3000E2806894000050035FD77070"  # ← EPC (второе чтение, дубликат)
+            "100401F7"                       # ← extra + хвост
+        )
+    ],
+)
+def test_1__create_1__bytes(source):
+    print(f"{str(source)=}")
+    print(f"{repr(source)=}")
+    """
+    0 b'Hello'
+    1 b'Hel'
+    2 b'\x01\ncd\xff'
+    3 b'\x00\xaa\xbb\xcc\xdd\xff'   
+    4 b'Hel'
+    5 b'\x124V'
+    """
 
-"""
-0 b'Hello'
-1 b'Hel'
-2 b'\x01\ncd\xff'
-3 b'\x00\xaa\xbb\xcc\xdd\xff'   
-4 b'Hel'
-5 b'\x124V'
-"""
-print()
 
 # ----------------------------------------------------------------------------------------------------------------------
-# 1.2 Создание bytearray (изменяемый, как list но для байтов)
-buf = bytearray(10)  # Буфер из 10 нулевых байтов
-buf = bytearray(b'Hello')  # Из bytes
-buf = bytearray([0xAA, 0xBB])  # Из списка
+def test_1__create_2__bytearray():
+    #  Создание bytearray (изменяемый, как list но для байтов)
+    print(bytearray(10))    # Буфер из 10 нулевых байтов
+    print(bytearray(b'Hello'))  # Из bytes
+    print(bytearray([0x01, 0x02]))  # Из списка
 
-# 1.3 Основные свойства
-print(type(b'ABC'))  # <class 'bytes'>
-print(len(b'ABC'))  # 3 (длина в байтах)
-print(b'ABC'[0])  # 65 (возвращает int, не bytes!)
-print(b'ABC'[0:1])  # b'A' (срез возвращает bytes)
-print()
+
+# ======================================================================================================================
+@pytest.mark.parametrize(
+    argnames="source, result",
+    argvalues=[
+        (b'ABC',
+            '''
+            b'ABC'
+            b'ABC'
+            <class 'bytes'>
+            3
+            65
+            b'A'
+            '''
+        ),
+        (bytearray(b'ABC'),
+         '''
+            bytearray(b'ABC')
+            bytearray(b'ABC')
+            <class 'bytearray'>
+            3
+            65
+            bytearray(b'A')
+            '''
+         ),
+    ],
+)
+def test_2__properties(source, result):
+    print(f"{str(source)=}")
+    print(f"{repr(source)=}")
+    print(f"{type(source)=}")
+    print(f"{len(source)=}")
+    print(f"{source[0]=}")  # возвращает int, не bytes!
+    print(f"{source[0:1]=}")  # срез - исходный тип!!! bytes или bytearray
 
 
 # ======================================================================================================================
 # БЛОК 2: ПРЕДСТАВЛЕНИЕ БАЙТОВ - HEX/DEC/BIN
 # ============================================================================
 # ПРИНЦИП: bytes - это просто числа 0-255, важно как их показывать
+@pytest.mark.parametrize(
+    argnames="source, result",
+    argvalues=[
+        (b'HELLO\n',
+            '''
+BYTES_direct:[b'HELLO\n']
+BYTES_hexEscape:[\x48\x45\x4c\x4c\x4f\x0a]
+DEC:[72,69,76,76,79,10]
+HEXx:[0x48,0x45,0x4C,0x4C,0x4F,0x0A]
+HEX_:[48:45:4C:4C:4F:0A]
+HEX_hex()1:[48454c4c4f0a]
+HEX_hex()2:[48454C4C4F0A]
+HEX_hex()3:[48:45:4C:4C:4F:0A]
+BINb:[0b01001000:0b01000101:0b01001100:0b01001100:0b01001111:0b00001010]
+BIN_:[01001000:01000101:01001100:01001100:01001111:00001010]
+CHR:[H:E:L:L:O:?]
+CHR_:[HELLO?]
+            '''
+         ),
+        (b'\x00012ABCXYZ\n',
+            '''
+BYTES_direct:[b'\x00012ABCXYZ\n']
+BYTES_hexEscape:[\x00\x30\x31\x32\x41\x42\x43\x58\x59\x5a\x0a]
+DEC:[0,48,49,50,65,66,67,88,89,90,10]
+HEXx:[0x00,0x30,0x31,0x32,0x41,0x42,0x43,0x58,0x59,0x5A,0x0A]
+HEX_:[00:30:31:32:41:42:43:58:59:5A:0A]
+HEX_hex()1:[0030313241424358595a0a]
+HEX_hex()2:[0030313241424358595A0A]
+HEX_hex()3:[00:30:31:32:41:42:43:58:59:5A:0A]
+BINb:[0b00000000:0b00110000:0b00110001:0b00110010:0b01000001:0b01000010:0b01000011:0b01011000:0b01011001:0b01011010:0b00001010]
+BIN_:[00000000:00110000:00110001:00110010:01000001:01000010:01000011:01011000:01011001:01011010:00001010]
+CHR:[?:0:1:2:A:B:C:X:Y:Z:?]
+CHR_:[?012ABCXYZ?]
+            '''
+         ),
+    ],
+)
+def test_3__representations(source, result):
+    print(f"BYTES_direct:[{source}]")
+    print(f"BYTES_hexEscape:[{''.join(f'\\x{b:02x}' for b in source)}]")
+
+    # print(f"DEC:[{','.join([b for b in source])}]")   # TypeError: sequence item 0: expected str instance, int found
+    # print(f"DEC:[{','.join(source)}]")  # TypeError: sequence item 0: expected str instance, int found
+    print(f"DEC:[{','.join([str(b) for b in source])}]")
+
+    print(f"HEXx:[", ",".join([f"0x{b:02X}" for b in source]), "]", sep="")
+    print(f"HEX_:[", ":".join([f"{b:02X}" for b in source]), "]", sep="")
+    print(f"HEX_hex()1:[{source.hex()}]")
+    print(f"HEX_hex()2:[{source.hex().upper()}]")
+    print(f"HEX_hex()3:[{source.hex(':').upper()}]")
+
+    print(f"BINb:[", ":".join([f"0b{b:08b}" for b in source]), "]", sep="")
+    print(f"BIN_:[", ":".join([f"{b:08b}" for b in source]), "]", sep="")
+
+    print(f"CHR:[", ":".join([f"{chr(b) if 32 <= b < 127 else '?'}" for b in source]), "]", sep="")
+    print(f"CHR_:[", "".join([f"{chr(b) if 32 <= b < 127 else '?'}" for b in source]), "]", sep="")
 
 
-def show_representations(data: bytes):
-    """
-    Показать все представления
-
-    BYTES:[b'HELLO\n']
-    DEC:[72:69:76:76:79:10]
-    HEXx:[0x48:0x45:0x4C:0x4C:0x4F:0x0A]
-    HEX_:[48:45:4C:4C:4F:0A]
-    BINb:[0b01001000:0b01000101:0b01001100:0b01001100:0b01001111:0b00001010]
-    BIN_:[01001000:01000101:01001100:01001100:01001111:00001010]
-    CHR:[H:E:L:L:O:?]
-    CHR_:[HELLO?]
-    """
-    # byte_val = data[0]   # Получаем int
-    print(f"BYTES:[", data, "]", sep="")
-
-    print(f"DEC:[", ":".join([f"{byte_val}" for byte_val in data]), "]", sep="")
-
-    print(f"HEXx:[", ":".join([f"0x{byte_val:02X}" for byte_val in data]), "]", sep="")
-    print(f"HEX_:[", ":".join([f"{byte_val:02X}" for byte_val in data]), "]", sep="")
-
-    print(f"BINb:[", ":".join([f"0b{byte_val:08b}" for byte_val in data]), "]", sep="")
-    print(f"BIN_:[", ":".join([f"{byte_val:08b}" for byte_val in data]), "]", sep="")
-
-    print(f"CHR:[", ":".join([f"{chr(byte_val) if 32 <= byte_val < 127 else '?'}" for byte_val in data]), "]", sep="")
-    print(f"CHR_:[", "".join([f"{chr(byte_val) if 32 <= byte_val < 127 else '?'}" for byte_val in data]), "]", sep="")
 
 
-show_representations(b'HELLO\n')
-print()
+
+
+
+
+
+
+
 
 
 # ======================================================================================================================
@@ -141,11 +206,11 @@ print()
 # 3.1 bytes -> hex string (для отображения)
 packet = bytes([0xAA, 0xBB, 0xCC, 0xDD])
 hex_str = packet.hex().upper()  # 'aabbccdd'
-print(data)
+print(hex_str)
 hex_str = packet.hex(':')  # 'aa:bb:cc:dd'
-print(data)
+print(hex_str)
 hex_str = packet.hex(' ', 1)  # 'aabb ccdd' (группы по 1 байту)
-print(data)
+print(hex_str)
 
 # 3.2 hex string -> bytes (парсинг данных)
 data = bytes.fromhex('AABBCCDD')  #b'\xaa\xbb\xcc\xdd'
