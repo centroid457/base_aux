@@ -142,7 +142,7 @@ def test_2__properties(source, result):
         (b'HELLO\n',
             '''
 BYTES_direct:[b'HELLO\n']
-BYTES_hexEscape:[\x48\x45\x4c\x4c\x4f\x0a]
+BYTES_hexEscape1:[\x48\x45\x4c\x4c\x4f\x0a]
 DEC:[72,69,76,76,79,10]
 HEXx:[0x48,0x45,0x4C,0x4C,0x4F,0x0A]
 HEX_:[48:45:4C:4C:4F:0A]
@@ -151,14 +151,22 @@ HEX_hex()2:[48454C4C4F0A]
 HEX_hex()3:[48:45:4C:4C:4F:0A]
 BINb:[0b01001000:0b01000101:0b01001100:0b01001100:0b01001111:0b00001010]
 BIN_:[01001000:01000101:01001100:01001100:01001111:00001010]
-CHR:[H:E:L:L:O:?]
+CHR:[H,E,L,L,O,?]
 CHR_:[HELLO?]
+('ascii', 'replace')--->[HELLO
+]
+('utf8', 'replace')--->[HELLO
+]
+('ascii', 'strict')--->[HELLO
+]
+('utf8', 'strict')--->[HELLO
+]
             '''
          ),
         (b'\x00012ABCXYZ\n',
             '''
 BYTES_direct:[b'\x00012ABCXYZ\n']
-BYTES_hexEscape:[\x00\x30\x31\x32\x41\x42\x43\x58\x59\x5a\x0a]
+BYTES_hexEscape1:[\x00\x30\x31\x32\x41\x42\x43\x58\x59\x5a\x0a]
 DEC:[0,48,49,50,65,66,67,88,89,90,10]
 HEXx:[0x00,0x30,0x31,0x32,0x41,0x42,0x43,0x58,0x59,0x5A,0x0A]
 HEX_:[00:30:31:32:41:42:43:58:59:5A:0A]
@@ -167,8 +175,61 @@ HEX_hex()2:[0030313241424358595A0A]
 HEX_hex()3:[00:30:31:32:41:42:43:58:59:5A:0A]
 BINb:[0b00000000:0b00110000:0b00110001:0b00110010:0b01000001:0b01000010:0b01000011:0b01011000:0b01011001:0b01011010:0b00001010]
 BIN_:[00000000:00110000:00110001:00110010:01000001:01000010:01000011:01011000:01011001:01011010:00001010]
-CHR:[?:0:1:2:A:B:C:X:Y:Z:?]
+CHR:[?,0,1,2,A,B,C,X,Y,Z,?]
 CHR_:[?012ABCXYZ?]
+('ascii', 'replace')--->[ 012ABCXYZ
+]
+('utf8', 'replace')--->[ 012ABCXYZ
+]
+('ascii', 'strict')--->[ 012ABCXYZ
+]
+('utf8', 'strict')--->[ 012ABCXYZ
+]
+            '''
+         ),
+
+
+        # ASCII-1=correct
+        (b'\x00\x01\x10\x20ABC',
+            '''
+BYTES_direct:[b'\x00\x01\x10 ABC']
+BYTES_hexEscape1:[\x00\x01\x10\x20\x41\x42\x43]
+DEC:[0,1,16,32,65,66,67]
+HEXx:[0x00,0x01,0x10,0x20,0x41,0x42,0x43]
+HEX_:[00:01:10:20:41:42:43]
+HEX_hex()1:[00011020414243]
+HEX_hex()2:[00011020414243]
+HEX_hex()3:[00:01:10:20:41:42:43]
+BINb:[0b00000000:0b00000001:0b00010000:0b00100000:0b01000001:0b01000010:0b01000011]
+BIN_:[00000000:00000001:00010000:00100000:01000001:01000010:01000011]
+CHR:[?,?,?, ,A,B,C]
+CHR_:[??? ABC]
+('ascii', 'replace')--->[  ABC]
+('utf8', 'replace')--->[  ABC]
+('ascii', 'strict')--->[  ABC]
+('utf8', 'strict')--->[  ABC]
+            '''
+         ),
+
+        # ASCII-2=INcorrect
+        (b'\x00\xFF',
+            '''
+BYTES_direct:[b'\x00\xff']
+BYTES_hexEscape1:[\x00\xff]
+DEC:[0,255]
+HEXx:[0x00,0xFF]
+HEX_:[00:FF]
+HEX_hex()1:[00ff]
+HEX_hex()2:[00FF]
+HEX_hex()3:[00:FF]
+BINb:[0b00000000:0b11111111]
+BIN_:[00000000:11111111]
+CHR:[?,?]
+CHR_:[??]
+('ascii', 'replace')--->[ �]
+('utf8', 'replace')--->[ �]
+('ascii', 'strict')--->[(b'\x00\xff', UnicodeDecodeError('ascii', b'\x00\xff', 1, 2, 'ordinal not in range(128)'))]
+('utf8', 'strict')--->[(b'\x00\xff', UnicodeDecodeError('utf-8', b'\x00\xff', 1, 2, 'invalid start byte'))]
             '''
          ),
     ],
@@ -176,7 +237,7 @@ CHR_:[?012ABCXYZ?]
 def test_3__representations(source, result):
     print(f"BYTES_direct:[{source}]")
     print(f"BYTES_hexEscape1:[{''.join(f'\\x{b:02x}' for b in source)}]")
-    print(f"BYTES_hexEscape2:[{''.join(f'\\x{bytes(b).hex()}' for b in source)}]")
+    # print(f"BYTES_hexEscape2:[{''.join(f'\\x{bytes(b).hex()}' for b in source)}]")    # НЕВЕРНО!!!
     # print(f"BYTES_hexEscape3:[\\x{source.hex('\\x')}]")     # ValueError: sep must be length 1.
 
     # print(f"DEC:[{','.join([b for b in source])}]")   # TypeError: sequence item 0: expected str instance, int found
@@ -192,9 +253,20 @@ def test_3__representations(source, result):
     print(f"BINb:[", ":".join([f"0b{b:08b}" for b in source]), "]", sep="")
     print(f"BIN_:[", ":".join([f"{b:08b}" for b in source]), "]", sep="")
 
-    print(f"CHR:[", ":".join([f"{chr(b) if 32 <= b < 127 else '?'}" for b in source]), "]", sep="")
+    print(f"CHR:[", ",".join([f"{chr(b) if 32 <= b < 127 else '?'}" for b in source]), "]", sep="")
     print(f"CHR_:[", "".join([f"{chr(b) if 32 <= b < 127 else '?'}" for b in source]), "]", sep="")
 
+    for encoding, errors in [
+        ('ascii', 'replace'),
+        ('utf8', 'replace'),
+
+        ('ascii', 'strict'),
+        ('utf8', 'strict'),
+    ]:
+        try:
+            print(f"{encoding, errors}--->[{source.decode(encoding, errors)}]")
+        except Exception as exc:
+            print(f"{encoding, errors}--->[{source, exc!r}]")
 
 
 @pytest.mark.parametrize(
