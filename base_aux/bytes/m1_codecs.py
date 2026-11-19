@@ -1,21 +1,22 @@
 from typing import *
 from abc import ABC, abstractmethod
+from base_aux.base_values.m3_exceptions import *
 
 
 # ======================================================================================================================
 TYPING__BYTES_DRAFT = bytes | bytearray | list[int] | tuple[int, ...]
 
 
-def _is__raw_bytes(source: Any) -> bool:
+def is__raw_bytes(source: Any) -> bool:
     return isinstance(source, (bytes, bytearray))
 
 
-def _is__int_seq(source: Any) -> bool:
+def is__int_seq(source: Any) -> bool:
     return isinstance(source, (list, tuple)) and all(isinstance(i, int) and 0 <= i <= 255 for i in source)
 
 
 def is__bytes_represented(source: Any) -> bool:
-    return _is__raw_bytes(source) or _is__int_seq(source)
+    return is__raw_bytes(source) or is__int_seq(source)
 
 
 # def normalize_bytes(source: Any) -> bytes:
@@ -37,21 +38,28 @@ class Abc_CodecBytes(ABC):
 # ----------------------------------------------------------------------------------------------------------------------
 class Base_CodecBytes(Abc_CodecBytes):
     # TODO: add SIGNED numbs!
-    count: int
+    count: int = 1
     big_endian: bool = True
-    scale: int | float | None = None    # devider for raw_value to get expecting scaled value
+    scale: int | float = 1    # devider for raw_value to get expecting scaled value
 
-    def __init__(self, *, count: int, big_endian: bool = True, scale: int | float | None = None) -> None | NoReturn:
-        self.count = count
-        if self.count < 1:
-            raise ValueError(f"{self.__class__.__name__}: count должен быть >= 1/{self.count}")
+    def __init__(self, *, count: int = None, big_endian: bool = None, scale: int | float | None = None) -> None | NoReturn:
+        # ----------------------------------
+        if count is not None:
+            self.count = count
+        if self.count < 1 or not isinstance(self.count, int):
+            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.count=}")
 
-        self.big_endian = big_endian
+        # ----------------------------------
+        if big_endian is not None:
+            self.big_endian = big_endian
 
-        self.scale = scale
+        # ----------------------------------
+        if scale is not None:
+            self.scale = scale
         if self.scale is not None and self.scale <= 0:
-            raise ValueError(f"{self.__class__.__name__}: scale некорректен /{self.scale=}")
+            raise Exc__WrongUsage(f"{self.__class__.__name__}: scale некорректен /{self.scale=}")
 
+        # ----------------------------------
         self._validate_inits_or_raise()
 
     # USER -------------------------------------------------------------------------------------------------------------
@@ -61,7 +69,7 @@ class Base_CodecBytes(Abc_CodecBytes):
             self._check__raw_len(raw)
             return self._decode(raw)
         else:
-            raise ValueError(f"{self.__class__.__name__}: is__bytes_represented=FALSE/{source=}")
+            raise Exc__WrongUsage(f"{self.__class__.__name__}: is__bytes_represented=FALSE/{source=}")
 
     def encode_any(self, source: Any) -> bytes | NoReturn:
         """
@@ -88,7 +96,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         place it only in decode_ANY!/cencode_ANY!!!
         """
         if len(raw) != self.count:
-            raise ValueError(f"{self.__class__.__name__}: ожидалось {self.count=} байт, получено {len(raw)=}/({raw.hex(':')})")
+            raise Exc__Overflow(f"{self.__class__.__name__}: ожидалось {self.count=} байт, получено {len(raw)=}/({raw.hex(':')})")
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
@@ -138,7 +146,7 @@ class CodecBytes_Bool(Base_CodecBytes):
     def _validate_inits_or_raise(self) -> None | NoReturn:
         # if self.count != 1: you can use any count!
         if self.scale_is_used:
-            raise ValueError(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
+            raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
     def _decode(self, raw: TYPING__BYTES_DRAFT) -> bool:
         return super()._decode(raw) != 0
@@ -151,17 +159,24 @@ class CodecBytes_Bool(Base_CodecBytes):
 
 # ----------------------------------------------------------------------------------------------------------------------
 class CodecBytes_Str(Base_CodecBytes):
-    ljust: bool
-    blank_byte: bytes
+    ljust: bool = True
+    blank_byte: bytes = b"\x00"
 
-    def __init__(self, *, ljust: bool = True, blank_byte: bytes = b"\x00", **kwargs) -> None | NoReturn:
+    def __init__(self, *, ljust: bool | Any = None, blank_byte: TYPING__BYTES_DRAFT = None, **kwargs) -> None | NoReturn:
+        if ljust is not None:
+            self.ljust = bool(ljust)
+        if blank_byte is not None:
+            self.blank_byte = bytes(blank_byte)
+
         super().__init__(**kwargs)
-        self.ljust = ljust
-        self.blank_byte = blank_byte
 
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.scale_is_used:
-            raise ValueError(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
+            raise Exc__WrongUsage(f"{self.__class__.__name__}:/{self.scale=}")
+        if not isinstance(self.ljust, bool):
+            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.ljust=}")
+        if len(self.blank_byte) != 1 or not isinstance(self.blank_byte, bytes):
+            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.blank_byte=}")
 
     def _decode(self, raw: TYPING__BYTES_DRAFT) -> str:
         raw = bytes(raw).strip(self.blank_byte)
@@ -184,7 +199,7 @@ class CodecBytes_NumRaw(Base_CodecBytes):
     """
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.scale_is_used:
-            raise ValueError(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
+            raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -203,12 +218,13 @@ class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
     «Целая часть, дробная часть×100» — как float__split_integer_and_fraction.
     Работает при count=2 (hi=целое, lo=дробь×100), порядок задаётся big_endian.
     """
+    count: int = 2
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.count != 2:
-            raise ValueError(f"{self.__class__.__name__}: поддерживает только count=2/{self.count=}")
+            raise Exc__WrongUsage(f"{self.__class__.__name__}: поддерживает только count=2/{self.count=}")
 
         if self.scale_is_used:
-            raise ValueError(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
+            raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
     def _decode(self, raw: TYPING__BYTES_DRAFT) -> float:
         part_int = raw[0] if self.big_endian else raw[1]
@@ -217,13 +233,13 @@ class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
 
     def _encode(self, value: float | int) -> bytes | NoReturn:
         if value < 0:
-            raise ValueError(f"{self.__class__.__name__}: отрицательные значения не поддерживаются/{value=}")
+            raise Exc__Incompatible(f"{self.__class__.__name__}: отрицательные значения не поддерживаются/{value=}")
 
         part_int = int(value)
         part_frac = int(round((value - part_int) * 100))
         if not (0 <= part_int <= 255 and 0 <= part_frac <= 255):
-            # raise ValueError(f"CodecBytes_IntFrac: {value!r} не влезает в 2 байта")
-            raise ValueError(f"{self.__class__.__name__}: не влезает в 2 байта {value!r}")
+            # raise Exc__Incompatible(f"CodecBytes_IntFrac: {value!r} не влезает в 2 байта")
+            raise Exc__Incompatible(f"{self.__class__.__name__}: не влезает в 2 байта {value!r}")
 
         raw = bytes([part_int, part_frac]) if self.big_endian else bytes([part_frac, part_int])
         return raw

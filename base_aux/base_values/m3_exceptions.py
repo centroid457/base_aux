@@ -328,6 +328,16 @@ class Exc__WrongUsage_YouForgotSmth(Exc__WrongUsage_Programmer):
 
 
 # =====================================================================================================================
+class Exc__Overflow(Base_Exc):
+    """
+    GOAL
+    ----
+    ENY OVERLAPPED ITEMS/ADDRESSES
+    index
+    """
+    pass
+
+
 class Exc__Overlapped(Base_Exc):
     """
     GOAL
