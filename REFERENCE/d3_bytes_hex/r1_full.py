@@ -44,6 +44,7 @@ def test_0__raws_hex__understanding():
         b'012ABCXYZ',   # ascii - direct ascii
         b'\x30\x31\x32\x41\x42\x43\x58\x59\x5A',   # ascii - force Bytes = hex-escape
         b'\x30\x31\x32ABCXYZ',   # ascii - direct ascii+force Bytes
+        b'\x10\n',   # two
 
         b'\x00\x11\xaa\xbb\xcc\xdd\xff',    # none Ascii - only bytes
 
@@ -77,8 +78,8 @@ def test_0__raws_hex__understanding():
     ],
 )
 def test_1__create_1__bytes(source):
-    print(f"{str(source)=}")
-    print(f"{repr(source)=}")
+    print(f"{source}--->{str(source)=}")
+    print(f"{source}--->{repr(source)=}")
     """
     0 b'Hello'
     1 b'Hel'
@@ -242,7 +243,8 @@ def test_3__representations(source, result):
 
     # print(f"DEC:[{','.join([b for b in source])}]")   # TypeError: sequence item 0: expected str instance, int found
     # print(f"DEC:[{','.join(source)}]")  # TypeError: sequence item 0: expected str instance, int found
-    print(f"DEC:[{','.join([str(b) for b in source])}]")
+    print(f"INTS:[{','.join([str(b) for b in source])}]")
+    print(f"INTS=list():[{list(source)}]")
 
     print(f"HEXx:[", ",".join([f"0x{b:02X}" for b in source]), "]", sep="")
     print(f"HEX_:[", ":".join([f"{b:02X}" for b in source]), "]", sep="")
