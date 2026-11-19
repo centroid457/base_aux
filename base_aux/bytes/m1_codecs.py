@@ -213,4 +213,18 @@ class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
         return raw
 
 
+# ALIASES=just exact names =============================================================================================
+class CodecBytes_Start(CodecBytes_NumRaw):
+    pass
+
+
+class CodecBytes_Stop(CodecBytes_NumRaw):
+    pass
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+class CodecBytes_CRC(CodecBytes_NumInt):
+    pass
+
+
 # ======================================================================================================================
