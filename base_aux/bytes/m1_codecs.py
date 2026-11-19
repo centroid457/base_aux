@@ -18,7 +18,6 @@ def is__bytes_represented(source: Any) -> bool:
     return _is__raw_bytes(source) or _is__int_seq(source)
 
 
-
 # def normalize_bytes(source: Any) -> bytes:
 #     pass
 
@@ -26,7 +25,7 @@ def is__bytes_represented(source: Any) -> bool:
 # ======================================================================================================================
 class Abc_CodecBytes(ABC):
     @abstractmethod
-    def _decode(self, raw: TYPING__BYTES_DRAFT) -> float | int | str: ...
+    def _decode(self, raw: TYPING__BYTES_DRAFT) -> float | int | str | bool: ...
 
     @abstractmethod
     def _encode(self, value: float | int) -> bytes | NoReturn: ...
@@ -37,6 +36,7 @@ class Abc_CodecBytes(ABC):
 
 # ----------------------------------------------------------------------------------------------------------------------
 class Base_CodecBytes(Abc_CodecBytes):
+    # TODO: add SIGNED numbs!
     count: int
     big_endian: bool = True
     scale: int | float | None = None    # devider for raw_value to get expecting scaled value
@@ -55,17 +55,19 @@ class Base_CodecBytes(Abc_CodecBytes):
         self._validate_inits_or_raise()
 
     # USER -------------------------------------------------------------------------------------------------------------
-    def decode_any(self, source: Any) -> float | int | str | NoReturn:
+    def decode_any(self, source: Any) -> float | int | str | bool | NoReturn:
         if is__bytes_represented(source):
             raw = bytes(source)
             self._check__raw_len(raw)
             return self._decode(raw)
         else:
-            return source
+            raise ValueError(f"{self.__class__.__name__}: is__bytes_represented=FALSE/{source=}")
 
     def encode_any(self, source: Any) -> bytes | NoReturn:
         """
-        общий шорткат: сырые байты / list[int] — как есть, иначе _encode()
+        GOAL
+        enter point to apply value for encoding - placing in package!
+        we need ability to use direct encoded bytes or decoded value without thinking!
         """
         if is__bytes_represented(source):
             raw = bytes(source)
@@ -129,12 +131,40 @@ class Base_CodecBytes(Abc_CodecBytes):
 
 
 # ======================================================================================================================
+class CodecBytes_Bool(Base_CodecBytes):
+    def _validate_inits_or_raise(self) -> None | NoReturn:
+        # if self.count != 1: you can use any count!
+        if self.scale_is_used:
+            raise ValueError(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
+
+    def _decode(self, raw: TYPING__BYTES_DRAFT) -> bool:
+        return super()._decode(raw) != 0
+
+    def _encode(self, value: bool | int) -> bytes | NoReturn:
+        value_bool = bool(value)
+        value_int = int(value_bool)
+        return super()._encode(value_int)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+class CodecBytes_Str(Base_CodecBytes):
+    def _validate_inits_or_raise(self) -> None | NoReturn:
+        if self.scale_is_used:
+            raise ValueError(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
+
+    def _decode(self, raw: TYPING__BYTES_DRAFT) -> str:
+        raw = bytes(raw)
+        return raw.decode(errors='replace')
+
+    def _encode(self, value: str) -> bytes | NoReturn:
+        return value.encode(errors='replace')
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 class CodecBytes_NumRaw(Base_CodecBytes):
     """
     «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
     Сырые bytes/list[int] и так проходят через encode_any() без вызова _encode().
-
-    scale - не используются!
     """
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.scale_is_used:
@@ -146,14 +176,13 @@ class CodecBytes_NumInt(Base_CodecBytes):
     """
     зашифрованное целое число!
     его можно превратить в декодированное float через scale!
-
-    Целое с опциональным scale и byteorder. _encode = round(value*scale), _decode = raw/scale.
     """
     pass
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-class CodecBytes_NumInt1Frac1(Base_CodecBytes):
+# TODO: add FLOAT by IEEE 754
+class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
     """
     «Целая часть, дробная часть×100» — как float__split_integer_and_fraction.
     Работает при count=2 (hi=целое, lo=дробь×100), порядок задаётся big_endian.
