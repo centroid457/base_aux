@@ -55,7 +55,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         self._validate_inits_or_raise()
 
     # USER -------------------------------------------------------------------------------------------------------------
-    def decode_any(self, source: Any) -> float | int | str | bool | NoReturn:
+    def decode_any(self, source: TYPING__BYTES_DRAFT) -> float | int | str | bool | NoReturn:
         if is__bytes_represented(source):
             raw = bytes(source)
             self._check__raw_len(raw)
@@ -83,6 +83,10 @@ class Base_CodecBytes(Abc_CodecBytes):
 
     # ------------------------------------------------------------------------------------------------------------------
     def _check__raw_len(self, raw: TYPING__BYTES_DRAFT) -> None | NoReturn:
+        """
+        NOTE
+        place it only in decode_ANY!/cencode_ANY!!!
+        """
         if len(raw) != self.count:
             raise ValueError(f"{self.__class__.__name__}: ожидалось {self.count=} байт, получено {len(raw)=}/({raw.hex(':')})")
 
@@ -110,9 +114,8 @@ class Base_CodecBytes(Abc_CodecBytes):
     def _validate_inits_or_raise(self) -> None | NoReturn: pass
 
     def _decode(self, raw: TYPING__BYTES_DRAFT) -> float | int:
-        self._check__raw_len(raw)
-        value_raw = int.from_bytes(raw, self.byteorder) if raw else 0
-        return self._scaling__from_raw(value_raw)
+        value_int = int.from_bytes(raw, self.byteorder) if raw else 0
+        return self._scaling__from_raw(value_int)
 
     def _encode(self, value: float | int) -> bytes | NoReturn:
         # SELECT LOGIC --------------------------------------------
@@ -148,16 +151,29 @@ class CodecBytes_Bool(Base_CodecBytes):
 
 # ----------------------------------------------------------------------------------------------------------------------
 class CodecBytes_Str(Base_CodecBytes):
+    ljust: bool
+    blank_byte: bytes
+
+    def __init__(self, *, ljust: bool = True, blank_byte: bytes = b"\x00", **kwargs) -> None | NoReturn:
+        super().__init__(**kwargs)
+        self.ljust = ljust
+        self.blank_byte = blank_byte
+
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.scale_is_used:
             raise ValueError(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
     def _decode(self, raw: TYPING__BYTES_DRAFT) -> str:
-        raw = bytes(raw)
+        raw = bytes(raw).strip(self.blank_byte)
         return raw.decode(errors='replace')
 
     def _encode(self, value: str) -> bytes | NoReturn:
-        return value.encode(errors='replace')
+        result_direct: bytes = value.encode(errors='replace')
+        if self.ljust:
+            result = result_direct.ljust(self.count, self.blank_byte)
+        else:
+            result = result_direct.rjust(self.count, self.blank_byte)
+        return result
 
 
 # ----------------------------------------------------------------------------------------------------------------------
