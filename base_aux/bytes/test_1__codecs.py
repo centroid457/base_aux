@@ -95,49 +95,71 @@ class Test0_Inits:
 
 # ======================================================================================================================
 class Test1_CodecBytes_Bool:
-    victim_cls = CodecBytes_Bool
+    codec = CodecBytes_Bool
 
     @pytest.mark.parametrize(
-        argnames="kwargs, source, _EXPECTED",
+        argnames="kwargs, source, _EXPECTED",   # [_decode_strict, decode_and_validate]
         argvalues=[
-            (dict(), b'\x00', [False, False]),
-            (dict(count=2), b'\x00', [False, Exc__Overflow]),
-            (dict(count=2), b'\x00\x00', [False, False]),
-
+            # SOURCE TYPES -----------------
             (dict(), b'\x01', [True, True]),
-            (dict(count=2), b'\x01', [True, Exc__Overflow]),
-            (dict(count=2), b'\x01\x00', [True, True]),
+            (dict(), [1, ], [True, True]),
+            (dict(), bytearray([1, ]), [True, True]),
 
-            (dict(), b'\x02', [True, True]),
-            (dict(count=2), b'\x02', [True, Exc__Overflow]),
-            (dict(count=2), b'\x02\xFF', [True, True]),
+            (dict(), True, [Exc__WrongUsage, Exc__WrongUsage]),
+            (dict(), 0, [Exc__WrongUsage, Exc__WrongUsage]),
+            (dict(), "0", [Exc__WrongUsage, Exc__WrongUsage]),
+
+            # VALUES -----------------
+            (dict(), b'\x00', [False, False]),
+            (dict(), b'\x01', [True, True]),
+            (dict(), b'\xFF', [True, True]),
+
+            # COUNT -----------------
+            (dict(count=2), b'\x00', [False, Exc__Overflow]),
+            (dict(count=2), b'\x01', [True, Exc__Overflow]),
+            (dict(count=2), b'\xFF', [True, Exc__Overflow]),
+
+            (dict(count=2), b'\x00\x00', [False, False]),
+            (dict(count=2), b'\x01\x00', [True, True]),
+            (dict(count=2), b'\xFF\xFF', [True, True]),
         ],
     )
     def test_1__decode(self, kwargs, source, _EXPECTED):
-        victim = self.victim_cls(**kwargs)
-        Lambda(victim._decode, source).check_expected__assert(_EXPECTED[0])
-        Lambda(victim.decode_any, source).check_expected__assert(_EXPECTED[1])
+        victim = self.codec(**kwargs)
+        Lambda(victim._decode_strict, source).check_expected__assert(_EXPECTED[0])
+        Lambda(victim.decode_and_validate, source).check_expected__assert(_EXPECTED[1])
 
-    # @pytest.mark.parametrize(
-    #     argnames="kwargs, source, _EXPECTED",
-    #     argvalues=[
-    #         (dict(), b'\x00', [False, False]),
-    #         (dict(count=2), b'\x00', [False, Exc__Overflow]),
-    #         (dict(count=2), b'\x00\x00', [False, False]),
-    #
-    #         (dict(), b'\x01', [True, True]),
-    #         (dict(count=2), b'\x01', [True, Exc__Overflow]),
-    #         (dict(count=2), b'\x01\x00', [True, True]),
-    #
-    #         (dict(), b'\x02', [True, True]),
-    #         (dict(count=2), b'\x02', [True, Exc__Overflow]),
-    #         (dict(count=2), b'\x02\xFF', [True, True]),
-    #     ],
-    # )
-    # def test_2__encode(self, kwargs, source, _EXPECTED):
-    #     victim = self.victim_cls(**kwargs)
-    #     Lambda(victim._encode, source).check_expected__assert(_EXPECTED[0])
-    #     Lambda(victim.encode_any, source).check_expected__assert(_EXPECTED[1])
+    @pytest.mark.parametrize(
+        argnames="kwargs, source, _EXPECTED",   # [_encode_strict, encode_any_and_validate]
+        argvalues=[
+            # SOURCE TYPES -----------------
+            (dict(), b'\x01', [True, True]),
+            (dict(), [1, ], [True, True]),
+            (dict(), bytearray([1, ]), [True, True]),
+
+            (dict(), True, [Exc__WrongUsage, Exc__WrongUsage]),
+            (dict(), 0, [Exc__WrongUsage, Exc__WrongUsage]),
+            (dict(), "0", [Exc__WrongUsage, Exc__WrongUsage]),
+
+            # VALUES -----------------
+            (dict(), b'\x00', [False, False]),
+            (dict(), b'\x01', [True, True]),
+            (dict(), b'\xFF', [True, True]),
+
+            # COUNT -----------------
+            (dict(count=2), b'\x00', [False, Exc__Overflow]),
+            (dict(count=2), b'\x01', [True, Exc__Overflow]),
+            (dict(count=2), b'\xFF', [True, Exc__Overflow]),
+
+            (dict(count=2), b'\x00\x00', [False, False]),
+            (dict(count=2), b'\x01\x00', [True, True]),
+            (dict(count=2), b'\xFF\xFF', [True, True]),
+        ],
+    )
+    def test_2__encode(self, kwargs, source, _EXPECTED):
+        victim = self.codec(**kwargs)
+        Lambda(victim._encode_strict, source).check_expected__assert(_EXPECTED[0])
+        Lambda(victim.encode_any_and_validate, source).check_expected__assert(_EXPECTED[1])
 
 
 # ======================================================================================================================

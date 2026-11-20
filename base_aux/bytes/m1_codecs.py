@@ -48,7 +48,6 @@ def decor__check_or_raise__param_raw__as_bytes(func: Callable) -> Callable:
 def decor__check_or_raise__param_raw__not_bytes(func: Callable) -> Callable:
     """
     Для _encode: гарантирует, что value НЕ является bytes-представлением
-    (иначе encode_any() уже вернул бы его напрямую, и _encode не должен вызываться).
     Ничего не преобразует.
     """
     @wraps(func)
@@ -67,11 +66,11 @@ def decor__check_or_raise__param_raw__not_bytes(func: Callable) -> Callable:
 class Abc_CodecBytes(ABC):
     @abstractmethod
     @decor__check_or_raise__param_raw__as_bytes
-    def _decode(self, raw: TYPING__BYTES_DRAFT) -> float | int | str | bool | NoReturn: ...
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float | int | str | bool | NoReturn: ...
 
     @abstractmethod
     @decor__check_or_raise__param_raw__not_bytes
-    def _encode(self, value: float | int | str | bool | Any) -> bytes | NoReturn: ...
+    def _encode_strict(self, value: float | int | str | bool | Any) -> bytes | NoReturn: ...
 
     @abstractmethod
     def _validate_inits_or_raise(self) -> None | NoReturn: ...
@@ -107,15 +106,15 @@ class Base_CodecBytes(Abc_CodecBytes):
         self._validate_inits_or_raise()
 
     # USER -------------------------------------------------------------------------------------------------------------
-    def decode_any(self, source: TYPING__BYTES_DRAFT) -> float | int | str | bool | NoReturn:
+    def decode_and_validate(self, source: TYPING__BYTES_DRAFT) -> float | int | str | bool | NoReturn:
         if is__bytes_represented(source):
             raw = bytes(source)
             self._check__raw_len(raw)
-            return self._decode(raw)
+            return self._decode_strict(raw)
         else:
             raise Exc__WrongUsage(f"{self.__class__.__name__}: is__bytes_represented=FALSE/{source=}")
 
-    def encode_any(self, source: Any) -> bytes | NoReturn:
+    def encode_any_and_validate(self, source: Any) -> bytes | NoReturn:
         """
         GOAL
         enter point to apply value for encoding - placing in package!
@@ -124,7 +123,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         if is__bytes_represented(source):
             raw = bytes(source)
         else:
-            raw = self._encode(source)
+            raw = self._encode_strict(source)
         self._check__raw_len(raw)
         return raw
 
@@ -137,7 +136,7 @@ class Base_CodecBytes(Abc_CodecBytes):
     def _check__raw_len(self, raw: TYPING__BYTES_DRAFT) -> None | NoReturn:
         """
         NOTE
-        place it only in decode_ANY!/cencode_ANY!!!
+        place it only in decode_and_validate!/cencode_ANY!!!
         """
         if len(raw) != self.count:
             raise Exc__Overflow(f"{self.__class__.__name__}: ожидалось {self.count=} байт, получено {len(raw)=}/({raw.hex(':')})")
@@ -166,12 +165,12 @@ class Base_CodecBytes(Abc_CodecBytes):
     def _validate_inits_or_raise(self) -> None | NoReturn: pass
 
     @decor__check_or_raise__param_raw__as_bytes
-    def _decode(self, raw: TYPING__BYTES_DRAFT) -> float | int:
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float | int:
         value_int = int.from_bytes(raw, self.byteorder) if raw else 0
         return self._scaling__from_raw(value_int)
 
     @decor__check_or_raise__param_raw__not_bytes
-    def _encode(self, value: float | int) -> bytes | NoReturn:
+    def _encode_strict(self, value: float | int) -> bytes | NoReturn:
         # SELECT LOGIC --------------------------------------------
         # value=5.1, scale=10 → _scaling__to_raw вернёт 51.00000000000001 (float),
         # и .to_bytes упадёт с AttributeError.
@@ -195,14 +194,14 @@ class CodecBytes_Bool(Base_CodecBytes):
             raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
     @decor__check_or_raise__param_raw__as_bytes
-    def _decode(self, raw: TYPING__BYTES_DRAFT) -> bool:
-        return super()._decode(raw) != 0
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> bool:
+        return super()._decode_strict(raw) != 0
 
     @decor__check_or_raise__param_raw__not_bytes
-    def _encode(self, value: bool | int | Any) -> bytes | NoReturn:
+    def _encode_strict(self, value: bool | int | Any) -> bytes | NoReturn:
         value_bool = bool(value)
         value_int = int(value_bool)
-        return super()._encode(value_int)
+        return super()._encode_strict(value_int)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -227,12 +226,12 @@ class CodecBytes_Str(Base_CodecBytes):
             raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.blank_byte=}")
 
     @decor__check_or_raise__param_raw__as_bytes
-    def _decode(self, raw: TYPING__BYTES_DRAFT) -> str:
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> str:
         raw = bytes(raw).strip(self.blank_byte)
         return raw.decode(errors='replace')
 
     @decor__check_or_raise__param_raw__not_bytes
-    def _encode(self, value: str) -> bytes | NoReturn:
+    def _encode_strict(self, value: str) -> bytes | NoReturn:
         result_direct: bytes = value.encode(errors='replace')
         if self.ljust:
             result = result_direct.ljust(self.count, self.blank_byte)
@@ -245,7 +244,7 @@ class CodecBytes_Str(Base_CodecBytes):
 class CodecBytes_NumRaw(Base_CodecBytes):
     """
     «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
-    Сырые bytes/list[int] и так проходят через encode_any() без вызова _encode().
+    Сырые bytes/list[int] и так проходят через encode_any_and_validate() без вызова _encode().
     """
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.scale_is_used:
@@ -277,13 +276,13 @@ class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
             raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
     @decor__check_or_raise__param_raw__as_bytes
-    def _decode(self, raw: TYPING__BYTES_DRAFT) -> float:
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float:
         part_int = raw[0] if self.big_endian else raw[1]
         part_frac = raw[1] if self.big_endian else raw[0]
         return part_int + part_frac / 100.0
 
     @decor__check_or_raise__param_raw__not_bytes
-    def _encode(self, value: float | int) -> bytes | NoReturn:
+    def _encode_strict(self, value: float | int) -> bytes | NoReturn:
         if value < 0:
             raise Exc__Incompatible(f"{self.__class__.__name__}: отрицательные значения не поддерживаются/{value=}")
 
