@@ -2,6 +2,8 @@ from typing import *
 from abc import ABC, abstractmethod
 from base_aux.base_values.m3_exceptions import *
 
+from functools import wraps
+
 
 # ======================================================================================================================
 TYPING__BYTES_DRAFT = bytes | bytearray | list[int] | tuple[int, ...]
@@ -24,12 +26,52 @@ def is__bytes_represented(source: Any) -> bool:
 
 
 # ======================================================================================================================
+def decor__check_or_raise__param_raw__as_bytes(func: Callable) -> Callable:
+    """
+    Для _decode: гарантирует, что raw — bytes-представление, иначе Raise!
+    и передаёт в функцию уже нормализованный bytes.
+    """
+    @wraps(func)
+    def wrapper(self, raw: Any, *args, **kwargs):
+        if not is__bytes_represented(raw):
+            raise Exc__WrongUsage(
+                f"{self.__class__.__name__}.{func.__name__}: "
+                f"is__bytes_represented=FALSE/{raw=}"
+            )
+        raw_bytes: bytes = bytes(raw)
+        return func(self, raw_bytes, *args, **kwargs)
+
+    return wrapper
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+def decor__check_or_raise__param_raw__not_bytes(func: Callable) -> Callable:
+    """
+    Для _encode: гарантирует, что value НЕ является bytes-представлением
+    (иначе encode_any() уже вернул бы его напрямую, и _encode не должен вызываться).
+    Ничего не преобразует.
+    """
+    @wraps(func)
+    def wrapper(self, value: Any, *args, **kwargs):
+        if is__bytes_represented(value):
+            raise Exc__WrongUsage(
+                f"{self.__class__.__name__}.{func.__name__}: "
+                f"is__bytes_represented=TRUE, ожидалось декодированное значение/{value=}"
+            )
+        return func(self, value, *args, **kwargs)
+
+    return wrapper
+
+
+# ======================================================================================================================
 class Abc_CodecBytes(ABC):
     @abstractmethod
-    def _decode(self, raw: TYPING__BYTES_DRAFT) -> float | int | str | bool: ...
+    @decor__check_or_raise__param_raw__as_bytes
+    def _decode(self, raw: TYPING__BYTES_DRAFT) -> float | int | str | bool | NoReturn: ...
 
     @abstractmethod
-    def _encode(self, value: float | int) -> bytes | NoReturn: ...
+    @decor__check_or_raise__param_raw__not_bytes
+    def _encode(self, value: float | int | str | bool | Any) -> bytes | NoReturn: ...
 
     @abstractmethod
     def _validate_inits_or_raise(self) -> None | NoReturn: ...
@@ -42,11 +84,13 @@ class Base_CodecBytes(Abc_CodecBytes):
     big_endian: bool = True
     scale: int | float = 1    # devider for raw_value to get expecting scaled value
 
+    PAYLOAD: bool = True    # when use parsing to dict, use payload_only parameter to skip not important fields
+
     def __init__(self, *, count: int = None, big_endian: bool = None, scale: int | float | None = None) -> None | NoReturn:
         # ----------------------------------
         if count is not None:
             self.count = count
-        if self.count < 1 or not isinstance(self.count, int):
+        if not isinstance(self.count, int) or self.count < 1:
             raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.count=}")
 
         # ----------------------------------
@@ -56,7 +100,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         # ----------------------------------
         if scale is not None:
             self.scale = scale
-        if self.scale is not None and self.scale <= 0:
+        if not isinstance(self.scale, (int, float)) or self.scale <= 0:
             raise Exc__WrongUsage(f"{self.__class__.__name__}: scale некорректен /{self.scale=}")
 
         # ----------------------------------
@@ -101,7 +145,7 @@ class Base_CodecBytes(Abc_CodecBytes):
     # ------------------------------------------------------------------------------------------------------------------
     @property
     def scale_is_used(self) -> bool:
-        if self.scale and self.scale != 1:
+        if isinstance(self.scale, (int, float)) and self.scale > 0 and self.scale != 1:
             return True
         else:
             return False
@@ -121,10 +165,12 @@ class Base_CodecBytes(Abc_CodecBytes):
     # NEW CLASS --------------------------------------------------------------------------------------------------------
     def _validate_inits_or_raise(self) -> None | NoReturn: pass
 
+    @decor__check_or_raise__param_raw__as_bytes
     def _decode(self, raw: TYPING__BYTES_DRAFT) -> float | int:
         value_int = int.from_bytes(raw, self.byteorder) if raw else 0
         return self._scaling__from_raw(value_int)
 
+    @decor__check_or_raise__param_raw__not_bytes
     def _encode(self, value: float | int) -> bytes | NoReturn:
         # SELECT LOGIC --------------------------------------------
         # value=5.1, scale=10 → _scaling__to_raw вернёт 51.00000000000001 (float),
@@ -148,10 +194,12 @@ class CodecBytes_Bool(Base_CodecBytes):
         if self.scale_is_used:
             raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
+    @decor__check_or_raise__param_raw__as_bytes
     def _decode(self, raw: TYPING__BYTES_DRAFT) -> bool:
         return super()._decode(raw) != 0
 
-    def _encode(self, value: bool | int) -> bytes | NoReturn:
+    @decor__check_or_raise__param_raw__not_bytes
+    def _encode(self, value: bool | int | Any) -> bytes | NoReturn:
         value_bool = bool(value)
         value_int = int(value_bool)
         return super()._encode(value_int)
@@ -178,10 +226,12 @@ class CodecBytes_Str(Base_CodecBytes):
         if len(self.blank_byte) != 1 or not isinstance(self.blank_byte, bytes):
             raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.blank_byte=}")
 
+    @decor__check_or_raise__param_raw__as_bytes
     def _decode(self, raw: TYPING__BYTES_DRAFT) -> str:
         raw = bytes(raw).strip(self.blank_byte)
         return raw.decode(errors='replace')
 
+    @decor__check_or_raise__param_raw__not_bytes
     def _encode(self, value: str) -> bytes | NoReturn:
         result_direct: bytes = value.encode(errors='replace')
         if self.ljust:
@@ -226,17 +276,22 @@ class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
         if self.scale_is_used:
             raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
+    @decor__check_or_raise__param_raw__as_bytes
     def _decode(self, raw: TYPING__BYTES_DRAFT) -> float:
         part_int = raw[0] if self.big_endian else raw[1]
         part_frac = raw[1] if self.big_endian else raw[0]
         return part_int + part_frac / 100.0
 
+    @decor__check_or_raise__param_raw__not_bytes
     def _encode(self, value: float | int) -> bytes | NoReturn:
         if value < 0:
             raise Exc__Incompatible(f"{self.__class__.__name__}: отрицательные значения не поддерживаются/{value=}")
 
+        value = round(float(value), 2)
+
         part_int = int(value)
         part_frac = int(round((value - part_int) * 100))
+
         if not (0 <= part_int <= 255 and 0 <= part_frac <= 255):
             # raise Exc__Incompatible(f"CodecBytes_IntFrac: {value!r} не влезает в 2 байта")
             raise Exc__Incompatible(f"{self.__class__.__name__}: не влезает в 2 байта {value!r}")
@@ -247,15 +302,18 @@ class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
 
 # ALIASES=just exact names =============================================================================================
 class CodecBytes_Start(CodecBytes_NumRaw):
+    PAYLOAD = False
     pass
 
 
 class CodecBytes_Stop(CodecBytes_NumRaw):
+    PAYLOAD = False
     pass
 
 
 # ----------------------------------------------------------------------------------------------------------------------
 class CodecBytes_CRC(CodecBytes_NumInt):
+    PAYLOAD = False
     pass
 
 
