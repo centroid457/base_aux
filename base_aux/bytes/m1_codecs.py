@@ -279,7 +279,7 @@ class CodecBytes_NumFloat_Int255Frac99(Base_CodecBytes):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-class CodecBytes_Str(Base_CodecBytes):
+class CodecBytes_AsciiPrintable(Base_CodecBytes):
     ljust: bool = True
     blank_byte: bytes = b"\x00"
 
@@ -302,6 +302,8 @@ class CodecBytes_Str(Base_CodecBytes):
     @decor__check_or_raise__param_raw__as_bytes
     def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> str:
         raw = bytes(raw).strip(self.blank_byte)
+        if not self._check__printable_ascii(raw):
+            raise Exc__Incompatible(f"{self.__class__.__name__}: ожидаем только печатные символы/{raw!r}")
         return raw.decode(errors='replace')
 
     @decor__check_or_raise__param_raw__not_bytes
@@ -312,6 +314,25 @@ class CodecBytes_Str(Base_CodecBytes):
         else:
             result = result_direct.rjust(self.count, self.blank_byte)
         return result
+
+    def _check__printable_ascii(self, raw: TYPING__BYTES_DRAFT) -> bool:
+        """
+        isprintable() считает печатным неразрывный пробел \xa0, а диапазон 0x20–0x7E — нет).
+
+        обычно «печатные ASCII»: от пробела (0x20) до тильды (0x7E). Сюда входят цифры, латиница (строчная/заглавная), знаки препинания и спецсимволы (! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ { | } ~`)
+        """
+        # 1= вар
+        # return s.isprintable() and s.isascii()    для строки
+
+        # 2=вар
+        # try:
+        #     s = raw.decode('ascii')
+        # except UnicodeDecodeError:
+        #     return False
+        # return s.isprintable()
+
+        # 3=вар
+        return all(0x20 <= x <= 0x7E for x in raw)
 
 
 # ALIASES=just exact names =============================================================================================

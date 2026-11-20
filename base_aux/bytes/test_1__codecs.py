@@ -38,7 +38,7 @@ class Test0_Inits:
         CodecBytes_NumRaw,
 
         CodecBytes_NumFloat_Int255Frac99,
-        CodecBytes_Str,
+        CodecBytes_AsciiPrintable,
     ]
 
     @pytest.mark.parametrize(
@@ -100,7 +100,7 @@ class Test1_Codecs:
         CodecBytes_Bool: True,
         CodecBytes_NumRaw: True,    # same as CodecBytes_NumInt
         CodecBytes_NumFloat_Int255Frac99: True,
-        CodecBytes_Str: False,
+        CodecBytes_AsciiPrintable: True,
     }
 
     @pytest.mark.parametrize(
@@ -111,44 +111,59 @@ class Test1_Codecs:
                 [False, Exc__Overflow],
                 [0, Exc__Overflow],
                 Exc__Overflow,
+                ['', Exc__Overflow],
             ]),
 
             (dict(), b'\x00', [
                 False,
                 0,
                 Exc__Overflow,
+                '',
             ]),
             (dict(), [0, ], [
                 False,
                 0,
                 Exc__Overflow,
+                '',
             ]),
             (dict(), bytearray([0, ]), [
                 False,
                 0,
                 Exc__Overflow,
+                '',
             ]),
 
             (dict(), b'\x01', [
                 True,
                 1,
                 Exc__Overflow,
+                Exc__Incompatible,
             ]),
             (dict(), [1, ], [
                 True,
                 1,
                 Exc__Overflow,
+                Exc__Incompatible,
             ]),
             (dict(), bytearray([1, ]), [
                 True,
                 1,
                 Exc__Overflow,
+                Exc__Incompatible,
+            ]),
+
+            (dict(), b'\x5A', [
+                True,
+                90,
+                Exc__Overflow,
+                "Z",
             ]),
 
             (dict(), b'\xFF', [
                 True,
                 255,
                 Exc__Overflow,
+                Exc__Incompatible,
             ]),
 
             # SOURCE TYPES-2=NOT BYTES -----------------
@@ -163,6 +178,7 @@ class Test1_Codecs:
             (dict(), 1, Exc__WrongUsage),
             (dict(), "1", Exc__WrongUsage),
 
+            (dict(), 90, Exc__WrongUsage),
             (dict(), 255, Exc__WrongUsage),
             (dict(), 256, Exc__WrongUsage),
 
@@ -171,42 +187,68 @@ class Test1_Codecs:
                 [False, Exc__Overflow],
                 [0, Exc__Overflow],
                 Exc__Overflow,
+                ["", Exc__Overflow],
             ]),
             (dict(count=2), b'\x01', [
                 [True, Exc__Overflow],
                 [1, Exc__Overflow],
                 Exc__Overflow,
+                [Exc__Incompatible, Exc__Overflow],
+            ]),
+            (dict(count=2), b'\x5A', [
+                [True, Exc__Overflow],
+                [90, Exc__Overflow],
+                Exc__Overflow,
+                ["Z", Exc__Overflow],
             ]),
             (dict(count=2), b'\xFF', [
                 [True, Exc__Overflow],
                 [255, Exc__Overflow],
                 Exc__Overflow,
+                [Exc__Incompatible, Exc__Overflow],
             ]),
 
             (dict(count=2), b'\x00\x00', [
                 False,
                 0,
                 0.0,
+                '',
             ]),
             (dict(count=2), b'\x00\x01', [
                 True,
                 1,
                 0.01,
+                Exc__Incompatible,
             ]),
             (dict(count=2), b'\x01\x00', [
                 True,
                 256,
                 1.00,
+                Exc__Incompatible,
+            ]),
+            (dict(count=2), b'\x5A\x00', [
+                True,
+                23040,
+                90.00,
+                "Z",
+            ]),
+            (dict(count=2), b'\x00\x5A', [
+                True,
+                90,
+                0.90,
+                "Z",
             ]),
             (dict(count=2), b'\xFF\xFF', [
                 True,
                 65535,
                 Exc__Overflow,
+                Exc__Incompatible,
             ]),
             (dict(count=2), b'\xFF\x63', [
                 True,
                 65379,
                 255.99,
+                Exc__Incompatible,
             ]),
 
             # COUNT simple-2=NOT BYTES -----------------
