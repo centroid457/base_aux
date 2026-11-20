@@ -101,8 +101,7 @@ class Test1_CodecBytes_Bool:
     @pytest.mark.parametrize(
         argnames="kwargs, source, _EXPECTED",   # [_decode_strict, decode_and_validate]
         argvalues=[
-            # SOURCE TYPES -----------------
-            # byterepresented
+            # SOURCE TYPES-1=BYTEREPRESENTED ===============================
             (dict(), b'', [False, Exc__Overflow]),
 
             (dict(), b'\x00', False),
@@ -113,9 +112,12 @@ class Test1_CodecBytes_Bool:
             (dict(), [1, ], True),
             (dict(), bytearray([1, ]), True),
 
-            # NOT bytes
-            (dict(), None, Exc__WrongUsage),
+            (dict(), b'\xFF', True),
 
+            # SOURCE TYPES-2=NOT BYTES -----------------
+            (dict(), -1, Exc__WrongUsage),
+
+            (dict(), None, Exc__WrongUsage),
             (dict(), False, Exc__WrongUsage),
             (dict(), 0, Exc__WrongUsage),
             (dict(), "0", Exc__WrongUsage),
@@ -124,12 +126,10 @@ class Test1_CodecBytes_Bool:
             (dict(), 1, Exc__WrongUsage),
             (dict(), "1", Exc__WrongUsage),
 
-            # VALUES -----------------
-            (dict(), b'\x00', False),
-            (dict(), b'\x01', True),
-            (dict(), b'\xFF', True),
+            (dict(), 255, Exc__WrongUsage),
+            (dict(), 256, Exc__WrongUsage),
 
-            # COUNT -----------------
+            # COUNT simple-1=BYTES ===============================
             (dict(count=2), b'\x00', [False, Exc__Overflow]),
             (dict(count=2), b'\x01', [True, Exc__Overflow]),
             (dict(count=2), b'\xFF', [True, Exc__Overflow]),
@@ -137,6 +137,11 @@ class Test1_CodecBytes_Bool:
             (dict(count=2), b'\x00\x00', False),
             (dict(count=2), b'\x01\x00', True),
             (dict(count=2), b'\xFF\xFF', True),
+
+            # COUNT simple-2=NOT BYTES -----------------
+            (dict(count=2), False, Exc__WrongUsage),
+            (dict(count=2), True, Exc__WrongUsage),
+            (dict(count=2), 'hello', Exc__WrongUsage),
         ],
     )
     def test_1__decode(self, kwargs, source, _EXPECTED):
@@ -151,8 +156,7 @@ class Test1_CodecBytes_Bool:
     @pytest.mark.parametrize(
         argnames="kwargs, source, _EXPECTED",   # [_encode_strict, encode_any_and_validate]
         argvalues=[
-            # SOURCE TYPES -----------------
-            # byterepresented
+            # SOURCE TYPES-1=BYTEREPRESENTED ===============================
             (dict(), b'', [Exc__WrongUsage, Exc__Overflow]),
 
             (dict(), b'\x00', [Exc__WrongUsage, b'\x00']),
@@ -163,9 +167,12 @@ class Test1_CodecBytes_Bool:
             (dict(), [1, ], [Exc__WrongUsage, b'\x01']),
             (dict(), bytearray([1, ]), [Exc__WrongUsage, b'\x01']),
 
-            # NOT bytes
-            (dict(), None, b'\x00'),
+            (dict(), b'\xFF', [Exc__WrongUsage, b'\xFF']),  # ALWAYS return as passed!!!
 
+            # SOURCE TYPES-2=NOT BYTES -----------------
+            (dict(), -1, b'\x01'),  # CAREFUL!
+
+            (dict(), None, b'\x00'),
             (dict(), False, b'\x00'),
             (dict(), 0, b'\x00'),
             (dict(), "0", b'\x01'),  # CAREFUL!
@@ -174,12 +181,19 @@ class Test1_CodecBytes_Bool:
             (dict(), 1, b'\x01'),
             (dict(), "1", b'\x01'),
 
-            # VALUES -----------------
-            (dict(), False, b'\x00'),
-            (dict(), True, b'\x01'),
-            (dict(), 'hello', b'\x01'),
+            (dict(), 255, b'\x01'),
+            (dict(), 256, b'\x01'),
 
-            # COUNT -----------------
+            # COUNT simple-1=BYTES ===============================
+            (dict(count=2), b'\x00', [Exc__WrongUsage, Exc__Overflow]),
+            (dict(count=2), b'\x01', [Exc__WrongUsage, Exc__Overflow]),
+            (dict(count=2), b'\xFF', [Exc__WrongUsage, Exc__Overflow]),
+
+            (dict(count=2), b'\x00\x00', [Exc__WrongUsage, b'\x00\x00']),
+            (dict(count=2), b'\x01\x00', [Exc__WrongUsage, b'\x01\x00']),
+            (dict(count=2), b'\xFF\xFF', [Exc__WrongUsage, b'\xFF\xFF']),
+
+            # COUNT simple-2=NOT BYTES -----------------
             (dict(count=2), False, b'\x00\x00'),
             (dict(count=2), True, b'\x00\x01'),
             (dict(count=2), 'hello', b'\x00\x01'),
