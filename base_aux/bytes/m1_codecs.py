@@ -188,6 +188,9 @@ class Base_CodecBytes(Abc_CodecBytes):
 
 # ======================================================================================================================
 class CodecBytes_Bool(Base_CodecBytes):
+    """
+    NOTE: count could be ANY!!! not always 1!!!
+    """
     def _validate_inits_or_raise(self) -> None | NoReturn:
         # if self.count != 1: you can use any count!
         if self.scale_is_used:
