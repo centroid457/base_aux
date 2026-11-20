@@ -208,42 +208,6 @@ class CodecBytes_Bool(Base_CodecBytes):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-class CodecBytes_Str(Base_CodecBytes):
-    ljust: bool = True
-    blank_byte: bytes = b"\x00"
-
-    def __init__(self, *, ljust: bool | Any = None, blank_byte: TYPING__BYTES_DRAFT = None, **kwargs) -> None | NoReturn:
-        if ljust is not None:
-            self.ljust = bool(ljust)
-        if blank_byte is not None:
-            self.blank_byte = bytes(blank_byte)
-
-        super().__init__(**kwargs)
-
-    def _validate_inits_or_raise(self) -> None | NoReturn:
-        if self.scale_is_used:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}:/{self.scale=}")
-        if not isinstance(self.ljust, bool):
-            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.ljust=}")
-        if len(self.blank_byte) != 1 or not isinstance(self.blank_byte, bytes):
-            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.blank_byte=}")
-
-    @decor__check_or_raise__param_raw__as_bytes
-    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> str:
-        raw = bytes(raw).strip(self.blank_byte)
-        return raw.decode(errors='replace')
-
-    @decor__check_or_raise__param_raw__not_bytes
-    def _encode_strict(self, value: str) -> bytes | NoReturn:
-        result_direct: bytes = value.encode(errors='replace')
-        if self.ljust:
-            result = result_direct.ljust(self.count, self.blank_byte)
-        else:
-            result = result_direct.rjust(self.count, self.blank_byte)
-        return result
-
-
-# ----------------------------------------------------------------------------------------------------------------------
 class CodecBytes_NumRaw(Base_CodecBytes):
     """
     «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
@@ -263,7 +227,7 @@ class CodecBytes_NumInt(Base_CodecBytes):
     pass
 
 
-# ----------------------------------------------------------------------------------------------------------------------
+# ======================================================================================================================
 # TODO: add FLOAT by IEEE 754
 class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
     """
@@ -300,6 +264,42 @@ class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
 
         raw = bytes([part_int, part_frac]) if self.big_endian else bytes([part_frac, part_int])
         return raw
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+class CodecBytes_Str(Base_CodecBytes):
+    ljust: bool = True
+    blank_byte: bytes = b"\x00"
+
+    def __init__(self, *, ljust: bool | Any = None, blank_byte: TYPING__BYTES_DRAFT = None, **kwargs) -> None | NoReturn:
+        if ljust is not None:
+            self.ljust = bool(ljust)
+        if blank_byte is not None:
+            self.blank_byte = bytes(blank_byte)
+
+        super().__init__(**kwargs)
+
+    def _validate_inits_or_raise(self) -> None | NoReturn:
+        if self.scale_is_used:
+            raise Exc__WrongUsage(f"{self.__class__.__name__}:/{self.scale=}")
+        if not isinstance(self.ljust, bool):
+            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.ljust=}")
+        if len(self.blank_byte) != 1 or not isinstance(self.blank_byte, bytes):
+            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.blank_byte=}")
+
+    @decor__check_or_raise__param_raw__as_bytes
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> str:
+        raw = bytes(raw).strip(self.blank_byte)
+        return raw.decode(errors='replace')
+
+    @decor__check_or_raise__param_raw__not_bytes
+    def _encode_strict(self, value: str) -> bytes | NoReturn:
+        result_direct: bytes = value.encode(errors='replace')
+        if self.ljust:
+            result = result_direct.ljust(self.count, self.blank_byte)
+        else:
+            result = result_direct.rjust(self.count, self.blank_byte)
+        return result
 
 
 # ALIASES=just exact names =============================================================================================

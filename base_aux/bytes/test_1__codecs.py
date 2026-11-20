@@ -35,9 +35,10 @@ class Test0_Inits:
     order_cls = [
         Base_CodecBytes,    # same as CodecBytes_NumInt
         CodecBytes_Bool,
-        CodecBytes_Str,
         CodecBytes_NumRaw,
+
         CodecBytes_NumFloat_Int1Frac1,
+        CodecBytes_Str,
     ]
 
     @pytest.mark.parametrize(
@@ -51,8 +52,8 @@ class Test0_Inits:
             (dict(count=-1), Exc__WrongUsage),
             (dict(count=0), Exc__WrongUsage),
             (dict(count=1.1), Exc__WrongUsage),
-            (dict(count=1), [None, None, None, None, Exc__WrongUsage, ]),
-            (dict(count=2), [None, None, None, None, None, ]),
+            (dict(count=1), [None, None, None, Exc__WrongUsage, None, ]),
+            (dict(count=2), None),
 
             # SCALE ------------------------------------------
             (dict(scale=None), None),
@@ -70,19 +71,19 @@ class Test0_Inits:
             # SPECIAL ------------------------------------------
             (dict(WRONG=1), TypeError),
 
-            (dict(ljust=None), [TypeError, TypeError, None, TypeError, TypeError]),
-            (dict(ljust=True), [TypeError, TypeError, None, TypeError, TypeError]),
-            (dict(ljust=False), [TypeError, TypeError, None, TypeError, TypeError]),
-            (dict(ljust=1), [TypeError, TypeError, None, TypeError, TypeError]),
-            (dict(ljust=10), [TypeError, TypeError, None, TypeError, TypeError]),
-            (dict(ljust=-10), [TypeError, TypeError, None, TypeError, TypeError]),
-            (dict(ljust="123"), [TypeError, TypeError, None, TypeError, TypeError]),
+            (dict(ljust=None), [TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=True), [TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=False), [TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=1), [TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=10), [TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=-10), [TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust="123"), [TypeError, TypeError, TypeError, TypeError, None]),
 
-            (dict(blank_byte=None), [TypeError, TypeError, None, TypeError, TypeError]),
-            (dict(blank_byte=1), [TypeError, TypeError, None, TypeError, TypeError]),
-            (dict(blank_byte=b'\x01'), [TypeError, TypeError, None, TypeError, TypeError]),
-            (dict(blank_byte=b'\x01\x02'), [TypeError, TypeError, Exc__WrongUsage, TypeError, TypeError]),
-            (dict(blank_byte=b'10'), [TypeError, TypeError, Exc__WrongUsage, TypeError, TypeError]),
+            (dict(blank_byte=None), [TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(blank_byte=1), [TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(blank_byte=b'\x01'), [TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(blank_byte=b'\x01\x02'), [TypeError, TypeError, TypeError, TypeError, Exc__WrongUsage]),
+            (dict(blank_byte=b'10'), [TypeError, TypeError, TypeError, TypeError, Exc__WrongUsage]),
         ],
     )
     def test_0__init(self, kwargs, _EXPECTED):
