@@ -229,12 +229,17 @@ class CodecBytes_NumInt(Base_CodecBytes):
 
 # ======================================================================================================================
 # TODO: add FLOAT by IEEE 754
-class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
+class CodecBytes_NumFloat_Int255Frac99(Base_CodecBytes):
     """
     «Целая часть, дробная часть×100» — как float__split_integer_and_fraction.
     Работает при count=2 (hi=целое, lo=дробь×100), порядок задаётся big_endian.
+
+    NOTE:
+        0 <= part_INT <= 255
+        0 <= part_FRAC <= 99
     """
     count: int = 2
+
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.count != 2:
             raise Exc__WrongUsage(f"{self.__class__.__name__}: поддерживает только count=2/{self.count=}")
@@ -243,24 +248,31 @@ class CodecBytes_NumFloat_Int1Frac1(Base_CodecBytes):
             raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
     @decor__check_or_raise__param_raw__as_bytes
-    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float:
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float | NoReturn:
+        self._check__raw_len(raw)   # very need here!!!
+
         part_int = raw[0] if self.big_endian else raw[1]
         part_frac = raw[1] if self.big_endian else raw[0]
-        return part_int + part_frac / 100.0
+        if part_frac > 99:
+            raise Exc__Overflow(f"{self.__class__.__name__}: не влезает в 2 байта {part_int!r}/{part_frac!r}")
+
+        return part_int + part_frac / 100
 
     @decor__check_or_raise__param_raw__not_bytes
     def _encode_strict(self, value: float | int) -> bytes | NoReturn:
         if value < 0:
             raise Exc__Incompatible(f"{self.__class__.__name__}: отрицательные значения не поддерживаются/{value=}")
 
+        # 1=at FIRST ROUND!!!
         value = round(float(value), 2)
 
+        # 2=split
         part_int = int(value)
-        part_frac = int(round((value - part_int) * 100))
+        part_frac = (value - part_int) * 100
 
-        if not (0 <= part_int <= 255 and 0 <= part_frac <= 255):
+        if not (0 <= part_int <= 255 and 0 <= part_frac <= 99):
             # raise Exc__Incompatible(f"CodecBytes_IntFrac: {value!r} не влезает в 2 байта")
-            raise Exc__Incompatible(f"{self.__class__.__name__}: не влезает в 2 байта {value!r}")
+            raise Exc__Overflow(f"{self.__class__.__name__}: не влезает в 2 байта {value!r}")
 
         raw = bytes([part_int, part_frac]) if self.big_endian else bytes([part_frac, part_int])
         return raw

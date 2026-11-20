@@ -37,7 +37,7 @@ class Test0_Inits:
         CodecBytes_Bool,
         CodecBytes_NumRaw,
 
-        CodecBytes_NumFloat_Int1Frac1,
+        CodecBytes_NumFloat_Int255Frac99,
         CodecBytes_Str,
     ]
 
@@ -95,24 +95,61 @@ class Test0_Inits:
 
 
 # ======================================================================================================================
-class Test1_CodecBytes_Bool:
-    codec = CodecBytes_Bool
+class Test1_Codecs:
+    codecs = {
+        CodecBytes_Bool: True,
+        CodecBytes_NumRaw: True,    # same as CodecBytes_NumInt
+        CodecBytes_NumFloat_Int255Frac99: True,
+        CodecBytes_Str: False,
+    }
 
     @pytest.mark.parametrize(
         argnames="kwargs, source, _EXPECTED",   # [_decode_strict, decode_and_validate]
         argvalues=[
             # SOURCE TYPES-1=BYTEREPRESENTED ===============================
-            (dict(), b'', [False, Exc__Overflow]),
+            (dict(), b'', [
+                [False, Exc__Overflow],
+                [0, Exc__Overflow],
+                Exc__Overflow,
+            ]),
 
-            (dict(), b'\x00', False),
-            (dict(), [0, ], False),
-            (dict(), bytearray([0, ]), False),
+            (dict(), b'\x00', [
+                False,
+                0,
+                Exc__Overflow,
+            ]),
+            (dict(), [0, ], [
+                False,
+                0,
+                Exc__Overflow,
+            ]),
+            (dict(), bytearray([0, ]), [
+                False,
+                0,
+                Exc__Overflow,
+            ]),
 
-            (dict(), b'\x01', True),
-            (dict(), [1, ], True),
-            (dict(), bytearray([1, ]), True),
+            (dict(), b'\x01', [
+                True,
+                1,
+                Exc__Overflow,
+            ]),
+            (dict(), [1, ], [
+                True,
+                1,
+                Exc__Overflow,
+            ]),
+            (dict(), bytearray([1, ]), [
+                True,
+                1,
+                Exc__Overflow,
+            ]),
 
-            (dict(), b'\xFF', True),
+            (dict(), b'\xFF', [
+                True,
+                255,
+                Exc__Overflow,
+            ]),
 
             # SOURCE TYPES-2=NOT BYTES -----------------
             (dict(), -1, Exc__WrongUsage),
@@ -130,13 +167,47 @@ class Test1_CodecBytes_Bool:
             (dict(), 256, Exc__WrongUsage),
 
             # COUNT simple-1=BYTES ===============================
-            (dict(count=2), b'\x00', [False, Exc__Overflow]),
-            (dict(count=2), b'\x01', [True, Exc__Overflow]),
-            (dict(count=2), b'\xFF', [True, Exc__Overflow]),
+            (dict(count=2), b'\x00', [
+                [False, Exc__Overflow],
+                [0, Exc__Overflow],
+                Exc__Overflow,
+            ]),
+            (dict(count=2), b'\x01', [
+                [True, Exc__Overflow],
+                [1, Exc__Overflow],
+                Exc__Overflow,
+            ]),
+            (dict(count=2), b'\xFF', [
+                [True, Exc__Overflow],
+                [255, Exc__Overflow],
+                Exc__Overflow,
+            ]),
 
-            (dict(count=2), b'\x00\x00', False),
-            (dict(count=2), b'\x01\x00', True),
-            (dict(count=2), b'\xFF\xFF', True),
+            (dict(count=2), b'\x00\x00', [
+                False,
+                0,
+                0.0,
+            ]),
+            (dict(count=2), b'\x00\x01', [
+                True,
+                1,
+                0.01,
+            ]),
+            (dict(count=2), b'\x01\x00', [
+                True,
+                256,
+                1.00,
+            ]),
+            (dict(count=2), b'\xFF\xFF', [
+                True,
+                65535,
+                Exc__Overflow,
+            ]),
+            (dict(count=2), b'\xFF\x63', [
+                True,
+                65379,
+                255.99,
+            ]),
 
             # COUNT simple-2=NOT BYTES -----------------
             (dict(count=2), False, Exc__WrongUsage),
@@ -145,12 +216,23 @@ class Test1_CodecBytes_Bool:
         ],
     )
     def test_1__decode(self, kwargs, source, _EXPECTED):
-        if not isinstance(_EXPECTED, (list, tuple)):
-            _EXPECTED = [_EXPECTED, ] * 2
+        for index, (codec, test) in enumerate(self.codecs.items()):
+            # SKIPS ------
+            if not test:
+                continue
 
-        victim = self.codec(**kwargs)
-        Lambda(victim._decode_strict, source).check_expected__assert(_EXPECTED[0])
-        Lambda(victim.decode_and_validate, source).check_expected__assert(_EXPECTED[1])
+            # PREP EXPECTED ------
+            if not isinstance(_EXPECTED, (list, tuple)):
+                _EXPECTED = [_EXPECTED, ] * len(self.codecs)
+
+            _expected_for_codec = _EXPECTED[index]
+            if not isinstance(_expected_for_codec, (list, tuple)):
+                _expected_for_codec = [_expected_for_codec, ] * 2
+
+            # TEST ------
+            victim = codec(**kwargs)
+            Lambda(victim._decode_strict, source).check_expected__assert(_expected_for_codec[0])
+            Lambda(victim.decode_and_validate, source).check_expected__assert(_expected_for_codec[1])
 
     # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
