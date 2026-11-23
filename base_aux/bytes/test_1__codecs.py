@@ -48,12 +48,12 @@ class Test0_Inits:
             (dict(), None),
 
             # COUNT ------------------------------------------
-            (dict(count=None), None),
-            (dict(count=-1), Exc__WrongUsage),
-            (dict(count=0), Exc__WrongUsage),
-            (dict(count=1.1), Exc__WrongUsage),
-            (dict(count=1), [None, None, None, Exc__WrongUsage, None, ]),
-            (dict(count=2), None),
+            (dict(length=None), None),
+            (dict(length=-1), Exc__WrongUsage),
+            (dict(length=0), Exc__WrongUsage),
+            (dict(length=1.1), Exc__WrongUsage),
+            (dict(length=1), [None, None, None, Exc__WrongUsage, None, ]),
+            (dict(length=2), None),
 
             # SCALE ------------------------------------------
             (dict(scale=None), None),
@@ -183,68 +183,68 @@ class Test1_Codecs:
             (dict(), 256, Exc__WrongUsage),
 
             # COUNT simple-1=BYTES ===============================
-            (dict(count=2), b'\x00', [
+            (dict(length=2), b'\x00', [
                 [False, Exc__Overflow],
                 [0, Exc__Overflow],
                 Exc__Overflow,
                 ["", Exc__Overflow],
             ]),
-            (dict(count=2), b'\x01', [
+            (dict(length=2), b'\x01', [
                 [True, Exc__Overflow],
                 [1, Exc__Overflow],
                 Exc__Overflow,
                 [Exc__Incompatible, Exc__Overflow],
             ]),
-            (dict(count=2), b'\x5A', [
+            (dict(length=2), b'\x5A', [
                 [True, Exc__Overflow],
                 [90, Exc__Overflow],
                 Exc__Overflow,
                 ["Z", Exc__Overflow],
             ]),
-            (dict(count=2), b'\xFF', [
+            (dict(length=2), b'\xFF', [
                 [True, Exc__Overflow],
                 [255, Exc__Overflow],
                 Exc__Overflow,
                 [Exc__Incompatible, Exc__Overflow],
             ]),
 
-            (dict(count=2), b'\x00\x00', [
+            (dict(length=2), b'\x00\x00', [
                 False,
                 0,
                 0.0,
                 '',
             ]),
-            (dict(count=2), b'\x00\x01', [
+            (dict(length=2), b'\x00\x01', [
                 True,
                 1,
                 0.01,
                 Exc__Incompatible,
             ]),
-            (dict(count=2), b'\x01\x00', [
+            (dict(length=2), b'\x01\x00', [
                 True,
                 256,
                 1.00,
                 Exc__Incompatible,
             ]),
-            (dict(count=2), b'\x5A\x00', [
+            (dict(length=2), b'\x5A\x00', [
                 True,
                 23040,
                 90.00,
                 "Z",
             ]),
-            (dict(count=2), b'\x00\x5A', [
+            (dict(length=2), b'\x00\x5A', [
                 True,
                 90,
                 0.90,
                 "Z",
             ]),
-            (dict(count=2), b'\xFF\xFF', [
+            (dict(length=2), b'\xFF\xFF', [
                 True,
                 65535,
                 Exc__Overflow,
                 Exc__Incompatible,
             ]),
-            (dict(count=2), b'\xFF\x63', [
+            (dict(length=2), b'\xFF\x63', [
                 True,
                 65379,
                 255.99,
@@ -252,9 +252,9 @@ class Test1_Codecs:
             ]),
 
             # COUNT simple-2=NOT BYTES -----------------
-            (dict(count=2), False, Exc__WrongUsage),
-            (dict(count=2), True, Exc__WrongUsage),
-            (dict(count=2), 'hello', Exc__WrongUsage),
+            (dict(length=2), False, Exc__WrongUsage),
+            (dict(length=2), True, Exc__WrongUsage),
+            (dict(length=2), 'hello', Exc__WrongUsage),
         ],
     )
     def test_1__decode(self, kwargs, source, _EXPECTED):
@@ -278,7 +278,7 @@ class Test1_Codecs:
 
     # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
-        argnames="kwargs, source, _EXPECTED",   # [_encode_strict, encode_any_and_validate]
+        argnames="kwargs, source, _EXPECTED",   # [_encode_strict, encode_and_validate]
         argvalues=[
             # SOURCE TYPES-1=BYTEREPRESENTED ===============================
             (dict(), b'', [Exc__WrongUsage, Exc__Overflow]),
@@ -309,18 +309,18 @@ class Test1_Codecs:
             (dict(), 256, b'\x01'),
 
             # COUNT simple-1=BYTES ===============================
-            (dict(count=2), b'\x00', [Exc__WrongUsage, Exc__Overflow]),
-            (dict(count=2), b'\x01', [Exc__WrongUsage, Exc__Overflow]),
-            (dict(count=2), b'\xFF', [Exc__WrongUsage, Exc__Overflow]),
+            (dict(length=2), b'\x00', [Exc__WrongUsage, Exc__Overflow]),
+            (dict(length=2), b'\x01', [Exc__WrongUsage, Exc__Overflow]),
+            (dict(length=2), b'\xFF', [Exc__WrongUsage, Exc__Overflow]),
 
-            (dict(count=2), b'\x00\x00', [Exc__WrongUsage, b'\x00\x00']),
-            (dict(count=2), b'\x01\x00', [Exc__WrongUsage, b'\x01\x00']),
-            (dict(count=2), b'\xFF\xFF', [Exc__WrongUsage, b'\xFF\xFF']),
+            (dict(length=2), b'\x00\x00', [Exc__WrongUsage, b'\x00\x00']),
+            (dict(length=2), b'\x01\x00', [Exc__WrongUsage, b'\x01\x00']),
+            (dict(length=2), b'\xFF\xFF', [Exc__WrongUsage, b'\xFF\xFF']),
 
             # COUNT simple-2=NOT BYTES -----------------
-            (dict(count=2), False, b'\x00\x00'),
-            (dict(count=2), True, b'\x00\x01'),
-            (dict(count=2), 'hello', b'\x00\x01'),
+            (dict(length=2), False, b'\x00\x00'),
+            (dict(length=2), True, b'\x00\x01'),
+            (dict(length=2), 'hello', b'\x00\x01'),
         ],
     )
     def test_2__encode(self, kwargs, source, _EXPECTED):
@@ -329,7 +329,7 @@ class Test1_Codecs:
 
         victim = self.codec(**kwargs)
         Lambda(victim._encode_strict, source).check_expected__assert(_EXPECTED[0])
-        Lambda(victim.encode_any_and_validate, source).check_expected__assert(_EXPECTED[1])
+        Lambda(victim.encode_and_validate, source).check_expected__assert(_EXPECTED[1])
 
 
 # ======================================================================================================================

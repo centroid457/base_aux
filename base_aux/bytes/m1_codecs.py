@@ -6,6 +6,11 @@ from functools import wraps
 
 
 # ======================================================================================================================
+class Exc__Incompatible_InitParams(Exc__Incompatible):
+    pass
+
+
+# ======================================================================================================================
 TYPING__BYTES_DRAFT = bytes | bytearray | list[int] | tuple[int, ...]
 
 
@@ -79,18 +84,18 @@ class Abc_CodecBytes(ABC):
 # ----------------------------------------------------------------------------------------------------------------------
 class Base_CodecBytes(Abc_CodecBytes):
     # TODO: add SIGNED numbs!
-    count: int = 1
+    length: int = 1
     big_endian: bool = True
     scale: int | float = 1    # devider for raw_value to get expecting scaled value
 
     PAYLOAD: bool = True    # when use parsing to dict, use payload_only parameter to skip not important fields
 
-    def __init__(self, *, count: int = None, big_endian: bool = None, scale: int | float | None = None) -> None | NoReturn:
+    def __init__(self, *, length: int = None, big_endian: bool = None, scale: int | float | None = None) -> None | NoReturn:
         # ----------------------------------
-        if count is not None:
-            self.count = count
-        if not isinstance(self.count, int) or self.count < 1:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.count=}")
+        if length is not None:
+            self.length = length
+        if not isinstance(self.length, int) or self.length < 1:
+            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.length=}")
 
         # ----------------------------------
         if big_endian is not None:
@@ -114,7 +119,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         else:
             raise Exc__WrongUsage(f"{self.__class__.__name__}: is__bytes_represented=FALSE/{source=}")
 
-    def encode_any_and_validate(self, source: Any) -> bytes | NoReturn:
+    def encode_and_validate(self, source: Any) -> bytes | NoReturn:
         """
         GOAL
         enter point to apply value for encoding - placing in package!
@@ -138,8 +143,8 @@ class Base_CodecBytes(Abc_CodecBytes):
         NOTE
         place it only in decode_and_validate!/cencode_ANY!!!
         """
-        if len(raw) != self.count:
-            raise Exc__Overflow(f"{self.__class__.__name__}: ожидалось {self.count=} байт, получено {len(raw)=}/({raw.hex(':')})")
+        if len(raw) != self.length:
+            raise Exc__Overflow(f"{self.__class__.__name__}: ожидалось {self.length=} байт, получено {len(raw)=}/({raw.hex(':')})")
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
@@ -182,17 +187,17 @@ class Base_CodecBytes(Abc_CodecBytes):
         value_unscaled = int(round(self._scaling__to_raw(value)))   # BEST!
         # SELECT LOGIC --------------------------------------------
 
-        raw = value_unscaled.to_bytes(self.count, self.byteorder)
+        raw = value_unscaled.to_bytes(self.length, self.byteorder)
         return raw
 
 
 # ======================================================================================================================
 class CodecBytes_Bool(Base_CodecBytes):
     """
-    NOTE: count could be ANY!!! not always 1!!!
+    NOTE: length could be ANY!!! not always 1!!!
     """
     def _validate_inits_or_raise(self) -> None | NoReturn:
-        # if self.count != 1: you can use any count!
+        # if self.length != 1: you can use any length!
         if self.scale_is_used:
             raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
@@ -211,7 +216,7 @@ class CodecBytes_Bool(Base_CodecBytes):
 class CodecBytes_NumRaw(Base_CodecBytes):
     """
     «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
-    Сырые bytes/list[int] и так проходят через encode_any_and_validate() без вызова _encode().
+    Сырые bytes/list[int] и так проходят через encode_and_validate() без вызова _encode().
     """
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.scale_is_used:
@@ -232,17 +237,17 @@ class CodecBytes_NumInt(Base_CodecBytes):
 class CodecBytes_NumFloat_Int255Frac99(Base_CodecBytes):
     """
     «Целая часть, дробная часть×100» — как float__split_integer_and_fraction.
-    Работает при count=2 (hi=целое, lo=дробь×100), порядок задаётся big_endian.
+    Работает при length=2 (hi=целое, lo=дробь×100), порядок задаётся big_endian.
 
-    NOTE:
+    NOTE: one byte for each part and fractional part limited by two decimal positions!
         0 <= part_INT <= 255
         0 <= part_FRAC <= 99
     """
-    count: int = 2
+    length: int = 2
 
     def _validate_inits_or_raise(self) -> None | NoReturn:
-        if self.count != 2:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}: поддерживает только count=2/{self.count=}")
+        if self.length != 2:
+            raise Exc__WrongUsage(f"{self.__class__.__name__}: поддерживает только length=2/{self.length=}")
 
         if self.scale_is_used:
             raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
@@ -280,6 +285,11 @@ class CodecBytes_NumFloat_Int255Frac99(Base_CodecBytes):
 
 # ----------------------------------------------------------------------------------------------------------------------
 class CodecBytes_AsciiPrintable(Base_CodecBytes):
+    """
+    NO TABS!
+    NO NEW LINES!!!
+    ONLY DATA IN PCKG FIELD!!!
+    """
     ljust: bool = True
     blank_byte: bytes = b"\x00"
 
@@ -296,7 +306,7 @@ class CodecBytes_AsciiPrintable(Base_CodecBytes):
             raise Exc__WrongUsage(f"{self.__class__.__name__}:/{self.scale=}")
         if not isinstance(self.ljust, bool):
             raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.ljust=}")
-        if len(self.blank_byte) != 1 or not isinstance(self.blank_byte, bytes):
+        if not isinstance(self.blank_byte, bytes) or len(self.blank_byte) != 1:
             raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.blank_byte=}")
 
     @decor__check_or_raise__param_raw__as_bytes
@@ -310,9 +320,9 @@ class CodecBytes_AsciiPrintable(Base_CodecBytes):
     def _encode_strict(self, value: str) -> bytes | NoReturn:
         result_direct: bytes = value.encode(errors='replace')
         if self.ljust:
-            result = result_direct.ljust(self.count, self.blank_byte)
+            result = result_direct.ljust(self.length, self.blank_byte)
         else:
-            result = result_direct.rjust(self.count, self.blank_byte)
+            result = result_direct.rjust(self.length, self.blank_byte)
         return result
 
     def _check__printable_ascii(self, raw: TYPING__BYTES_DRAFT) -> bool:
@@ -321,18 +331,18 @@ class CodecBytes_AsciiPrintable(Base_CodecBytes):
 
         обычно «печатные ASCII»: от пробела (0x20) до тильды (0x7E). Сюда входят цифры, латиница (строчная/заглавная), знаки препинания и спецсимволы (! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ { | } ~`)
         """
-        # 1= вар
+        # var-1=---------------
         # return s.isprintable() and s.isascii()    для строки
 
-        # 2=вар
+        # var-2=---------------
         # try:
         #     s = raw.decode('ascii')
         # except UnicodeDecodeError:
         #     return False
         # return s.isprintable()
 
-        # 3=вар
-        return all(0x20 <= x <= 0x7E for x in raw)
+        # var-3=---------------
+        return all(0x20 <= i <= 0x7E for i in raw)
 
 
 # ALIASES=just exact names =============================================================================================
