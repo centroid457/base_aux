@@ -31,6 +31,34 @@ def test_1__check_funcs(source, _EXPECTED):
 
 
 # ======================================================================================================================
+def normolise_expected_for_codec(_expected_for_codec) -> list[list[Any]]:
+    if not isinstance(_expected_for_codec, (list, tuple)):
+        _expected_for_codec = [[_expected_for_codec, _expected_for_codec, ], ] * 2
+    elif len(_expected_for_codec) == 1 and len(_expected_for_codec[0]) == 2:
+        _expected_for_codec = [_expected_for_codec[0], _expected_for_codec[0], ]
+    elif len(_expected_for_codec) == 2:
+        if not isinstance(_expected_for_codec[0], (list, tuple)):
+            _expected_for_codec = [[_expected_for_codec[0], _expected_for_codec[0]], _expected_for_codec[1]]
+        if not isinstance(_expected_for_codec[1], (list, tuple)):
+            _expected_for_codec = [_expected_for_codec[0], [_expected_for_codec[1], _expected_for_codec[1]]]
+
+        if any(
+                [
+                    not isinstance(_expected_for_codec[0], (list, tuple)),
+                    not isinstance(_expected_for_codec[1], (list, tuple)),
+                    len(_expected_for_codec[0]) != 2,
+                    len(_expected_for_codec[1]) != 2,
+                ]):
+            raise Exc__WrongUsage_Programmer(f"{_expected_for_codec=}")
+
+    else:
+        raise Exc__WrongUsage_Programmer(f"{_expected_for_codec=}")
+
+    print(f"applied {_expected_for_codec=}")
+    return _expected_for_codec
+
+
+# ======================================================================================================================
 class Test0_Inits:
     CODECS = [
         Base_CodecBytes,    # same as CodecBytes_NumInt
@@ -98,17 +126,17 @@ class Test0_Inits:
 TEST_SCHEMA = [
     # SOURCE TYPES-1=BYTEREPRESENTED ===============================
     (dict(), b'', [
-        [False, Exc__BytesLength, Exc__BytesRepresented, Exc__BytesLength],
-        [0, Exc__BytesLength, Exc__BytesRepresented, Exc__BytesLength],
-        [Exc__BytesLength, Exc__BytesLength, Exc__BytesRepresented, Exc__BytesLength],
-        ['', Exc__BytesLength, Exc__BytesRepresented, Exc__BytesLength],
+        [[False, Exc__BytesLength], [Exc__BytesRepresented, Exc__BytesLength]],
+        [[0, Exc__BytesLength], [Exc__BytesRepresented, Exc__BytesLength]],
+        [[Exc__BytesLength, Exc__BytesLength], [Exc__BytesRepresented, Exc__BytesLength]],
+        [['', Exc__BytesLength], [Exc__BytesRepresented, Exc__BytesLength]],
     ]),
 
     (dict(), b'\x00', [
-        False,
-        0,
+        [False, [Exc__BytesRepresented, b'\x00']],
+        [0, [Exc__BytesRepresented, b'\x00']],
         Exc__BytesLength,
-        '',
+        ['', [Exc__BytesRepresented, b'\x00']],
     ]),
     (dict(), [0, ], [
         False,
@@ -174,28 +202,28 @@ TEST_SCHEMA = [
 
     # COUNT simple-1=BYTES ===============================
     (dict(length=2), b'\x00', [
-        [False, Exc__BytesLength],
-        [0, Exc__BytesLength],
+        [[False, Exc__BytesLength], ],
+        [[0, Exc__BytesLength], ],
         Exc__BytesLength,
-        ["", Exc__BytesLength],
+        [["", Exc__BytesLength], ],
     ]),
     (dict(length=2), b'\x01', [
-        [True, Exc__BytesLength],
-        [1, Exc__BytesLength],
+        [[True, Exc__BytesLength], ],
+        [[1, Exc__BytesLength], ],
         Exc__BytesLength,
-        [Exc__DataValidate, Exc__BytesLength],
+        [[Exc__DataValidate, Exc__BytesLength], ],
     ]),
     (dict(length=2), b'\x5A', [
-        [True, Exc__BytesLength],
-        [90, Exc__BytesLength],
+        [[True, Exc__BytesLength], ],
+        [[90, Exc__BytesLength], ],
         Exc__BytesLength,
-        ["Z", Exc__BytesLength],
+        [["Z", Exc__BytesLength], ],
     ]),
     (dict(length=2), b'\xFF', [
-        [True, Exc__BytesLength],
-        [255, Exc__BytesLength],
+        [[True, Exc__BytesLength], ],
+        [[255, Exc__BytesLength], ],
         Exc__BytesLength,
-        [Exc__DataValidate, Exc__BytesLength],
+        [[Exc__DataValidate, Exc__BytesLength], ],
     ]),
 
     (dict(length=2), b'\x00\x00', [
@@ -252,17 +280,17 @@ TEST_SCHEMA = [
 class Test1_Codecs:
     CODECS = {
         CodecBytes_Bool: True,
-        CodecBytes_NumRaw: True,    # same as CodecBytes_NumInt
+        CodecBytes_NumRaw: True,            # same as CodecBytes_NumInt
         CodecBytes_NumFloat_255F99: True,
         CodecBytes_AsciiPrintable: True,
     }
     LEN_CODECS: int = len(CODECS)
-    # CHECK__DECODE_ENCODE: Container[bool] = (True, True)
-    # CHECK__DECODE_ENCODE: Container[bool] = (True, False)
-    CHECK__DECODE_ENCODE: Container[bool] = (False, True)
+    # CHECK__DECODE_ENCODE: tuple[bool] = (True, True)
+    CHECK__DECODE_ENCODE: tuple[bool] = (True, False)
+    # CHECK__DECODE_ENCODE: tuple[bool] = (False, True)
 
     @pytest.mark.parametrize(
-        argnames="kwargs, source, _EXPECTED",   # [_decode_strict, decode_and_validate, _enc/enc_valied]
+        argnames="kwargs, source, _EXPECTED",   # [[_decode_strict, decode_and_validate], [_enc/enc_valied], ]
         argvalues=TEST_SCHEMA,
     )
     def test_1(self, kwargs, source, _EXPECTED):
@@ -276,32 +304,17 @@ class Test1_Codecs:
                 _EXPECTED = [_EXPECTED, ] * self.LEN_CODECS
 
             _expected_for_codec = _EXPECTED[index]
-            if not isinstance(_expected_for_codec, (list, tuple)):
-                _expected_for_codec = [_expected_for_codec, ] * 4
-            elif len(_expected_for_codec) == 2:
-                if not isinstance(_expected_for_codec[0], (list, tuple)) and not isinstance(_expected_for_codec[1], (list, tuple)):
-                    _expected_for_codec = [_expected_for_codec[0], _expected_for_codec[1], ]*2
-                elif isinstance(_expected_for_codec[0], (list, tuple)) and isinstance(_expected_for_codec[1], (list, tuple)):
-                    _expected_for_codec = [[*_expected_for_codec[0], ]*2, [*_expected_for_codec[1], ]*2]
-                else:
-                    raise Exc__WrongUsage_Programmer(f"{_expected_for_codec=}")
-            elif len(_expected_for_codec) == 3:
-                if isinstance(_expected_for_codec[0], (list, tuple)):
-                    _expected_for_codec = [*_expected_for_codec[0], *_expected_for_codec[0], *_expected_for_codec[1:], ]
-                elif isinstance(_expected_for_codec[-1], (list, tuple)):
-                    _expected_for_codec = [*_expected_for_codec[:-1], *_expected_for_codec[-1], *_expected_for_codec[-1]]
-                else:
-                    raise Exc__WrongUsage_Programmer(f"{_expected_for_codec=}")
+            _expected_for_codec = normolise_expected_for_codec(_expected_for_codec)
 
             # TEST ------
             victim = codec(**kwargs)
             if self.CHECK__DECODE_ENCODE[0]:
-                Lambda(victim._decode_strict, source).check_expected__assert(_expected_for_codec[0])
-                Lambda(victim.decode_and_validate, source).check_expected__assert(_expected_for_codec[1])
+                Lambda(victim._decode_strict, source).check_expected__assert(_expected_for_codec[0][0])
+                Lambda(victim.decode_and_validate, source).check_expected__assert(_expected_for_codec[0][1])
 
             if self.CHECK__DECODE_ENCODE[1]:
-                Lambda(victim._encode_strict, source).check_expected__assert(_expected_for_codec[2])
-                Lambda(victim.encode_and_validate, source).check_expected__assert(_expected_for_codec[3])
+                Lambda(victim._encode_strict, source).check_expected__assert(_expected_for_codec[1][0])
+                Lambda(victim.encode_and_validate, source).check_expected__assert(_expected_for_codec[1][1])
 
 
 # ======================================================================================================================
