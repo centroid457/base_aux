@@ -6,7 +6,19 @@ from functools import wraps
 
 
 # ======================================================================================================================
-class Exc__Incompatible_InitParams(Exc__Incompatible):
+class Exc__BytesRepresented(Base_Exc):
+    pass
+
+
+class Exc__ParamsInit(Base_Exc):
+    pass
+
+
+class Exc__BytesLength(Base_Exc):
+    pass
+
+
+class Exc__DataValidate(Base_Exc):
     pass
 
 
@@ -39,10 +51,7 @@ def decor__check_or_raise__param_raw__as_bytes(func: Callable) -> Callable:
     @wraps(func)
     def wrapper(self, raw: Any, *args, **kwargs):
         if not is__bytes_represented(raw):
-            raise Exc__WrongUsage(
-                f"{self.__class__.__name__}.{func.__name__}: "
-                f"is__bytes_represented=FALSE/{raw=}"
-            )
+            raise Exc__BytesRepresented(f"{func.__name__}:is__bytes_represented=FALSE/{raw=}")
         raw_bytes: bytes = bytes(raw)
         return func(self, raw_bytes, *args, **kwargs)
 
@@ -58,7 +67,7 @@ def decor__check_or_raise__param_raw__not_bytes(func: Callable) -> Callable:
     @wraps(func)
     def wrapper(self, value: Any, *args, **kwargs):
         if is__bytes_represented(value):
-            raise Exc__WrongUsage(
+            raise Exc__BytesRepresented(
                 f"{self.__class__.__name__}.{func.__name__}: "
                 f"is__bytes_represented=TRUE, ожидалось декодированное значение/{value=}"
             )
@@ -95,7 +104,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         if length is not None:
             self.length = length
         if not isinstance(self.length, int) or self.length < 1:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.length=}")
+            raise Exc__ParamsInit(f"{self.__class__.__name__}:{self.length=}")
 
         # ----------------------------------
         if big_endian is not None:
@@ -105,7 +114,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         if scale is not None:
             self.scale = scale
         if not isinstance(self.scale, (int, float)) or self.scale <= 0:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}: scale некорректен /{self.scale=}")
+            raise Exc__ParamsInit(f"{self.__class__.__name__}: scale некорректен /{self.scale=}")
 
         # ----------------------------------
         self._validate_inits_or_raise()
@@ -117,7 +126,7 @@ class Base_CodecBytes(Abc_CodecBytes):
             self._check__raw_len(raw)
             return self._decode_strict(raw)
         else:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}: is__bytes_represented=FALSE/{source=}")
+            raise Exc__BytesRepresented(f"{self.__class__.__name__}: is__bytes_represented=FALSE/{source=}")
 
     def encode_and_validate(self, source: Any) -> bytes | NoReturn:
         """
@@ -144,7 +153,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         place it only in decode_and_validate!/cencode_ANY!!!
         """
         if len(raw) != self.length:
-            raise Exc__Overflow(f"{self.__class__.__name__}: ожидалось {self.length=} байт, получено {len(raw)=}/({raw.hex(':')})")
+            raise Exc__BytesLength(f"{self.__class__.__name__}: ожидалось {self.length=} байт, получено {len(raw)=}/({raw.hex(':')})")
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
@@ -199,7 +208,7 @@ class CodecBytes_Bool(Base_CodecBytes):
     def _validate_inits_or_raise(self) -> None | NoReturn:
         # if self.length != 1: you can use any length!
         if self.scale_is_used:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
+            raise Exc__ParamsInit(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
     @decor__check_or_raise__param_raw__as_bytes
     def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> bool:
@@ -220,7 +229,7 @@ class CodecBytes_NumRaw(Base_CodecBytes):
     """
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.scale_is_used:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
+            raise Exc__ParamsInit(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -234,7 +243,7 @@ class CodecBytes_NumInt(Base_CodecBytes):
 
 # ======================================================================================================================
 # TODO: add FLOAT by IEEE 754
-class CodecBytes_NumFloat_Int255Frac99(Base_CodecBytes):
+class CodecBytes_NumFloat_255F99(Base_CodecBytes):
     """
     «Целая часть, дробная часть×100» — как float__split_integer_and_fraction.
     Работает при length=2 (hi=целое, lo=дробь×100), порядок задаётся big_endian.
@@ -247,10 +256,10 @@ class CodecBytes_NumFloat_Int255Frac99(Base_CodecBytes):
 
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.length != 2:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}: поддерживает только length=2/{self.length=}")
+            raise Exc__ParamsInit(f"{self.__class__.__name__}: поддерживает только length=2/{self.length=}")
 
         if self.scale_is_used:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
+            raise Exc__ParamsInit(f"{self.__class__.__name__}: scale не поддерживается/{self.scale=}")
 
     @decor__check_or_raise__param_raw__as_bytes
     def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float | NoReturn:
@@ -259,14 +268,14 @@ class CodecBytes_NumFloat_Int255Frac99(Base_CodecBytes):
         part_int = raw[0] if self.big_endian else raw[1]
         part_frac = raw[1] if self.big_endian else raw[0]
         if part_frac > 99:
-            raise Exc__Overflow(f"{self.__class__.__name__}: не влезает в 2 байта {part_int!r}/{part_frac!r}")
+            raise Exc__DataValidate(f"{self.__class__.__name__}: не влезает в 2 байта {part_int!r}/{part_frac!r}")
 
         return part_int + part_frac / 100
 
     @decor__check_or_raise__param_raw__not_bytes
     def _encode_strict(self, value: float | int) -> bytes | NoReturn:
         if value < 0:
-            raise Exc__Incompatible(f"{self.__class__.__name__}: отрицательные значения не поддерживаются/{value=}")
+            raise Exc__DataValidate(f"{self.__class__.__name__}: отрицательные значения не поддерживаются/{value=}")
 
         # 1=at FIRST ROUND!!!
         value = round(float(value), 2)
@@ -276,8 +285,7 @@ class CodecBytes_NumFloat_Int255Frac99(Base_CodecBytes):
         part_frac = (value - part_int) * 100
 
         if not (0 <= part_int <= 255 and 0 <= part_frac <= 99):
-            # raise Exc__Incompatible(f"CodecBytes_IntFrac: {value!r} не влезает в 2 байта")
-            raise Exc__Overflow(f"{self.__class__.__name__}: не влезает в 2 байта {value!r}")
+            raise Exc__DataValidate(f"{self.__class__.__name__}: не влезает в 2 байта {value!r}")
 
         raw = bytes([part_int, part_frac]) if self.big_endian else bytes([part_frac, part_int])
         return raw
@@ -303,17 +311,17 @@ class CodecBytes_AsciiPrintable(Base_CodecBytes):
 
     def _validate_inits_or_raise(self) -> None | NoReturn:
         if self.scale_is_used:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}:/{self.scale=}")
+            raise Exc__ParamsInit(f"{self.__class__.__name__}:/{self.scale=}")
         if not isinstance(self.ljust, bool):
-            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.ljust=}")
+            raise Exc__ParamsInit(f"{self.__class__.__name__}:{self.ljust=}")
         if not isinstance(self.blank_byte, bytes) or len(self.blank_byte) != 1:
-            raise Exc__WrongUsage(f"{self.__class__.__name__}:{self.blank_byte=}")
+            raise Exc__ParamsInit(f"{self.__class__.__name__}:{self.blank_byte=}")
 
     @decor__check_or_raise__param_raw__as_bytes
     def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> str:
         raw = bytes(raw).strip(self.blank_byte)
         if not self._check__printable_ascii(raw):
-            raise Exc__Incompatible(f"{self.__class__.__name__}: ожидаем только печатные символы/{raw!r}")
+            raise Exc__DataValidate(f"{self.__class__.__name__}: ожидаем только печатные символы/{raw!r}")
         return raw.decode(errors='replace')
 
     @decor__check_or_raise__param_raw__not_bytes

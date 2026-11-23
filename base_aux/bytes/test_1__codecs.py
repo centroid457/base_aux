@@ -37,7 +37,7 @@ class Test0_Inits:
         CodecBytes_Bool,
         CodecBytes_NumRaw,
 
-        CodecBytes_NumFloat_Int255Frac99,
+        CodecBytes_NumFloat_255F99,
         CodecBytes_AsciiPrintable,
     ]
 
@@ -49,19 +49,19 @@ class Test0_Inits:
 
             # COUNT ------------------------------------------
             (dict(length=None), None),
-            (dict(length=-1), Exc__WrongUsage),
-            (dict(length=0), Exc__WrongUsage),
-            (dict(length=1.1), Exc__WrongUsage),
-            (dict(length=1), [None, None, None, Exc__WrongUsage, None, ]),
+            (dict(length=-1), Exc__ParamsInit),
+            (dict(length=0), Exc__ParamsInit),
+            (dict(length=1.1), Exc__ParamsInit),
+            (dict(length=1), [None, None, None, Exc__ParamsInit, None, ]),
             (dict(length=2), None),
 
             # SCALE ------------------------------------------
             (dict(scale=None), None),
-            (dict(scale=-1), Exc__WrongUsage),
-            (dict(scale=0), Exc__WrongUsage),
-            (dict(scale=1.1), [None, Exc__WrongUsage, Exc__WrongUsage, Exc__WrongUsage, Exc__WrongUsage, ]),
+            (dict(scale=-1), Exc__ParamsInit),
+            (dict(scale=0), Exc__ParamsInit),
+            (dict(scale=1.1), [None, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, ]),
             (dict(scale=1), None),
-            (dict(scale=2), [None, Exc__WrongUsage, Exc__WrongUsage, Exc__WrongUsage, Exc__WrongUsage, ]),
+            (dict(scale=2), [None, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, ]),
 
             # BYTEORDER ------------------------------------------
             (dict(big_endian=None), None),
@@ -82,8 +82,8 @@ class Test0_Inits:
             (dict(blank_byte=None), [TypeError, TypeError, TypeError, TypeError, None]),
             (dict(blank_byte=1), [TypeError, TypeError, TypeError, TypeError, None]),
             (dict(blank_byte=b'\x01'), [TypeError, TypeError, TypeError, TypeError, None]),
-            (dict(blank_byte=b'\x01\x02'), [TypeError, TypeError, TypeError, TypeError, Exc__WrongUsage]),
-            (dict(blank_byte=b'10'), [TypeError, TypeError, TypeError, TypeError, Exc__WrongUsage]),
+            (dict(blank_byte=b'\x01\x02'), [TypeError, TypeError, TypeError, TypeError, Exc__ParamsInit]),
+            (dict(blank_byte=b'10'), [TypeError, TypeError, TypeError, TypeError, Exc__ParamsInit]),
         ],
     )
     def test_0__init(self, kwargs, _EXPECTED):
@@ -99,7 +99,7 @@ class Test1_Codecs:
     codecs = {
         CodecBytes_Bool: True,
         CodecBytes_NumRaw: True,    # same as CodecBytes_NumInt
-        CodecBytes_NumFloat_Int255Frac99: True,
+        CodecBytes_NumFloat_255F99: True,
         CodecBytes_AsciiPrintable: True,
     }
 
@@ -108,104 +108,104 @@ class Test1_Codecs:
         argvalues=[
             # SOURCE TYPES-1=BYTEREPRESENTED ===============================
             (dict(), b'', [
-                [False, Exc__Overflow],
-                [0, Exc__Overflow],
-                Exc__Overflow,
-                ['', Exc__Overflow],
+                [False, Exc__BytesLength],
+                [0, Exc__BytesLength],
+                Exc__BytesLength,
+                ['', Exc__BytesLength],
             ]),
 
             (dict(), b'\x00', [
                 False,
                 0,
-                Exc__Overflow,
+                Exc__BytesLength,
                 '',
             ]),
             (dict(), [0, ], [
                 False,
                 0,
-                Exc__Overflow,
+                Exc__BytesLength,
                 '',
             ]),
             (dict(), bytearray([0, ]), [
                 False,
                 0,
-                Exc__Overflow,
+                Exc__BytesLength,
                 '',
             ]),
 
             (dict(), b'\x01', [
                 True,
                 1,
-                Exc__Overflow,
-                Exc__Incompatible,
+                Exc__BytesLength,
+                Exc__DataValidate,
             ]),
             (dict(), [1, ], [
                 True,
                 1,
-                Exc__Overflow,
-                Exc__Incompatible,
+                Exc__BytesLength,
+                Exc__DataValidate,
             ]),
             (dict(), bytearray([1, ]), [
                 True,
                 1,
-                Exc__Overflow,
-                Exc__Incompatible,
+                Exc__BytesLength,
+                Exc__DataValidate,
             ]),
 
             (dict(), b'\x5A', [
                 True,
                 90,
-                Exc__Overflow,
+                Exc__BytesLength,
                 "Z",
             ]),
 
             (dict(), b'\xFF', [
                 True,
                 255,
-                Exc__Overflow,
-                Exc__Incompatible,
+                Exc__BytesLength,
+                Exc__DataValidate,
             ]),
 
             # SOURCE TYPES-2=NOT BYTES -----------------
-            (dict(), -1, Exc__WrongUsage),
+            (dict(), -1, Exc__BytesRepresented),
 
-            (dict(), None, Exc__WrongUsage),
-            (dict(), False, Exc__WrongUsage),
-            (dict(), 0, Exc__WrongUsage),
-            (dict(), "0", Exc__WrongUsage),
+            (dict(), None, Exc__BytesRepresented),
+            (dict(), False, Exc__BytesRepresented),
+            (dict(), 0, Exc__BytesRepresented),
+            (dict(), "0", Exc__BytesRepresented),
 
-            (dict(), True, Exc__WrongUsage),
-            (dict(), 1, Exc__WrongUsage),
-            (dict(), "1", Exc__WrongUsage),
+            (dict(), True, Exc__BytesRepresented),
+            (dict(), 1, Exc__BytesRepresented),
+            (dict(), "1", Exc__BytesRepresented),
 
-            (dict(), 90, Exc__WrongUsage),
-            (dict(), 255, Exc__WrongUsage),
-            (dict(), 256, Exc__WrongUsage),
+            (dict(), 90, Exc__BytesRepresented),
+            (dict(), 255, Exc__BytesRepresented),
+            (dict(), 256, Exc__BytesRepresented),
 
             # COUNT simple-1=BYTES ===============================
             (dict(length=2), b'\x00', [
-                [False, Exc__Overflow],
-                [0, Exc__Overflow],
-                Exc__Overflow,
-                ["", Exc__Overflow],
+                [False, Exc__BytesLength],
+                [0, Exc__BytesLength],
+                Exc__BytesLength,
+                ["", Exc__BytesLength],
             ]),
             (dict(length=2), b'\x01', [
-                [True, Exc__Overflow],
-                [1, Exc__Overflow],
-                Exc__Overflow,
-                [Exc__Incompatible, Exc__Overflow],
+                [True, Exc__BytesLength],
+                [1, Exc__BytesLength],
+                Exc__BytesLength,
+                [Exc__DataValidate, Exc__BytesLength],
             ]),
             (dict(length=2), b'\x5A', [
-                [True, Exc__Overflow],
-                [90, Exc__Overflow],
-                Exc__Overflow,
-                ["Z", Exc__Overflow],
+                [True, Exc__BytesLength],
+                [90, Exc__BytesLength],
+                Exc__BytesLength,
+                ["Z", Exc__BytesLength],
             ]),
             (dict(length=2), b'\xFF', [
-                [True, Exc__Overflow],
-                [255, Exc__Overflow],
-                Exc__Overflow,
-                [Exc__Incompatible, Exc__Overflow],
+                [True, Exc__BytesLength],
+                [255, Exc__BytesLength],
+                Exc__BytesLength,
+                [Exc__DataValidate, Exc__BytesLength],
             ]),
 
             (dict(length=2), b'\x00\x00', [
@@ -218,13 +218,13 @@ class Test1_Codecs:
                 True,
                 1,
                 0.01,
-                Exc__Incompatible,
+                Exc__DataValidate,
             ]),
             (dict(length=2), b'\x01\x00', [
                 True,
                 256,
                 1.00,
-                Exc__Incompatible,
+                Exc__DataValidate,
             ]),
             (dict(length=2), b'\x5A\x00', [
                 True,
@@ -241,20 +241,20 @@ class Test1_Codecs:
             (dict(length=2), b'\xFF\xFF', [
                 True,
                 65535,
-                Exc__Overflow,
-                Exc__Incompatible,
+                Exc__DataValidate,
+                Exc__DataValidate,
             ]),
             (dict(length=2), b'\xFF\x63', [
                 True,
                 65379,
                 255.99,
-                Exc__Incompatible,
+                Exc__DataValidate,
             ]),
 
             # COUNT simple-2=NOT BYTES -----------------
-            (dict(length=2), False, Exc__WrongUsage),
-            (dict(length=2), True, Exc__WrongUsage),
-            (dict(length=2), 'hello', Exc__WrongUsage),
+            (dict(length=2), False, Exc__BytesRepresented),
+            (dict(length=2), True, Exc__BytesRepresented),
+            (dict(length=2), 'hello', Exc__BytesRepresented),
         ],
     )
     def test_1__decode(self, kwargs, source, _EXPECTED):
@@ -281,17 +281,17 @@ class Test1_Codecs:
         argnames="kwargs, source, _EXPECTED",   # [_encode_strict, encode_and_validate]
         argvalues=[
             # SOURCE TYPES-1=BYTEREPRESENTED ===============================
-            (dict(), b'', [Exc__WrongUsage, Exc__Overflow]),
+            (dict(), b'', [Exc__BytesRepresented, Exc__BytesLength]),
 
-            (dict(), b'\x00', [Exc__WrongUsage, b'\x00']),
-            (dict(), [0, ], [Exc__WrongUsage, b'\x00']),
-            (dict(), bytearray([0, ]), [Exc__WrongUsage, b'\x00']),
+            (dict(), b'\x00', [Exc__BytesRepresented, b'\x00']),
+            (dict(), [0, ], [Exc__BytesRepresented, b'\x00']),
+            (dict(), bytearray([0, ]), [Exc__BytesRepresented, b'\x00']),
 
-            (dict(), b'\x01', [Exc__WrongUsage, b'\x01']),
-            (dict(), [1, ], [Exc__WrongUsage, b'\x01']),
-            (dict(), bytearray([1, ]), [Exc__WrongUsage, b'\x01']),
+            (dict(), b'\x01', [Exc__BytesRepresented, b'\x01']),
+            (dict(), [1, ], [Exc__BytesRepresented, b'\x01']),
+            (dict(), bytearray([1, ]), [Exc__BytesRepresented, b'\x01']),
 
-            (dict(), b'\xFF', [Exc__WrongUsage, b'\xFF']),  # ALWAYS return as passed!!!
+            (dict(), b'\xFF', [Exc__BytesRepresented, b'\xFF']),  # ALWAYS return as passed!!!
 
             # SOURCE TYPES-2=NOT BYTES -----------------
             (dict(), -1, b'\x01'),  # CAREFUL!
@@ -309,13 +309,13 @@ class Test1_Codecs:
             (dict(), 256, b'\x01'),
 
             # COUNT simple-1=BYTES ===============================
-            (dict(length=2), b'\x00', [Exc__WrongUsage, Exc__Overflow]),
-            (dict(length=2), b'\x01', [Exc__WrongUsage, Exc__Overflow]),
-            (dict(length=2), b'\xFF', [Exc__WrongUsage, Exc__Overflow]),
+            (dict(length=2), b'\x00', [Exc__BytesRepresented, Exc__BytesLength]),
+            (dict(length=2), b'\x01', [Exc__BytesRepresented, Exc__BytesLength]),
+            (dict(length=2), b'\xFF', [Exc__BytesRepresented, Exc__BytesLength]),
 
-            (dict(length=2), b'\x00\x00', [Exc__WrongUsage, b'\x00\x00']),
-            (dict(length=2), b'\x01\x00', [Exc__WrongUsage, b'\x01\x00']),
-            (dict(length=2), b'\xFF\xFF', [Exc__WrongUsage, b'\xFF\xFF']),
+            (dict(length=2), b'\x00\x00', [Exc__BytesRepresented, b'\x00\x00']),
+            (dict(length=2), b'\x01\x00', [Exc__BytesRepresented, b'\x01\x00']),
+            (dict(length=2), b'\xFF\xFF', [Exc__BytesRepresented, b'\xFF\xFF']),
 
             # COUNT simple-2=NOT BYTES -----------------
             (dict(length=2), False, b'\x00\x00'),
