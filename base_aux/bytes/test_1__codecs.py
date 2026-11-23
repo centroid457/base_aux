@@ -135,53 +135,53 @@ TEST_SCHEMA = [
     (dict(), b'\x00', [
         [False, [Exc__BytesRepresented, b'\x00']],
         [0, [Exc__BytesRepresented, b'\x00']],
-        Exc__BytesLength,
+        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
         ['', [Exc__BytesRepresented, b'\x00']],
     ]),
     (dict(), [0, ], [
-        False,
-        0,
-        Exc__BytesLength,
-        '',
+        [False, [Exc__BytesRepresented, b'\x00']],
+        [0, [Exc__BytesRepresented, b'\x00']],
+        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
+        ['', [Exc__BytesRepresented, b'\x00']],
     ]),
     (dict(), bytearray([0, ]), [
-        False,
-        0,
-        Exc__BytesLength,
-        '',
+        [False, [Exc__BytesRepresented, b'\x00']],
+        [0, [Exc__BytesRepresented, b'\x00']],
+        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
+        ['', [Exc__BytesRepresented, b'\x00']],
     ]),
 
     (dict(), b'\x01', [
-        True,
-        1,
-        Exc__BytesLength,
-        Exc__DataValidate,
+        [True, [Exc__BytesRepresented, b'\x01']],
+        [1, [Exc__BytesRepresented, b'\x01']],
+        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
+        [Exc__DataValidate, [Exc__BytesRepresented, b'\x01']]
     ]),
     (dict(), [1, ], [
-        True,
-        1,
-        Exc__BytesLength,
-        Exc__DataValidate,
+        [True, [Exc__BytesRepresented, b'\x01']],
+        [1, [Exc__BytesRepresented, b'\x01']],
+        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
+        [Exc__DataValidate, [Exc__BytesRepresented, b'\x01']]
     ]),
     (dict(), bytearray([1, ]), [
-        True,
-        1,
-        Exc__BytesLength,
-        Exc__DataValidate,
+        [True, [Exc__BytesRepresented, b'\x01']],
+        [1, [Exc__BytesRepresented, b'\x01']],
+        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
+        [Exc__DataValidate, [Exc__BytesRepresented, b'\x01']]
     ]),
 
     (dict(), b'\x5A', [
-        True,
-        90,
-        Exc__BytesLength,
-        "Z",
+        [True, [Exc__BytesRepresented, b'\x5A']],
+        [90, [Exc__BytesRepresented, b'\x5A']],
+        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
+        ['Z', [Exc__BytesRepresented, b'\x5A']],
     ]),
 
     (dict(), b'\xFF', [
-        True,
-        255,
-        Exc__BytesLength,
-        Exc__DataValidate,
+        [True, [Exc__BytesRepresented, b'\xFF']],
+        [255, [Exc__BytesRepresented, b'\xFF']],
+        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
+        [Exc__DataValidate, [Exc__BytesRepresented, b'\xFF']],
     ]),
 
     # SOURCE TYPES-2=NOT BYTES -----------------
@@ -286,8 +286,8 @@ class Test1_Codecs:
     }
     LEN_CODECS: int = len(CODECS)
     # CHECK__DECODE_ENCODE: tuple[bool] = (True, True)
-    CHECK__DECODE_ENCODE: tuple[bool] = (True, False)
-    # CHECK__DECODE_ENCODE: tuple[bool] = (False, True)
+    # CHECK__DECODE_ENCODE: tuple[bool] = (True, False)
+    CHECK__DECODE_ENCODE: tuple[bool] = (False, True)
 
     @pytest.mark.parametrize(
         argnames="kwargs, source, _EXPECTED",   # [[_decode_strict, decode_and_validate], [_enc/enc_valied], ]
