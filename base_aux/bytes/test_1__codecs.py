@@ -31,35 +31,7 @@ def test_1__check_funcs(source, _EXPECTED):
 
 
 # ======================================================================================================================
-def normolise_expected_for_codec(_expected_for_codec) -> list[list[Any]]:
-    if not isinstance(_expected_for_codec, (list, tuple)):
-        _expected_for_codec = [[_expected_for_codec, _expected_for_codec, ], ] * 2
-    elif len(_expected_for_codec) == 1 and len(_expected_for_codec[0]) == 2:
-        _expected_for_codec = [_expected_for_codec[0], _expected_for_codec[0], ]
-    elif len(_expected_for_codec) == 2:
-        if not isinstance(_expected_for_codec[0], (list, tuple)):
-            _expected_for_codec = [[_expected_for_codec[0], _expected_for_codec[0]], _expected_for_codec[1]]
-        if not isinstance(_expected_for_codec[1], (list, tuple)):
-            _expected_for_codec = [_expected_for_codec[0], [_expected_for_codec[1], _expected_for_codec[1]]]
-
-        if any(
-                [
-                    not isinstance(_expected_for_codec[0], (list, tuple)),
-                    not isinstance(_expected_for_codec[1], (list, tuple)),
-                    len(_expected_for_codec[0]) != 2,
-                    len(_expected_for_codec[1]) != 2,
-                ]):
-            raise Exc__WrongUsage_Programmer(f"{_expected_for_codec=}")
-
-    else:
-        raise Exc__WrongUsage_Programmer(f"{_expected_for_codec=}")
-
-    print(f"applied {_expected_for_codec=}")
-    return _expected_for_codec
-
-
-# ======================================================================================================================
-class Test0_Inits:
+class Test1_Inits:
     CODECS = [
         Base_CodecBytes,    # same as CodecBytes_NumInt
         CodecBytes_Bool,
@@ -123,156 +95,252 @@ class Test0_Inits:
 
 
 # ======================================================================================================================
+CHECK__DECODE_ENCODE: tuple[bool, bool] = (True, True)
+# CHECK__DECODE_ENCODE: tuple[bool, bool] = (True, False)
+# CHECK__DECODE_ENCODE: tuple[bool, bool] = (False, True)
+
+
 TEST_SCHEMA = [
-    # SOURCE TYPES-1=BYTEREPRESENTED ===============================
-    (dict(), b'', [
-        [[False, Exc__BytesLength], [Exc__BytesRepresented, Exc__BytesLength]],
-        [[0, Exc__BytesLength], [Exc__BytesRepresented, Exc__BytesLength]],
-        [[Exc__BytesLength, Exc__BytesLength], [Exc__BytesRepresented, Exc__BytesLength]],
-        [['', Exc__BytesLength], [Exc__BytesRepresented, Exc__BytesLength]],
+    # ==================================================================================================================
+    # LENGTH-1=BYTEREPRESENTED -----------------------------------------------------------------------------------------
+    (dict(length=1), b'', [
+        [False, Exc__BytesLength,               Exc__BytesRepresented, Exc__BytesLength],
+        [0, Exc__BytesLength,                   Exc__BytesRepresented, Exc__BytesLength],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        ['', Exc__BytesLength,                  Exc__BytesRepresented, Exc__BytesLength],
     ]),
 
-    (dict(), b'\x00', [
-        [False, [Exc__BytesRepresented, b'\x00']],
-        [0, [Exc__BytesRepresented, b'\x00']],
-        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
-        ['', [Exc__BytesRepresented, b'\x00']],
+    (dict(length=1), b'\x00', [
+        [False, False,                          Exc__BytesRepresented, b'\x00'],
+        [0, 0,                                  Exc__BytesRepresented, b'\x00'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        ['','',                                 Exc__BytesRepresented, b'\x00'],
     ]),
-    (dict(), [0, ], [
-        [False, [Exc__BytesRepresented, b'\x00']],
-        [0, [Exc__BytesRepresented, b'\x00']],
-        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
-        ['', [Exc__BytesRepresented, b'\x00']],
+    (dict(length=1), [0, ], [
+        [False, False,                          Exc__BytesRepresented, b'\x00'],
+        [0, 0,                                  Exc__BytesRepresented, b'\x00'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        ['', '',                                Exc__BytesRepresented, b'\x00'],
     ]),
-    (dict(), bytearray([0, ]), [
-        [False, [Exc__BytesRepresented, b'\x00']],
-        [0, [Exc__BytesRepresented, b'\x00']],
-        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
-        ['', [Exc__BytesRepresented, b'\x00']],
-    ]),
-
-    (dict(), b'\x01', [
-        [True, [Exc__BytesRepresented, b'\x01']],
-        [1, [Exc__BytesRepresented, b'\x01']],
-        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
-        [Exc__DataValidate, [Exc__BytesRepresented, b'\x01']]
-    ]),
-    (dict(), [1, ], [
-        [True, [Exc__BytesRepresented, b'\x01']],
-        [1, [Exc__BytesRepresented, b'\x01']],
-        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
-        [Exc__DataValidate, [Exc__BytesRepresented, b'\x01']]
-    ]),
-    (dict(), bytearray([1, ]), [
-        [True, [Exc__BytesRepresented, b'\x01']],
-        [1, [Exc__BytesRepresented, b'\x01']],
-        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
-        [Exc__DataValidate, [Exc__BytesRepresented, b'\x01']]
+    (dict(length=1), bytearray([0, ]), [
+        [False, False,                          Exc__BytesRepresented, b'\x00'],
+        [0, 0,                                  Exc__BytesRepresented, b'\x00'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        ['', '',                                Exc__BytesRepresented, b'\x00'],
     ]),
 
-    (dict(), b'\x5A', [
-        [True, [Exc__BytesRepresented, b'\x5A']],
-        [90, [Exc__BytesRepresented, b'\x5A']],
-        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
-        ['Z', [Exc__BytesRepresented, b'\x5A']],
+    (dict(length=1), b'\x01', [
+        [True, True,                            Exc__BytesRepresented, b'\x01'],
+        [1, 1,                                  Exc__BytesRepresented, b'\x01'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__DataValidate, Exc__DataValidate,  Exc__BytesRepresented, b'\x01'],
+    ]),
+    (dict(length=1), [1, ], [
+        [True, True,                            Exc__BytesRepresented, b'\x01'],
+        [1, 1,                                  Exc__BytesRepresented, b'\x01'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__DataValidate, Exc__DataValidate,  Exc__BytesRepresented, b'\x01'],
+    ]),
+    (dict(length=1), bytearray([1, ]), [
+        [True, True,                            Exc__BytesRepresented, b'\x01'],
+        [1, 1,                                  Exc__BytesRepresented, b'\x01'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__DataValidate, Exc__DataValidate,  Exc__BytesRepresented, b'\x01'],
     ]),
 
-    (dict(), b'\xFF', [
-        [True, [Exc__BytesRepresented, b'\xFF']],
-        [255, [Exc__BytesRepresented, b'\xFF']],
-        [Exc__BytesLength, [Exc__BytesRepresented, Exc__BytesLength]],
-        [Exc__DataValidate, [Exc__BytesRepresented, b'\xFF']],
+    (dict(length=1), b'\x5A', [
+        [True, True,                            Exc__BytesRepresented, b'\x5A'],
+        [90, 90,                                Exc__BytesRepresented, b'\x5A'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        ['Z', 'Z',                              Exc__BytesRepresented, b'\x5A'],
     ]),
 
-    # SOURCE TYPES-2=NOT BYTES -----------------
-    (dict(), -1, Exc__BytesRepresented),
+    (dict(length=1), b'\xFF', [
+        [True, True,                            Exc__BytesRepresented, b'\xFF'],
+        [255, 255,                              Exc__BytesRepresented, b'\xFF'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__DataValidate, Exc__DataValidate,  Exc__BytesRepresented, b'\xFF'],
+    ]),
 
-    (dict(), None, Exc__BytesRepresented),
-    (dict(), False, Exc__BytesRepresented),
-    (dict(), 0, Exc__BytesRepresented),
-    (dict(), "0", Exc__BytesRepresented),
+    # LENGTH=1=2=NOT BYTES-1=BOOLS -------------------------------------------------------------------------------------
+    (dict(length=1), None, [
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00', b'\x00'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+     ]),
+    (dict(length=1), False, [
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00', b'\x00'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00', b'\x00'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+     ]),
+    (dict(length=1), True, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01', b'\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01', b'\x01'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
 
-    (dict(), True, Exc__BytesRepresented),
-    (dict(), 1, Exc__BytesRepresented),
-    (dict(), "1", Exc__BytesRepresented),
+    # LENGTH=1-2=NOT BYTES-2=STR ---------------------------------------------------------------------------------------
+    (dict(length=1), "0", [
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x01', b'\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b"0", b"0"],
+     ]),
+    (dict(length=1), "1", [
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x01', b'\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b"1", b"1"],
+     ]),
 
-    (dict(), 90, Exc__BytesRepresented),
-    (dict(), 255, Exc__BytesRepresented),
-    (dict(), 256, Exc__BytesRepresented),
+    # LENGTH=1-2=NOT BYTES-3=INT ---------------------------------------------------------------------------------------
+    (dict(length=1), -1, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01', b'\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
+    (dict(length=1), 0, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00', b'\x00'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00', b'\x00'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
+    (dict(length=1), 1, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01', b'\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01', b'\x01'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
+    (dict(length=1), 90, [
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x01', b'\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x5A', b'\x5A'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+     ]),
+    (dict(length=1), 255, [
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x01', b'\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\xFF', b'\xFF'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+     ]),
+    (dict(length=1), 256, [
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x01', b'\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+     ]),
+    # LENGTH=1-2=NOT BYTES-4=FLOAT -------------------------------------------------------------------------------------
+    # (dict(length=1), 0.99, [
+    #     [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00', b'\x00'],
+    #     [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00', b'\x00'],
+    #     [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+    #     [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    # ]),
 
-    # COUNT simple-1=BYTES ===============================
+    # LENGTH=2-1=BYTES =================================================================================================
     (dict(length=2), b'\x00', [
-        [[False, Exc__BytesLength], ],
-        [[0, Exc__BytesLength], ],
-        Exc__BytesLength,
-        [["", Exc__BytesLength], ],
+        [False, Exc__BytesLength,               Exc__BytesRepresented, Exc__BytesLength],
+        [0, Exc__BytesLength,                   Exc__BytesRepresented, Exc__BytesLength],
+        [Exc__BytesLength, Exc__BytesLength,    Exc__BytesRepresented, Exc__BytesLength],
+        ["", Exc__BytesLength,                  Exc__BytesRepresented, Exc__BytesLength],
     ]),
     (dict(length=2), b'\x01', [
-        [[True, Exc__BytesLength], ],
-        [[1, Exc__BytesLength], ],
-        Exc__BytesLength,
-        [[Exc__DataValidate, Exc__BytesLength], ],
+        [True, Exc__BytesLength,                Exc__BytesRepresented, Exc__BytesLength],
+        [1, Exc__BytesLength,                   Exc__BytesRepresented, Exc__BytesLength],
+        [Exc__BytesLength, Exc__BytesLength,    Exc__BytesRepresented, Exc__BytesLength],
+        [Exc__DataValidate, Exc__BytesLength,   Exc__BytesRepresented, Exc__BytesLength],
     ]),
     (dict(length=2), b'\x5A', [
-        [[True, Exc__BytesLength], ],
-        [[90, Exc__BytesLength], ],
-        Exc__BytesLength,
-        [["Z", Exc__BytesLength], ],
+        [True, Exc__BytesLength,                Exc__BytesRepresented, Exc__BytesLength],
+        [90, Exc__BytesLength,                  Exc__BytesRepresented, Exc__BytesLength],
+        [Exc__BytesLength, Exc__BytesLength,    Exc__BytesRepresented, Exc__BytesLength],
+        ["Z", Exc__BytesLength,                 Exc__BytesRepresented, Exc__BytesLength],
     ]),
     (dict(length=2), b'\xFF', [
-        [[True, Exc__BytesLength], ],
-        [[255, Exc__BytesLength], ],
-        Exc__BytesLength,
-        [[Exc__DataValidate, Exc__BytesLength], ],
+        [True, Exc__BytesLength,                Exc__BytesRepresented, Exc__BytesLength],
+        [255, Exc__BytesLength,                 Exc__BytesRepresented, Exc__BytesLength],
+        [Exc__BytesLength, Exc__BytesLength,    Exc__BytesRepresented, Exc__BytesLength],
+        [Exc__DataValidate, Exc__BytesLength,   Exc__BytesRepresented, Exc__BytesLength],
     ]),
 
     (dict(length=2), b'\x00\x00', [
-        False,
-        0,
-        0.0,
-        '',
+        [False, False,  Exc__BytesRepresented, b'\x00\x00'],
+        [0, 0,          Exc__BytesRepresented, b'\x00\x00'],
+        [0.0, 0.0,      Exc__BytesRepresented, b'\x00\x00'],
+        ['', '',        Exc__BytesRepresented, b'\x00\x00'],
     ]),
     (dict(length=2), b'\x00\x01', [
-        True,
-        1,
-        0.01,
-        Exc__DataValidate,
+        [True, True,                            Exc__BytesRepresented, b'\x00\x01'],
+        [1, 1,                                  Exc__BytesRepresented, b'\x00\x01'],
+        [0.01, 0.01,                            Exc__BytesRepresented, b'\x00\x01'],
+        [Exc__DataValidate, Exc__DataValidate,  Exc__BytesRepresented, b'\x00\x01'],
     ]),
     (dict(length=2), b'\x01\x00', [
-        True,
-        256,
-        1.00,
-        Exc__DataValidate,
+        [True, True,                            Exc__BytesRepresented, b'\x01\x00'],
+        [256, 256,                              Exc__BytesRepresented, b'\x01\x00'],
+        [1.0, 1.0,                              Exc__BytesRepresented, b'\x01\x00'],
+        [Exc__DataValidate, Exc__DataValidate,  Exc__BytesRepresented, b'\x01\x00'],
     ]),
     (dict(length=2), b'\x5A\x00', [
-        True,
-        23040,
-        90.00,
-        "Z",
+        [True, True,    Exc__BytesRepresented, b'\x5A\x00'],
+        [23040, 23040,  Exc__BytesRepresented, b'\x5A\x00'],
+        [90.0, 90.0,    Exc__BytesRepresented, b'\x5A\x00'],
+        ["Z", "Z",      Exc__BytesRepresented, b'\x5A\x00'],
     ]),
     (dict(length=2), b'\x00\x5A', [
-        True,
-        90,
-        0.90,
-        "Z",
+        [True, True,    Exc__BytesRepresented, b'\x00\x5A'],
+        [90, 90,        Exc__BytesRepresented, b'\x00\x5A'],
+        [0.90, 0.90,    Exc__BytesRepresented, b'\x00\x5A'],
+        ["Z", "Z",      Exc__BytesRepresented, b'\x00\x5A'],
     ]),
     (dict(length=2), b'\xFF\xFF', [
-        True,
-        65535,
-        Exc__DataValidate,
-        Exc__DataValidate,
+        [True, True,                            Exc__BytesRepresented, b'\xFF\xFF'],
+        [65535, 65535,                          Exc__BytesRepresented, b'\xFF\xFF'],
+        [Exc__DataValidate, Exc__DataValidate,  Exc__BytesRepresented, b'\xFF\xFF'],
+        [Exc__DataValidate, Exc__DataValidate,  Exc__BytesRepresented, b'\xFF\xFF'],
     ]),
     (dict(length=2), b'\xFF\x63', [
-        True,
-        65379,
-        255.99,
-        Exc__DataValidate,
+        [True, True,                            Exc__BytesRepresented, b'\xFF\x63'],
+        [65379, 65379,                          Exc__BytesRepresented, b'\xFF\x63'],
+        [255.99, 255.99,                        Exc__BytesRepresented, b'\xFF\x63'],
+        [Exc__DataValidate, Exc__DataValidate,  Exc__BytesRepresented, b'\xFF\x63'],
     ]),
 
-    # COUNT simple-2=NOT BYTES -----------------
-    (dict(length=2), False, Exc__BytesRepresented),
-    (dict(length=2), True, Exc__BytesRepresented),
-    (dict(length=2), 'hello', Exc__BytesRepresented),
+    # LENGTH=2-2=NOT BYTES ----------------------------------------------------------------------------------------
+    (dict(length=2), False, [
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00\x00', b'\x00\x00'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00\x00', b'\x00\x00'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00\x00', b'\x00\x00'],  # исключительно!!! isinstance(False, int) == True!!!
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+     ]),
+    (dict(length=2), True, [
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00\x01', b'\x00\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00\x01', b'\x00\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x01\x00', b'\x01\x00'],  # исключительно!!! isinstance(True, int) == True!!!
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+     ]),
+    (dict(length=2), 'hello', [
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00\x01', b'\x00\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'hello', Exc__BytesLength],
+     ]),
+
+    # LENGTH=1-2=NOT BYTES-3=INT ---------------------------------------------------------------------------------------
+
+
+    # LENGTH=1-2=NOT BYTES-4=FLOAT -------------------------------------------------------------------------------------
+    # (dict(length=1), 0.99, [
+    #     [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00', b'\x00'],
+    #     [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00', b'\x00'],
+    #     [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+    #     [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    # ]),
+
 ]
 
 
@@ -280,41 +348,56 @@ TEST_SCHEMA = [
 class Test1_Codecs:
     CODECS = {
         CodecBytes_Bool: True,
+        # CodecBytes_Bool: False,
+
         CodecBytes_NumRaw: True,            # same as CodecBytes_NumInt
+        # CodecBytes_NumRaw: False,            # same as CodecBytes_NumInt
+
         CodecBytes_NumFloat_255F99: True,
+        # CodecBytes_NumFloat_255F99: False,
+
         CodecBytes_AsciiPrintable: True,
+        # CodecBytes_AsciiPrintable: False,
     }
     LEN_CODECS: int = len(CODECS)
-    # CHECK__DECODE_ENCODE: tuple[bool] = (True, True)
-    # CHECK__DECODE_ENCODE: tuple[bool] = (True, False)
-    CHECK__DECODE_ENCODE: tuple[bool] = (False, True)
+
+    def test_0__direct(self):
+        pass
+        # print(CodecBytes_NumFloat_255F99()._encode_strict(True))
+        # Lambda(CodecBytes_NumRaw()._encode_strict, 256).check_expected__assert(Exc__DataValidate)
 
     @pytest.mark.parametrize(
         argnames="kwargs, source, _EXPECTED",   # [[_decode_strict, decode_and_validate], [_enc/enc_valied], ]
         argvalues=TEST_SCHEMA,
     )
-    def test_1(self, kwargs, source, _EXPECTED):
+    def test_1(self, kwargs, source, _EXPECTED):        # TODO: separate
         for index, (codec, test) in enumerate(self.CODECS.items()):
             # SKIPS ------
             if not test:
                 continue
 
-            # PREP EXPECTED ------
-            if not isinstance(_EXPECTED, (list, tuple)):
-                _EXPECTED = [_EXPECTED, ] * self.LEN_CODECS
-
             _expected_for_codec = _EXPECTED[index]
-            _expected_for_codec = normolise_expected_for_codec(_expected_for_codec)
 
             # TEST ------
-            victim = codec(**kwargs)
-            if self.CHECK__DECODE_ENCODE[0]:
-                Lambda(victim._decode_strict, source).check_expected__assert(_expected_for_codec[0][0])
-                Lambda(victim.decode_and_validate, source).check_expected__assert(_expected_for_codec[0][1])
+            try:
+                victim = codec(**kwargs)
+            except Exception as exc:
+                if CHECK__DECODE_ENCODE[0]:
+                    Lambda(exc).check_expected__assert(_expected_for_codec[0])
+                    Lambda(exc).check_expected__assert(_expected_for_codec[1])
 
-            if self.CHECK__DECODE_ENCODE[1]:
-                Lambda(victim._encode_strict, source).check_expected__assert(_expected_for_codec[1][0])
-                Lambda(victim.encode_and_validate, source).check_expected__assert(_expected_for_codec[1][1])
+                if CHECK__DECODE_ENCODE[1]:
+                    Lambda(exc).check_expected__assert(_expected_for_codec[2])
+                    Lambda(exc).check_expected__assert(_expected_for_codec[3])
+                return
+
+            if CHECK__DECODE_ENCODE[0]:
+                Lambda(victim._decode_strict, source).check_expected__assert(_expected_for_codec[0])
+                Lambda(victim.decode_and_validate, source).check_expected__assert(_expected_for_codec[1])
+
+            if CHECK__DECODE_ENCODE[1]:
+                Lambda(victim._encode_strict, source).check_expected__assert(_expected_for_codec[2])
+                Lambda(victim.encode_and_validate, source).check_expected__assert(_expected_for_codec[3])
 
 
 # ======================================================================================================================
