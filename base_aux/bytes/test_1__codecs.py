@@ -195,6 +195,12 @@ TEST_SCHEMA = [
         [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
         [Exc__BytesRepresented, Exc__BytesRepresented,  b"1", b"1"],
      ]),
+    (dict(length=1), "hello", [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01', b'\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+        [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b"hello", Exc__DataValidate],
+    ]),
 
     # LENGTH=1-2=NOT BYTES-3=INT ---------------------------------------------------------------------------------------
     (dict(length=1), -1, [
@@ -234,12 +240,12 @@ TEST_SCHEMA = [
         [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
      ]),
     # LENGTH=1-2=NOT BYTES-4=FLOAT -------------------------------------------------------------------------------------
-    # (dict(length=1), 0.99, [
-    #     [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00', b'\x00'],
-    #     [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00', b'\x00'],
-    #     [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
-    #     [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
-    # ]),
+    (dict(length=1), 0.99, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01', b'\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01', b'\x01'],
+        [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
 
     # LENGTH=2-1=BYTES =================================================================================================
     (dict(length=2), b'\x00', [
@@ -311,6 +317,12 @@ TEST_SCHEMA = [
     ]),
 
     # LENGTH=2-2=NOT BYTES ----------------------------------------------------------------------------------------
+    (dict(length=2), None, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00\x00', b'\x00\x00'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
     (dict(length=2), False, [
         [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00\x00', b'\x00\x00'],
         [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00\x00', b'\x00\x00'],
@@ -323,6 +335,8 @@ TEST_SCHEMA = [
         [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x01\x00', b'\x01\x00'],  # исключительно!!! isinstance(True, int) == True!!!
         [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
      ]),
+
+    # LENGTH=1-2=NOT BYTES-2=STR ---------------------------------------------------------------------------------------
     (dict(length=2), 'hello', [
         [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00\x01', b'\x00\x01'],
         [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
@@ -331,16 +345,38 @@ TEST_SCHEMA = [
      ]),
 
     # LENGTH=1-2=NOT BYTES-3=INT ---------------------------------------------------------------------------------------
-
+    (dict(length=2), 255, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00\x01', b'\x00\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00\xFF', b'\x00\xFF'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\xFF\x00', b'\xFF\x00'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
+    (dict(length=2), 256, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00\x01', b'\x00\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01\x00', b'\x01\x00'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
 
     # LENGTH=1-2=NOT BYTES-4=FLOAT -------------------------------------------------------------------------------------
-    # (dict(length=1), 0.99, [
-    #     [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00', b'\x00'],
-    #     [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00', b'\x00'],
-    #     [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
-    #     [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
-    # ]),
-
+    (dict(length=2), 0.99, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00\x01', b'\x00\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00\x01', b'\x00\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00\x63', b'\x00\x63'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
+    (dict(length=2), 255.99, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00\x01', b'\x00\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01\x00', b'\x01\x00'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\xFF\x63', b'\xFF\x63'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
+    (dict(length=2), 255.991, [
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x00\x01', b'\x00\x01'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\x01\x00', b'\x01\x00'],
+        [Exc__BytesRepresented, Exc__BytesRepresented, b'\xFF\x63', b'\xFF\x63'],   # принудительное округление!!!
+        [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
+    ]),
 ]
 
 
@@ -350,8 +386,8 @@ class Test1_Codecs:
         CodecBytes_Bool: True,
         # CodecBytes_Bool: False,
 
-        CodecBytes_NumRaw: True,            # same as CodecBytes_NumInt
-        # CodecBytes_NumRaw: False,            # same as CodecBytes_NumInt
+        CodecBytes_NumInt: True,            # same as CodecBytes_NumRaw
+        # CodecBytes_NumInt: False,            # same as CodecBytes_NumInt
 
         CodecBytes_NumFloat_255F99: True,
         # CodecBytes_NumFloat_255F99: False,

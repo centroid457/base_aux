@@ -281,7 +281,7 @@ class CodecBytes_NumFloat_255F99(Base_CodecBytes):
             raise Exc__DataValidate(f"int/float! {value!r}")
         if value < 0:
             raise Exc__DataValidate(f"positive only! {value!r}")
-        if round(float(value), 2) > 255:
+        if round(float(value), 2) > 255.99:
             raise Exc__DataValidate(f"<255! {value!r}")
 
     # ------------------------------------------------------------------------------------------------------------------
