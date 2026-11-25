@@ -1,22 +1,27 @@
 from typing import *
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from base_aux.bytes.m1_codecs import *
 
 
 # ======================================================================================================================
-@dataclass
+TYPING__BYTE_FIELD_VALIDATOR = Callable[[tuple[bytes, Any]], bool | NoReturn]
+
+
+# ======================================================================================================================
+@dataclass(frozen=True)
 class ByteFieldSpec:
     name: str
     index: int
     codec: Base_BytesCodec
     default: Any = None
 
-    # validator: Callable = None  # TODO: for what???
+    validator: TYPING__BYTE_FIELD_VALIDATOR = None      # CHECKING FIELD!!!
 
-    def __post_init__(self):
-        pass
+    # def __post_init__(self):
+    #     pass
 
+    # ------------------------------------------------------------------------------------------------------------------
     @property
     def length(self) -> int:
         return self.codec.length
@@ -37,26 +42,22 @@ class ByteFieldSpec:
         return self.codec.encode_and_validate(value)
 
     # ------------------------------------------------------------------------------------------------------------------
-    # TODO: FINISH!!! is it really need???
-    # TODO: FINISH!!! is it really need???
-    # TODO: FINISH!!! is it really need???
-    # def check(self, pckg: bytes) -> list[str]:
-    #     raw = self._extract_bytes(pckg)
-    #     # длина уже проверена extract'ом? нет — проверяем явно
-    #     if len(raw) != self.length:
-    #         return [f"{self.name}: ожидалось {self.length} байт, получено {len(raw)}"]
-    #
-    #     v = self.validator
-    #     if v is None:
-    #         return []
-    #     if isinstance(v, int):
-    #         return [] if int.from_bytes(raw, "big") == v else [f"{self.name}: ожидалось {v:#04x}, получено {raw.hex()}"]
-    #     if isinstance(v, (list, tuple)):
-    #         return [] if list(raw) == list(v) else [f"{self.name}: не совпало {raw.hex()}"]
-    #     try:
-    #         return [] if v(raw) else [f"{self.name}: валидатор не прошёл"]
-    #     except Exception as e:
-    #         return [f"{self.name}: валидатор бросил {e!r}"]
+    def validate(self, pckg: bytes) -> bool:
+        try:
+            raw: bytes = self._extract_bytes(pckg)
+
+            # validate-1=codec data
+            value: Any = self.codec.decode_and_validate(raw)    # raise
+            self.codec.encode_and_validate(value)               # raise
+
+            # validate-2=field data
+            if self.validator:
+                return self.validator((raw, value)) is True     # raise
+            else:
+                return True
+
+        except Exception as exc:
+            return False
 
 
 # ======================================================================================================================
