@@ -33,14 +33,14 @@ def test_1__check_funcs(source, _EXPECTED):
 # ======================================================================================================================
 class Test0_Inits:
     CODECS = [
-        Base_CodecBytes,    # same as CodecBytes_NumInt
-        CodecBytes_NumInt,
+        Base_BytesCodec,    # same as BytesCodec_NumInt
+        BytesCodec_NumInt,
 
-        CodecBytes_BytesRaw,
-        CodecBytes_Bool,
+        BytesCodec_BytesRaw,
+        BytesCodec_Bool,
 
-        CodecBytes_NumFloat_255F99,
-        CodecBytes_AsciiPrintable,
+        BytesCodec_NumFloat_255F99,
+        BytesCodec_AsciiPrintable,
     ]
 
     @pytest.mark.parametrize(
@@ -93,16 +93,16 @@ class Test0_Inits:
             _EXPECTED = [_EXPECTED, ] * len(self.CODECS)
 
         for victim, _expected in zip(self.CODECS, _EXPECTED):
-            Lambda(victim, **kwargs).check_expected__assert(_expected if _expected else Base_CodecBytes)
+            Lambda(victim, **kwargs).check_expected__assert(_expected if _expected else Base_BytesCodec)
 
 
 # ======================================================================================================================
 CODECS: list[type] = [
-    CodecBytes_BytesRaw,
-    CodecBytes_Bool,
-    CodecBytes_NumInt,
-    CodecBytes_NumFloat_255F99,
-    CodecBytes_AsciiPrintable,
+    BytesCodec_BytesRaw,
+    BytesCodec_Bool,
+    BytesCodec_NumInt,
+    BytesCodec_NumFloat_255F99,
+    BytesCodec_AsciiPrintable,
 ]
 
 
@@ -506,8 +506,8 @@ TEST_CASES = [
 class Test1_Codecs:
     def test_0__direct(self):
         pass
-        # print(CodecBytes_NumFloat_255F99()._encode_strict(True))
-        # Lambda(CodecBytes_BytesRaw()._encode_strict, 256).check_expected__assert(Exc__DataValidate)
+        # print(BytesCodec_NumFloat_255F99()._encode_strict(True))
+        # Lambda(BytesCodec_BytesRaw()._encode_strict, 256).check_expected__assert(Exc__DataValidate)
 
     @pytest.mark.parametrize(
         argnames="index_func",   # [_decode_strict, decode_and_validate, _enc/enc_valied]

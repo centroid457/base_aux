@@ -73,7 +73,7 @@ def decor__validate_or_raise__param__strict_encoder(func: Callable) -> Callable:
 
 
 # ======================================================================================================================
-class Abc_CodecBytes(ABC):
+class Abc_BytesCodec(ABC):
     @abstractmethod
     @decor__validate_or_raise__param__strict_decoder
     def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float | int | str | bool | NoReturn: ...
@@ -90,7 +90,7 @@ class Abc_CodecBytes(ABC):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-class Base_CodecBytes(Abc_CodecBytes):
+class Base_BytesCodec(Abc_BytesCodec):
     # TODO: add SIGNED numbs!
     length: int = 1
     big_endian: bool = True
@@ -205,7 +205,7 @@ class Base_CodecBytes(Abc_CodecBytes):
 
 
 # ======================================================================================================================
-class CodecBytes_NumInt(Base_CodecBytes):
+class BytesCodec_NumInt(Base_BytesCodec):
     """
     зашифрованное целое число!
     его можно превратить в декодированное float через multiplier!
@@ -218,7 +218,7 @@ class CodecBytes_NumInt(Base_CodecBytes):
 
 
 # ======================================================================================================================
-class CodecBytes_BytesRaw(Base_CodecBytes):
+class BytesCodec_BytesRaw(Base_BytesCodec):
     """
     «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
     Сырые bytes/list[int] и так проходят через encode_and_validate() без вызова _encode().
@@ -247,7 +247,7 @@ class CodecBytes_BytesRaw(Base_CodecBytes):
 
 
 # ======================================================================================================================
-class CodecBytes_Bool(Base_CodecBytes):
+class BytesCodec_Bool(Base_BytesCodec):
     """
     NOTE: length could be ANY!!! not always 1!!!
     """
@@ -270,7 +270,7 @@ class CodecBytes_Bool(Base_CodecBytes):
 
 # ======================================================================================================================
 # TODO: add FLOAT by IEEE 754
-class CodecBytes_NumFloat_255F99(Base_CodecBytes):
+class BytesCodec_NumFloat_255F99(Base_BytesCodec):
     """
     «Целая часть, дробная часть×100» — как float__split_integer_and_fraction.
     Работает при length=2 (hi=целое, lo=дробь×100), порядок задаётся big_endian.
@@ -326,7 +326,7 @@ class CodecBytes_NumFloat_255F99(Base_CodecBytes):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-class CodecBytes_AsciiPrintable(Base_CodecBytes):
+class BytesCodec_AsciiPrintable(Base_BytesCodec):
     """
     NO TABS!
     NO NEW LINES!!!
@@ -394,16 +394,16 @@ class CodecBytes_AsciiPrintable(Base_CodecBytes):
 
 
 # ALIASES=just exact names =============================================================================================
-class CodecBytes_Start(CodecBytes_BytesRaw):
+class BytesCodec_Start(BytesCodec_BytesRaw):
     pass
 
 
-class CodecBytes_Stop(CodecBytes_BytesRaw):
+class BytesCodec_Stop(BytesCodec_BytesRaw):
     pass
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-class CodecBytes_CRC(CodecBytes_NumInt):
+class BytesCodec_Crc(BytesCodec_NumInt):
     pass
 
 
