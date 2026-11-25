@@ -94,9 +94,9 @@ class Base_CodecBytes(Abc_CodecBytes):
     # TODO: add SIGNED numbs!
     length: int = 1
     big_endian: bool = True
-    scale: int | float = 1    # devider for raw_value to get expecting scaled value
+    multiplier: int | float = 1    # multiplier for raw_value to get expecting scaled value
 
-    def __init__(self, *, length: int = None, big_endian: bool = None, scale: int | float | None = None) -> None | NoReturn:
+    def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None) -> None | NoReturn:
         # ----------------------------------
         if length is not None:
             self.length = length
@@ -108,10 +108,10 @@ class Base_CodecBytes(Abc_CodecBytes):
             self.big_endian = big_endian
 
         # ----------------------------------
-        if scale is not None:
-            self.scale = scale
-        if not isinstance(self.scale, (int, float)) or self.scale <= 0:
-            raise Exc__ParamsInit(f"scale некорректен /{self.scale=}")
+        if multiplier is not None:
+            self.multiplier = multiplier
+        if not isinstance(self.multiplier, (int, float)) or self.multiplier <= 0:
+            raise Exc__ParamsInit(f"multiplier некорректен /{self.multiplier=}")
 
         # ----------------------------------
         self._validate_or_raise__inits()
@@ -154,23 +154,23 @@ class Base_CodecBytes(Abc_CodecBytes):
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
-    def scale_is_used(self) -> bool:
-        if isinstance(self.scale, (int, float)) and self.scale > 0 and self.scale != 1:
+    def multiplier_is_used(self) -> bool:
+        if isinstance(self.multiplier, (int, float)) and self.multiplier > 0 and self.multiplier != 1:
             return True
         else:
             return False
 
-    def _scaling__to_raw(self, source: int | float | Any) -> int | float | Any:
-        if not self.scale_is_used:
-            return source
-
-        return source * self.scale
-
     def _scaling__from_raw(self, source: int | float | Any) -> int | float | Any:
-        if not self.scale_is_used:
+        if not self.multiplier_is_used:
             return source
 
-        return source / self.scale
+        return source * self.multiplier
+
+    def _scaling__to_raw(self, source: int | float | Any) -> int | float | Any:
+        if not self.multiplier_is_used:
+            return source
+
+        return source / self.multiplier
 
     # NEW CLASS --------------------------------------------------------------------------------------------------------
     def _validate_or_raise__inits(self) -> None | NoReturn: pass
@@ -188,7 +188,7 @@ class Base_CodecBytes(Abc_CodecBytes):
     @decor__validate_or_raise__param__strict_encoder
     def _encode_strict(self, value: float | int) -> bytes | NoReturn:
         # SELECT LOGIC --------------------------------------------
-        # value=5.1, scale=10 → _scaling__to_raw вернёт 51.00000000000001 (float),
+        # value=5.1, multiplier=10 → _scaling__to_raw вернёт 51.00000000000001 (float),
         # и .to_bytes упадёт с AttributeError.
         # В закомментированной строке было int(...) — её и надо вернуть, но с округлением, а не int()
         # (иначе 5.19*100 = 518.9999… → 518, что неверно)
@@ -208,7 +208,7 @@ class Base_CodecBytes(Abc_CodecBytes):
 class CodecBytes_NumInt(Base_CodecBytes):
     """
     зашифрованное целое число!
-    его можно превратить в декодированное float через scale!
+    его можно превратить в декодированное float через multiplier!
     """
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if not isinstance(value, (int, float)):
@@ -224,8 +224,8 @@ class CodecBytes_BytesRaw(Base_CodecBytes):
     Сырые bytes/list[int] и так проходят через encode_and_validate() без вызова _encode().
     """
     def _validate_or_raise__inits(self) -> None | NoReturn:
-        if self.scale_is_used:
-            raise Exc__ParamsInit(f"scale не поддерживается/{self.scale=}")
+        if self.multiplier_is_used:
+            raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
         if not self.big_endian:
             raise Exc__ParamsInit(f"only True!/{self.big_endian=}")
 
@@ -253,8 +253,8 @@ class CodecBytes_Bool(Base_CodecBytes):
     """
     def _validate_or_raise__inits(self) -> None | NoReturn:
         # if self.length != 1: you can use any length!
-        if self.scale_is_used:
-            raise Exc__ParamsInit(f"scale не поддерживается/{self.scale=}")
+        if self.multiplier_is_used:
+            raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
 
     # ------------------------------------------------------------------------------------------------------------------
     @decor__validate_or_raise__param__strict_decoder
@@ -286,8 +286,8 @@ class CodecBytes_NumFloat_255F99(Base_CodecBytes):
         if self.length != 2:
             raise Exc__ParamsInit(f"поддерживает только length=2/{self.length=}")
 
-        if self.scale_is_used:
-            raise Exc__ParamsInit(f"scale не поддерживается/{self.scale=}")
+        if self.multiplier_is_used:
+            raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if not isinstance(value, (int, float)):
@@ -345,8 +345,8 @@ class CodecBytes_AsciiPrintable(Base_CodecBytes):
 
     # ------------------------------------------------------------------------------------------------------------------
     def _validate_or_raise__inits(self) -> None | NoReturn:
-        if self.scale_is_used:
-            raise Exc__ParamsInit(f"{self.scale=}")
+        if self.multiplier_is_used:
+            raise Exc__ParamsInit(f"{self.multiplier=}")
         if not isinstance(self.ljust, bool):
             raise Exc__ParamsInit(f"{self.ljust=}")
         if not isinstance(self.blank_byte, bytes) or len(self.blank_byte) != 1:
