@@ -179,7 +179,7 @@ class Base_CodecBytes(Abc_CodecBytes):
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if is__bytes_represented(value):
-            raise Exc__BytesRepresented(f"is__bytes_represented TRUE! {value=}")
+            raise Exc__DataValidate(f"is__bytes_represented TRUE! {value=}")
 
     # ------------------------------------------------------------------------------------------------------------------
     @decor__validate_or_raise__param__strict_decoder
