@@ -120,7 +120,7 @@ class Base_CodecBytes(Abc_CodecBytes):
     def decode_and_validate(self, source: TYPING__BYTES_DRAFT) -> float | int | str | bool | NoReturn:
         if is__bytes_represented(source):
             raw = bytes(source)
-            self._check__raw_len(raw)
+            self.validate_or_raise__raw_len(raw)
             return self._decode_strict(raw)
         else:
             raise Exc__BytesRepresented(f"is__bytes_represented=FALSE/{source=}")
@@ -131,11 +131,11 @@ class Base_CodecBytes(Abc_CodecBytes):
         enter point to apply value for encoding - placing in package!
         we need ability to use direct encoded bytes or decoded value without thinking!
         """
-        if is__bytes_represented(source):
+        if is__bytes_represented(source):   # don't replace this logic!!! thing good before!
             raw = bytes(source)
         else:
             raw = self._encode_strict(source)
-        self._check__raw_len(raw)
+        self.validate_or_raise__raw_len(raw)
         return raw
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -144,7 +144,7 @@ class Base_CodecBytes(Abc_CodecBytes):
         return "big" if self.big_endian else "little"
 
     # ------------------------------------------------------------------------------------------------------------------
-    def _check__raw_len(self, raw: TYPING__BYTES_DRAFT) -> None | NoReturn:
+    def validate_or_raise__raw_len(self, raw: TYPING__BYTES_DRAFT) -> None | NoReturn:
         """
         NOTE
         place it only in decode_and_validate!/cencode_ANY!!!
@@ -300,7 +300,7 @@ class CodecBytes_NumFloat_255F99(Base_CodecBytes):
     # ------------------------------------------------------------------------------------------------------------------
     @decor__validate_or_raise__param__strict_decoder
     def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float | NoReturn:
-        self._check__raw_len(raw)   # very need here!!!
+        self.validate_or_raise__raw_len(raw)   # very need here!!!
 
         part_int = raw[0] if self.big_endian else raw[1]
         part_frac = raw[1] if self.big_endian else raw[0]
