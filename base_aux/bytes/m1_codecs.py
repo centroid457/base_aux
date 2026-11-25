@@ -211,6 +211,15 @@ class Base_CodecBytes(Abc_CodecBytes):
 
 
 # ======================================================================================================================
+class CodecBytes_NumInt(Base_CodecBytes):
+    """
+    зашифрованное целое число!
+    его можно превратить в декодированное float через scale!
+    """
+    pass
+
+
+# ======================================================================================================================
 class CodecBytes_Bool(Base_CodecBytes):
     """
     NOTE: length could be ANY!!! not always 1!!!
@@ -236,7 +245,7 @@ class CodecBytes_Bool(Base_CodecBytes):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-class CodecBytes_NumRaw(Base_CodecBytes):
+class CodecBytes_BytesRaw(Base_CodecBytes):
     """
     «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
     Сырые bytes/list[int] и так проходят через encode_and_validate() без вызова _encode().
@@ -244,15 +253,24 @@ class CodecBytes_NumRaw(Base_CodecBytes):
     def _validate_or_raise__inits(self) -> None | NoReturn:
         if self.scale_is_used:
             raise Exc__ParamsInit(f"scale не поддерживается/{self.scale=}")
+        if not self.big_endian:
+            raise Exc__ParamsInit(f"only True!/{self.big_endian=}")
 
+    def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
+        bytes_represented = is__bytes_represented(value)
+        if not bytes_represented:
+            raise Exc__DataValidate(f"True! {bytes_represented=}/{value!r}")
+        if len(value) != self.length:
+            raise Exc__DataValidate(f"{self.length=}/{value!r}")
 
-# ----------------------------------------------------------------------------------------------------------------------
-class CodecBytes_NumInt(Base_CodecBytes):
-    """
-    зашифрованное целое число!
-    его можно превратить в декодированное float через scale!
-    """
-    pass
+    # ------------------------------------------------------------------------------------------------------------------
+    @decor__validate_or_raise__param__strict_decoder
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> bytes:
+        return bytes(raw)
+
+    @decor__validate_or_raise__param__strict_encoder
+    def _encode_strict(self, value: TYPING__BYTES_DRAFT) -> bytes | NoReturn:
+        return bytes(value)
 
 
 # ======================================================================================================================
@@ -381,12 +399,12 @@ class CodecBytes_AsciiPrintable(Base_CodecBytes):
 
 
 # ALIASES=just exact names =============================================================================================
-class CodecBytes_Start(CodecBytes_NumRaw):
+class CodecBytes_Start(CodecBytes_BytesRaw):
     PAYLOAD = False
     pass
 
 
-class CodecBytes_Stop(CodecBytes_NumRaw):
+class CodecBytes_Stop(CodecBytes_BytesRaw):
     PAYLOAD = False
     pass
 
