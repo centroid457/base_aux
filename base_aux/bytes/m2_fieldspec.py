@@ -10,7 +10,7 @@ class FieldSpec:
     name: str
     index: int
     length: int = 1
-    codec_cls: type[Base_CodecBytes] = CodecBytes_NumRaw
+    codec_cls: type[Base_CodecBytes] = CodecBytes_BytesRaw
     codec_kwargs: dict[str, Any] = field(default_factory=dict)
     validator: Callable = None
     default: Any = None

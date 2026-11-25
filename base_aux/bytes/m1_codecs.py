@@ -66,8 +66,6 @@ def decor__validate_or_raise__param__strict_encoder(func: Callable) -> Callable:
     """
     @wraps(func)
     def wrapper(self, value: Any, *args, **kwargs):
-        if is__bytes_represented(value):
-            raise Exc__BytesRepresented(f"{func.__name__}:TRUE! {value=}")
         self._validate_or_raise__encoder_param(value)
         return func(self, value, *args, **kwargs)
 
@@ -180,10 +178,8 @@ class Base_CodecBytes(Abc_CodecBytes):
     def _validate_or_raise__inits(self) -> None | NoReturn: pass
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
-        if not isinstance(value, (int, float)):
-            raise Exc__DataValidate(f"int/float! {value!r}")
-        if value < 0:
-            raise Exc__DataValidate(f"positive only! {value!r}")
+        if is__bytes_represented(value):
+            raise Exc__BytesRepresented(f"is__bytes_represented TRUE! {value=}")
 
     # ------------------------------------------------------------------------------------------------------------------
     @decor__validate_or_raise__param__strict_decoder
@@ -216,35 +212,14 @@ class CodecBytes_NumInt(Base_CodecBytes):
     зашифрованное целое число!
     его можно превратить в декодированное float через scale!
     """
-    pass
+    def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
+        if not isinstance(value, (int, float)):
+            raise Exc__DataValidate(f"int! {value!r}")
+        if value < 0:
+            raise Exc__DataValidate(f"positive only! {value!r}")
 
 
 # ======================================================================================================================
-class CodecBytes_Bool(Base_CodecBytes):
-    """
-    NOTE: length could be ANY!!! not always 1!!!
-    """
-    def _validate_or_raise__inits(self) -> None | NoReturn:
-        # if self.length != 1: you can use any length!
-        if self.scale_is_used:
-            raise Exc__ParamsInit(f"scale не поддерживается/{self.scale=}")
-
-    def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
-        pass
-
-    # ------------------------------------------------------------------------------------------------------------------
-    @decor__validate_or_raise__param__strict_decoder
-    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> bool:
-        return super()._decode_strict(raw) != 0
-
-    @decor__validate_or_raise__param__strict_encoder
-    def _encode_strict(self, value: bool | int | Any) -> bytes | NoReturn:
-        value_bool = bool(value)
-        value_int = int(value_bool)
-        return super()._encode_strict(value_int)
-
-
-# ----------------------------------------------------------------------------------------------------------------------
 class CodecBytes_BytesRaw(Base_CodecBytes):
     """
     «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
@@ -260,8 +235,8 @@ class CodecBytes_BytesRaw(Base_CodecBytes):
         bytes_represented = is__bytes_represented(value)
         if not bytes_represented:
             raise Exc__DataValidate(f"True! {bytes_represented=}/{value!r}")
-        if len(value) != self.length:
-            raise Exc__DataValidate(f"{self.length=}/{value!r}")
+        # if len(value) != self.length: # no need here! use in encoder_check!
+        #     raise Exc__DataValidate(f"{self.length=}/{value!r}")
 
     # ------------------------------------------------------------------------------------------------------------------
     @decor__validate_or_raise__param__strict_decoder
@@ -271,6 +246,28 @@ class CodecBytes_BytesRaw(Base_CodecBytes):
     @decor__validate_or_raise__param__strict_encoder
     def _encode_strict(self, value: TYPING__BYTES_DRAFT) -> bytes | NoReturn:
         return bytes(value)
+
+
+# ======================================================================================================================
+class CodecBytes_Bool(Base_CodecBytes):
+    """
+    NOTE: length could be ANY!!! not always 1!!!
+    """
+    def _validate_or_raise__inits(self) -> None | NoReturn:
+        # if self.length != 1: you can use any length!
+        if self.scale_is_used:
+            raise Exc__ParamsInit(f"scale не поддерживается/{self.scale=}")
+
+    # ------------------------------------------------------------------------------------------------------------------
+    @decor__validate_or_raise__param__strict_decoder
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> bool:
+        return super()._decode_strict(raw) != 0
+
+    @decor__validate_or_raise__param__strict_encoder
+    def _encode_strict(self, value: bool | int | Any) -> bytes | NoReturn:
+        value_bool = bool(value)
+        value_int = int(value_bool)
+        return super()._encode_strict(value_int)
 
 
 # ======================================================================================================================
@@ -300,7 +297,7 @@ class CodecBytes_NumFloat_255F99(Base_CodecBytes):
         if value < 0:
             raise Exc__DataValidate(f"positive only! {value!r}")
         if round(float(value), 2) > 255.99:
-            raise Exc__DataValidate(f"<255! {value!r}")
+            raise Exc__DataValidate(f"<255.99! {value!r}")
 
     # ------------------------------------------------------------------------------------------------------------------
     @decor__validate_or_raise__param__strict_decoder
