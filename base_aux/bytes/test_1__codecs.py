@@ -425,6 +425,73 @@ TEST_CASES = [
         [Exc__BytesRepresented, Exc__BytesRepresented, b'\xFF\x63', b'\xFF\x63'],   # принудительное округление!!!
         [Exc__BytesRepresented, Exc__BytesRepresented, Exc__DataValidate, Exc__DataValidate],
     ]),
+
+    # SCALE ---------------------------------------------------------------------------------
+    (dict(scale=10, length=1), b'\x00', [
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [0, 0,                                  Exc__DataValidate, b'\x00'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+    ]),
+    (dict(scale=10, length=1), b'\x01', [
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [0.1, 0.1,                              Exc__DataValidate, b'\x01'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+    ]),
+    (dict(scale=0.1, length=1), b'\x01', [
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [10, 10,                                Exc__DataValidate, b'\x01'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+    ]),
+    (dict(scale=10, length=1), b'\xFF', [
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [25.5, 25.5,                            Exc__DataValidate, b'\xFF'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+    ]),
+
+    (dict(scale=10, length=1), 0, [
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x00', b'\x00'],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+    ]),
+    (dict(scale=10, length=1), 1, [
+        [Exc__ParamsInit, Exc__ParamsInit,              Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,              Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  b'\x0A', b'\x0A'],
+        [Exc__ParamsInit, Exc__ParamsInit,              Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,              Exc__ParamsInit, Exc__ParamsInit],
+    ]),
+    (dict(scale=10, length=1), 255, [
+        [Exc__ParamsInit, Exc__ParamsInit,              Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,              Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,  Exc__DataValidate, Exc__DataValidate],
+        [Exc__ParamsInit, Exc__ParamsInit,              Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit,              Exc__ParamsInit, Exc__ParamsInit],
+    ]),
+
+    (dict(scale=0.1, length=1), 1, [
+        [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,      b'\x00', b'\x00'],
+        [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+    ]),
+    (dict(scale=0.1, length=1), 10, [
+        [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__BytesRepresented, Exc__BytesRepresented,      b'\x01', b'\x01'],
+        [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+        [Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit],
+    ]),
 ]
 
 
@@ -469,4 +536,3 @@ class Test1_Codecs:
 
 
 # ======================================================================================================================
-# TODO: add SCALE!!!!

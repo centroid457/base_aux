@@ -96,8 +96,6 @@ class Base_CodecBytes(Abc_CodecBytes):
     big_endian: bool = True
     scale: int | float = 1    # devider for raw_value to get expecting scaled value
 
-    PAYLOAD: bool = True    # when use parsing to dict, use payload_only parameter to skip not important fields
-
     def __init__(self, *, length: int = None, big_endian: bool = None, scale: int | float | None = None) -> None | NoReturn:
         # ----------------------------------
         if length is not None:
@@ -397,18 +395,15 @@ class CodecBytes_AsciiPrintable(Base_CodecBytes):
 
 # ALIASES=just exact names =============================================================================================
 class CodecBytes_Start(CodecBytes_BytesRaw):
-    PAYLOAD = False
     pass
 
 
 class CodecBytes_Stop(CodecBytes_BytesRaw):
-    PAYLOAD = False
     pass
 
 
 # ----------------------------------------------------------------------------------------------------------------------
 class CodecBytes_CRC(CodecBytes_NumInt):
-    PAYLOAD = False
     pass
 
 
