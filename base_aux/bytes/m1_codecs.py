@@ -96,7 +96,10 @@ class Base_BytesCodec(Abc_BytesCodec):
     big_endian: bool = True
     multiplier: int | float = 1    # multiplier for raw_value to get expecting scaled value
 
-    def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None) -> None | NoReturn:
+    DEFAULT_VALUE: Any = 0
+    default: Any
+
+    def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None, default: Any = None) -> None | NoReturn:
         # ----------------------------------
         if length is not None:
             self.length = length
@@ -112,6 +115,12 @@ class Base_BytesCodec(Abc_BytesCodec):
             self.multiplier = multiplier
         if not isinstance(self.multiplier, (int, float)) or self.multiplier <= 0:
             raise Exc__ParamsInit(f"multiplier некорректен /{self.multiplier=}")
+
+        # ----------------------------------
+        if default is not None:
+            self.default = default
+        else:
+            self.default = self.DEFAULT_VALUE
 
         # ----------------------------------
         self._validate_or_raise__inits()
@@ -173,7 +182,8 @@ class Base_BytesCodec(Abc_BytesCodec):
         return source / self.multiplier
 
     # NEW CLASS --------------------------------------------------------------------------------------------------------
-    def _validate_or_raise__inits(self) -> None | NoReturn: pass
+    def _validate_or_raise__inits(self) -> None | NoReturn:
+        self._validate_or_raise__encoder_param(self.default)
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if is__bytes_represented(value):
@@ -210,6 +220,8 @@ class BytesCodec_NumInt(Base_BytesCodec):
     зашифрованное целое число!
     его можно превратить в декодированное float через multiplier!
     """
+    DEFAULT_VALUE = 0
+
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if not isinstance(value, (int, float)):
             raise Exc__DataValidate(f"int! {value!r}")
@@ -223,11 +235,44 @@ class BytesCodec_BytesRaw(Base_BytesCodec):
     «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
     Сырые bytes/list[int] и так проходят через encode_and_validate() без вызова _encode().
     """
+    DEFAULT_VALUE = b'\x00'
+
+    def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None, default: Any = None) -> None | NoReturn:
+        # ----------------------------------
+        if length is not None:
+            self.length = length
+        if not isinstance(self.length, int) or self.length < 1:
+            raise Exc__ParamsInit(f"{self.length=}")
+
+        # ----------------------------------
+        if big_endian is not None:
+            self.big_endian = big_endian
+
+        # ----------------------------------
+        if multiplier is not None:
+            self.multiplier = multiplier
+        if not isinstance(self.multiplier, (int, float)) or self.multiplier <= 0:
+            raise Exc__ParamsInit(f"multiplier некорректен/{self.multiplier=}")
+
+        # ----------------------------------
+        if default is not None:
+            self.default = default
+        else:
+            self.default = self.DEFAULT_VALUE
+            # NORMALIZE DEFAULT!
+            if len(self.default) != self.length:
+                self.default *= self.length
+
+        # ----------------------------------
+        self._validate_or_raise__inits()
+
     def _validate_or_raise__inits(self) -> None | NoReturn:
         if self.multiplier_is_used:
             raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
         if not self.big_endian:
             raise Exc__ParamsInit(f"only True!/{self.big_endian=}")
+
+        self._validate_or_raise__encoder_param(self.default)
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         bytes_represented = is__bytes_represented(value)
@@ -251,10 +296,14 @@ class BytesCodec_Bool(Base_BytesCodec):
     """
     NOTE: length could be ANY!!! not always 1!!!
     """
+    DEFAULT_VALUE = False
+
     def _validate_or_raise__inits(self) -> None | NoReturn:
         # if self.length != 1: you can use any length!
         if self.multiplier_is_used:
             raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
+
+        self._validate_or_raise__encoder_param(self.default)
 
     # ------------------------------------------------------------------------------------------------------------------
     @decor__validate_or_raise__param__strict_decoder
@@ -279,6 +328,7 @@ class BytesCodec_NumFloat_255F99(Base_BytesCodec):
         0 <= part_INT <= 255
         0 <= part_FRAC <= 99
     """
+    DEFAULT_VALUE = 0.0
     length: int = 2
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -288,6 +338,8 @@ class BytesCodec_NumFloat_255F99(Base_BytesCodec):
 
         if self.multiplier_is_used:
             raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
+
+        self._validate_or_raise__encoder_param(self.default)
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if not isinstance(value, (int, float)):
@@ -332,6 +384,7 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
     NO NEW LINES!!!
     ONLY DATA IN PCKG FIELD!!!
     """
+    DEFAULT_VALUE = ""
     ljust: bool = True
     blank_byte: bytes = b"\x00"
 
@@ -351,6 +404,7 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
             raise Exc__ParamsInit(f"{self.ljust=}")
         if not isinstance(self.blank_byte, bytes) or len(self.blank_byte) != 1:
             raise Exc__ParamsInit(f"{self.blank_byte=}")
+        self._validate_or_raise__encoder_param(self.default)
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if not isinstance(value, str):
