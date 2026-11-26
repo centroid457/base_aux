@@ -57,9 +57,6 @@ class ByteSchema:
     def __init__(self, name: str, fields: list[ByteFieldSpec]) -> None | NoReturn:
         self.name = name
         self.fields: list[ByteFieldSpec] = list(fields)
-        self.fields_by_name: dict[str, ByteFieldSpec] = {f.name: f for f in self.fields}
-        if len(self.fields_by_name) != len(self.fields):
-            raise Exc__ParamsInit(f"schema {name!r}: duplicate field names")
         self._validate_or_raise__layout()
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -78,13 +75,17 @@ class ByteSchema:
             cursor = e
 
     # ------------------------------------------------------------------------------------------------------------------
+    def get_field(self, name: str) -> ByteFieldSpec | NoReturn:
+        for field in self.fields:
+            if field.name == name:
+                return field
+
+        raise IndexError(f"{name=} not in fields")
+
+    # ------------------------------------------------------------------------------------------------------------------
     @property
     def length(self) -> int:
-        return max((f._index__next_field for f in self.fields), default=0)
-
-    @property
-    def length_expected(self) -> int:
-        return self.length
+        return sum((f.length for f in self.fields))
 
     # ------------------------------------------------------------------------------------------------------------------
     def match_head(self, head: TYPING__BYTES_DRAFT) -> bool:
