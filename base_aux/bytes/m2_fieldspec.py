@@ -14,7 +14,7 @@ class ByteFieldSpec:
     name: str
     index: int
     codec: Base_BytesCodec
-    default: Any = None
+    default: Any | None = None
 
     validator: TYPING__BYTE_FIELD_VALIDATOR = None      # CHECKING FIELD!!!
 

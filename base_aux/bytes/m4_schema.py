@@ -66,7 +66,13 @@ class BytePackageSchema:
     # ------------------------------------------------------------------------------------------------------------------
     def _validate_or_raise__layout(self) -> None | NoReturn:
         cursor: int = 0
+        names = set()
         for field in self.fields:
+            name = field.name
+            if name in names:
+                raise Exc__ParamsInit(f"validate new {name=} already in {names}")
+            names.add(name)
+
             if field.index != cursor:
                 raise Exc__ParamsInit(f"validate {cursor=}!={field.index=} /{field=}")
             else:
@@ -87,6 +93,10 @@ class BytePackageSchema:
 
     def __len__(self) -> int:
         return self.length
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def __iter__(self) -> Iterable[ByteFieldSpec]:
+        yield from self.fields
 
     # ------------------------------------------------------------------------------------------------------------------
     def build(self, source: TYPING__BYTES_DRAFT) -> BytePackage:

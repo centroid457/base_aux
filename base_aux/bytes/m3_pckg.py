@@ -27,42 +27,32 @@ class BytePackage:
         else:
             if not is__bytes_represented(source):
                 raise Exc__BytesRepresented(f"is__bytes_represented=FALSE/{source=}")
-            raw = bytearray(source)
-            if len(raw) != schema.length:
-                raise Exc__BytesLength(f"{self.schema.name}: ожидалось {schema.length=} байт, получено {len(raw)=}")
-            self.source = raw
+            self.source = bytearray(source)
 
-        self._refresh_cache()
+        self.check_or_raise__length()
 
-    # ------------------------------------------------------------------------------------------------------------------
+    def check_or_raise__length(self) -> None | NoReturn:
+        if len(self.source) != self.schema.length:
+            raise Exc__BytesLength(f"{self.schema.name}: ожидалось {self.schema.length=} байт, получено {len(self.source)=}")
+
+    # ==================================================================================================================
+    def to_bytes(self) -> bytes:
+        return bytes(self.source)
+
+    def to_dict(self) -> dict[str, Any]:
+        result = {}
+        for field in self.schema:
+            result[field.name] = field.decode(self.source)
+        return result
+
+    # ==================================================================================================================
     def __len__(self) -> int:
         return len(self.source)
 
-    def __getitem__(self, name: str) -> Any:
-        return self._values[name]
-
-    def __setitem__(self, name: str, value: Any) -> None | NoReturn:
-        field = self.get__field(name)
-
-        raw = field.encode(value)  # codec.encode_and_validate: bytes как есть, иначе через кодек
-        value = field.decode(raw)
-
-        # IF OK -> APPLY
-        self.source[field.index:field._index__next_field] = raw
-        self._raws[name] = raw
-        self._values[name] = value
-
     # ------------------------------------------------------------------------------------------------------------------
-    def get_field__raw(self, name: str) -> bytes | NoReturn:
-        return self._raws[name]
-
-    def get_field__value(self, name: str) -> Any | NoReturn:
-        return self._values[name]
-
     def get__field(self, name: str) -> ByteFieldSpec | NoReturn:
         return self.schema.get_field[name]
 
-    # ------------------------------------------------------------------------------------------------------------------
     def check_field_exists(self, name: str) -> bool:
         try:
             self.schema.get_field(name)
@@ -70,57 +60,71 @@ class BytePackage:
         except:
             return False
 
+    # ------------------------------------------------------------------------------------------------------------------
+    def get_field__raw(self, name: str) -> bytes | NoReturn:
+        field = self.get__field(name)
+        return field._extract_bytes(self.source)
+
+    def get_field__value(self, name: str) -> Any | NoReturn:
+        field = self.get__field(name)
+        return field.decode(self.source)
+
+    def __getitem__(self, name: str) -> Any | NoReturn:
+        return self.get_field__value(name)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def set_field__value(self, name: str, value: Any) -> None | NoReturn:
+        field = self.get__field(name)
+        raw = field.encode(value)  # codec.encode_and_validate: bytes как есть, иначе через кодек НО все равно проверка типов проводится
+        self.source[field.index: field._index__next_field] = raw
+
+    def __setitem__(self, name: str, value: Any) -> None | NoReturn:
+        self.set_field__value(name, value)
+
     # ==================================================================================================================
     def _build_empty_source(self) -> bytearray:
         """Сборка пакета из default-значений полей (или байтов валидатора)."""
         buf = bytearray(self.schema.length)
-        for field in self.schema.fields:
+        for field in self.schema:
+            # 1=def value ------------------
+            def_value = None
             if field.default is not None:
-                raw = field.encode(field.default)
-            else:
-                # пустое значение: для codec'ов, требующих bytes-represented (Start/Stop) —
-                # нужен явный default, иначе encode(0) кинет валидатор кодека.
-                # Для числовых/ascii — 0/пустая строка.
-                try:
-                    raw = field.encode(0)
-                except Exception:
-                    raw = b"\x00" * field.length
+                def_value = field.default
+            elif field.codec.default is not None:
+                def_value = field.codec.default
 
-            if len(raw) != field.length:
-                raise Exc__BytesLength(f"{self.schema.name}.{field.name}: default длина {len(raw)} != {field.length}")
-
+            # 2=raw value ------------------
+            raw = field.encode(def_value)
             buf[field.index: field._index__next_field] = raw
 
         return bytearray(buf)
 
-    def _refresh_cache(self) -> None:
-        self._raws: dict[str, bytes] = {}
-        self._values: dict[str, Any] = {}
-        for field in self.schema.fields:
-            raw = field._extract_bytes(self.source)
-            self._raws[field.name] = raw
-            try:
-                self._values[field.name] = field.codec.decode_and_validate(raw)
-            except Exception:
-                # битые данные не должны валить конструктор — покажем через validate()
-                self._values[field.name] = None
-
     # ==================================================================================================================
-    def to_dict(self) -> dict[str, Any]:
-        return dict(self._values)
 
-    def to_bytes(self) -> bytes:
-        return bytes(self.source)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     def __str__(self) -> str:
         ok, _ = self.validate()
         lines = [f"<BytePackage schema={self.schema.name} len={len(self.source)} valid={ok}>",
                  f"  raw: {self.source.hex(':')}"]
-        for field in self.schema.fields:
+        for field in self.schema:
             lines.append(f"  {field.name:<14} = {self._values[field.name]!r:<20} ({self._raws[field.name].hex(' ')})")
         return "\n".join(lines)
-
-
 
 
 
@@ -133,7 +137,7 @@ class BytePackage:
         if len(self.source) != self.schema.length:
             errors.append(f"length: ожидалось {self.schema.length}, получено {len(self.source)}")
             return (False, errors)
-        for field in self.schema.fields:
+        for field in self.schema:
             if not field.validate(self.source):
                 errors.append(f"{field.name}: invalid")
         return (not errors, errors)
