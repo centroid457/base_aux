@@ -48,31 +48,29 @@ PKG_SCHEMAS = dict(
 
 
 # ======================================================================================================================
-class ByteSchema:
+class BytePackageSchema:
     """
+    GOAL
     Описание пакета. Создаётся без данных.
     Поля раскладываются по индексам, проверяется отсутствие пересечений и дыр.
+
+    # дыры не допускаем: build_empty должен уметь собрать весь пакет
     """
 
     def __init__(self, name: str, fields: list[ByteFieldSpec]) -> None | NoReturn:
         self.name = name
         self.fields: list[ByteFieldSpec] = list(fields)
+
         self._validate_or_raise__layout()
 
     # ------------------------------------------------------------------------------------------------------------------
     def _validate_or_raise__layout(self) -> None | NoReturn:
-        spans = sorted((f.index, f._index__next_field, f.name) for f in self.fields)
-        for (s1, e1, n1), (s2, e2, n2) in zip(spans, spans[1:]):
-            if s2 < e1:
-                raise Exc__ParamsInit(f"schema {self.name!r}: поля {n1!r} и {n2!r} пересекаются")
-        if spans and spans[0][0] != 0:
-            raise Exc__ParamsInit(f"schema {self.name!r}: первое поле должно начинаться с 0")
-        # дыры не допускаем: build_empty должен уметь собрать весь пакет
-        cursor = 0
-        for s, e, n in spans:
-            if s != cursor:
-                raise Exc__ParamsInit(f"schema {self.name!r}: дыра перед полем {n!r} ({cursor}..{s})")
-            cursor = e
+        cursor: int = 0
+        for field in self.fields:
+            if field.index != cursor:
+                raise Exc__ParamsInit(f"validate {cursor=}!={field.index=} /{field=}")
+            else:
+                cursor = field._index__next_field
 
     # ------------------------------------------------------------------------------------------------------------------
     def get_field(self, name: str) -> ByteFieldSpec | NoReturn:
@@ -85,32 +83,21 @@ class ByteSchema:
     # ------------------------------------------------------------------------------------------------------------------
     @property
     def length(self) -> int:
-        return sum((f.length for f in self.fields))
+        return sum((field.length for field in self.fields))
+
+    def __len__(self) -> int:
+        return self.length
 
     # ------------------------------------------------------------------------------------------------------------------
-    def match_head(self, head: TYPING__BYTES_DRAFT) -> bool:
-        """
-        Проверка только «головы» потока — до чтения всего пакета.
-        Использует валидатор первого поля (если задан).
-        """
-        if not is__bytes_represented(head):
-            return False
-        raw = bytes(head)
-        first = self.fields[0]
-        if len(raw) < first.length:
-            return False
-        return first.validate(raw[: first.length])
-
-    # ------------------------------------------------------------------------------------------------------------------
-    def build(self, source: TYPING__BYTES_DRAFT) -> "BytePackage":
+    def build(self, source: TYPING__BYTES_DRAFT) -> BytePackage:
         return BytePackage(self, source)
 
-    def build_empty(self) -> "BytePackage":
+    def build_empty(self) -> BytePackage:
         return BytePackage(self, None)
 
     # ------------------------------------------------------------------------------------------------------------------
     def __repr__(self) -> str:
-        return f"<ByteSchema {self.name!r} fields={len(self.fields)} length={self.length}>"
+        return f"<BytePackageSchema name={self.name}, fields={len(self.fields)}, length={self.length}>"
 
 
 # ======================================================================================================================
