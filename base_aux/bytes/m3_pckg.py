@@ -12,9 +12,7 @@ class BytePackage:
     """
     Разобранные данные пакета.
     pkg[name]        -> декодированное значение (через codec)
-    pkg.raw(name)    -> сырые байты поля
     pkg[name] = x    -> кодирование (число через кодек; bytes/list[int] — как есть)
-    pkg.validate()   -> (ok, errors)
     """
     schema: 'BytePackageSchema'
     source: bytearray
@@ -36,8 +34,15 @@ class BytePackage:
             raise Exc__BytesLength(f"{self.schema.name}: ожидалось {self.schema.length=} байт, получено {len(self.source)=}")
 
     # ==================================================================================================================
+    def __str__(self) -> str:
+        result = f"{self.__class__.__name__}(len={len(self.source)},hex={self.to_hex()},schema={self.schema.name})"
+        return result
+
     def to_bytes(self) -> bytes:
         return bytes(self.source)
+
+    def to_hex(self, sep: str = ':') -> str:
+        return self.to_bytes().hex(sep)
 
     def to_dict(self) -> dict[str, Any]:
         result = {}
@@ -100,37 +105,12 @@ class BytePackage:
         return bytearray(buf)
 
     # ==================================================================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    def __str__(self) -> str:
-        ok, _ = self.validate()
-        lines = [f"<BytePackage schema={self.schema.name} len={len(self.source)} valid={ok}>",
-                 f"  raw: {self.source.hex(':')}"]
-        for field in self.schema:
-            lines.append(f"  {field.name:<14} = {self._values[field.name]!r:<20} ({self._raws[field.name].hex(' ')})")
-        return "\n".join(lines)
-
-
-
-
-
-
+    # ==================================================================================================================
+    # ==================================================================================================================
+    # ==================================================================================================================
+    # ==================================================================================================================
+    # ==================================================================================================================
+    # ==================================================================================================================
     # ==================================================================================================================
     def validate(self) -> tuple[bool, list[str]]:
         errors: list[str] = []
@@ -141,12 +121,6 @@ class BytePackage:
             if not field.validate(self.source):
                 errors.append(f"{field.name}: invalid")
         return (not errors, errors)
-
-    def validate_or_raise(self) -> "BytePackage":
-        ok, errors = self.validate()
-        if not ok:
-            raise Exc__DataValidate(f"[{self.schema.name}] " + "; ".join(errors))
-        return self
 
 
 # ======================================================================================================================
