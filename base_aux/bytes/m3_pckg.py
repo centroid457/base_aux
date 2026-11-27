@@ -88,15 +88,15 @@ class BytePackage:
 
     # ==================================================================================================================
     def _build_empty_source(self) -> bytearray:
-        """Сборка пакета из default-значений полей (или байтов валидатора)."""
+        """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
         buf = bytearray(self.schema.length)
         for field in self.schema:
             # 1=def value ------------------
             def_value = None
             if field.default is not None:
                 def_value = field.default
-            elif field.codec.default is not None:
-                def_value = field.codec.default
+            elif field.codec.blank_value is not None:
+                def_value = field.codec.blank_value
 
             # 2=raw value ------------------
             raw = field.encode(def_value)

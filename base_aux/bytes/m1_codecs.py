@@ -96,10 +96,10 @@ class Base_BytesCodec(Abc_BytesCodec):
     big_endian: bool = True
     multiplier: int | float = 1    # multiplier for raw_value to get expecting scaled value
 
-    DEFAULT_VALUE: Any = 0
-    default: Any
+    DEFAULT_BLANK_VALUE: Any = 0
+    blank_value: Any
 
-    def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None, default: Any = None) -> None | NoReturn:
+    def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None, blank_value: Any = None) -> None | NoReturn:
         # ----------------------------------
         if length is not None:
             self.length = length
@@ -117,10 +117,10 @@ class Base_BytesCodec(Abc_BytesCodec):
             raise Exc__ParamsInit(f"multiplier некорректен /{self.multiplier=}")
 
         # ----------------------------------
-        if default is not None:
-            self.default = default
+        if blank_value is not None:
+            self.blank_value = blank_value
         else:
-            self.default = self.DEFAULT_VALUE
+            self.blank_value = self.DEFAULT_BLANK_VALUE
 
         # ----------------------------------
         self._validate_or_raise__inits()
@@ -183,7 +183,7 @@ class Base_BytesCodec(Abc_BytesCodec):
 
     # NEW CLASS --------------------------------------------------------------------------------------------------------
     def _validate_or_raise__inits(self) -> None | NoReturn:
-        self._validate_or_raise__encoder_param(self.default)
+        self._validate_or_raise__encoder_param(self.blank_value)
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if is__bytes_represented(value):
@@ -220,7 +220,7 @@ class BytesCodec_NumInt(Base_BytesCodec):
     зашифрованное целое число!
     его можно превратить в декодированное float через multiplier!
     """
-    DEFAULT_VALUE = 0
+    DEFAULT_BLANK_VALUE = 0
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if not isinstance(value, (int, float)):
@@ -235,9 +235,9 @@ class BytesCodec_BytesRaw(Base_BytesCodec):
     «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
     Сырые bytes/list[int] и так проходят через encode_and_validate() без вызова _encode().
     """
-    DEFAULT_VALUE = b'\x00'
+    DEFAULT_BLANK_VALUE = b'\x00'
 
-    def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None, default: Any = None) -> None | NoReturn:
+    def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None, blank_value: Any = None) -> None | NoReturn:
         # ----------------------------------
         if length is not None:
             self.length = length
@@ -255,13 +255,13 @@ class BytesCodec_BytesRaw(Base_BytesCodec):
             raise Exc__ParamsInit(f"multiplier некорректен/{self.multiplier=}")
 
         # ----------------------------------
-        if default is not None:
-            self.default = default
+        if blank_value is not None:
+            self.blank_value = blank_value
         else:
-            self.default = self.DEFAULT_VALUE
+            self.blank_value = self.DEFAULT_BLANK_VALUE
             # NORMALIZE DEFAULT!
-            if len(self.default) != self.length:
-                self.default *= self.length
+            if len(self.blank_value) != self.length:
+                self.blank_value *= self.length
 
         # ----------------------------------
         self._validate_or_raise__inits()
@@ -272,7 +272,7 @@ class BytesCodec_BytesRaw(Base_BytesCodec):
         if not self.big_endian:
             raise Exc__ParamsInit(f"only True!/{self.big_endian=}")
 
-        self._validate_or_raise__encoder_param(self.default)
+        self._validate_or_raise__encoder_param(self.blank_value)
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         bytes_represented = is__bytes_represented(value)
@@ -296,14 +296,14 @@ class BytesCodec_Bool(Base_BytesCodec):
     """
     NOTE: length could be ANY!!! not always 1!!!
     """
-    DEFAULT_VALUE = False
+    DEFAULT_BLANK_VALUE = False
 
     def _validate_or_raise__inits(self) -> None | NoReturn:
         # if self.length != 1: you can use any length!
         if self.multiplier_is_used:
             raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
 
-        self._validate_or_raise__encoder_param(self.default)
+        self._validate_or_raise__encoder_param(self.blank_value)
 
     # ------------------------------------------------------------------------------------------------------------------
     @decor__validate_or_raise__param__strict_decoder
@@ -328,7 +328,7 @@ class BytesCodec_NumFloat_255F99(Base_BytesCodec):
         0 <= part_INT <= 255
         0 <= part_FRAC <= 99
     """
-    DEFAULT_VALUE = 0.0
+    DEFAULT_BLANK_VALUE = 0.0
     length: int = 2
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -339,7 +339,7 @@ class BytesCodec_NumFloat_255F99(Base_BytesCodec):
         if self.multiplier_is_used:
             raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
 
-        self._validate_or_raise__encoder_param(self.default)
+        self._validate_or_raise__encoder_param(self.blank_value)
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if not isinstance(value, (int, float)):
@@ -384,7 +384,7 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
     NO NEW LINES!!!
     ONLY DATA IN PCKG FIELD!!!
     """
-    DEFAULT_VALUE = ""
+    DEFAULT_BLANK_VALUE = ""
     ljust: bool = True
     blank_byte: bytes = b"\x00"
 
@@ -404,7 +404,7 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
             raise Exc__ParamsInit(f"{self.ljust=}")
         if not isinstance(self.blank_byte, bytes) or len(self.blank_byte) != 1:
             raise Exc__ParamsInit(f"{self.blank_byte=}")
-        self._validate_or_raise__encoder_param(self.default)
+        self._validate_or_raise__encoder_param(self.blank_value)
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if not isinstance(value, str):
