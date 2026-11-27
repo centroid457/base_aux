@@ -63,6 +63,8 @@ smbus2      #MIT/linuxOnly
 telebot     #GPL2
 paramiko    ##GPL2.1
 
+hid
+
 RsInstrument    #MIT  VISA(on Rohde&Schwarz)
 
 # SERVERS -------------------
