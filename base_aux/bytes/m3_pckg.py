@@ -15,7 +15,8 @@ class BytePackage:
     pkg[name] = x    -> кодирование (число через кодек; bytes/list[int] — как есть)
     """
     schema: 'BytePackageSchema'
-    source: bytearray
+    _bytearray: bytearray
+
     crc_range: tuple[int, int]
     crc_func: Callable[[bytes], int]
 
@@ -23,11 +24,11 @@ class BytePackage:
         self.schema = schema
 
         if source is None:
-            self.source = self._build_empty_source()
+            self._bytearray = self._build_empty()
         else:
             if not is__bytes_represented(source):
                 raise Exc__BytesRepresented(f"is__bytes_represented=FALSE/{source=}")
-            self.source = bytearray(source)
+            self._bytearray = bytearray(source)
 
         if crc_range is not None:
             self.crc_range = crc_range
@@ -40,11 +41,11 @@ class BytePackage:
 
     # ==================================================================================================================
     def __str__(self) -> str:
-        result = f"{self.__class__.__name__}(len={len(self.source)},hex={self.to_hex()},schema={self.schema.name})"
+        result = f"{self.__class__.__name__}(len={len(self._bytearray)},hex={self.to_hex()},schema={self.schema.name})"
         return result
 
     def to_bytes(self) -> bytes:
-        return bytes(self.source)
+        return bytes(self._bytearray)
 
     def to_hex(self, sep: str = ':') -> str:
         return self.to_bytes().hex(sep)
@@ -52,20 +53,20 @@ class BytePackage:
     def to_dict(self) -> dict[str, Any]:
         result = {}
         for field in self.schema:
-            result[field.name] = field.decode(self.source)
+            result[field.name] = field.decode(self._bytearray)
         return result
 
     # ==================================================================================================================
     def __len__(self) -> int:
-        return len(self.source)
+        return len(self._bytearray)
 
     @property
     def length(self) -> int:
-        return len(self.source)
+        return len(self._bytearray)
 
     def check_or_raise__length(self) -> None | NoReturn:
-        if len(self.source) != self.schema.length:
-            raise Exc__BytesLength(f"{self.schema.name}: ожидалось {self.schema.length=} байт, получено {len(self.source)=}")
+        if len(self._bytearray) != self.schema.length:
+            raise Exc__BytesLength(f"{self.schema.name}: ожидалось {self.schema.length=} байт, получено {len(self._bytearray)=}")
 
     # ==================================================================================================================
     def get__field(self, name: str) -> ByteFieldSpec | NoReturn:
@@ -81,11 +82,11 @@ class BytePackage:
     # ------------------------------------------------------------------------------------------------------------------
     def get_field__raw(self, name: str) -> bytes | NoReturn:
         field = self.get__field(name)
-        return field._extract_bytes(self.source)
+        return field._extract_bytes(self._bytearray)
 
     def get_field__value(self, name: str) -> Any | NoReturn:
         field = self.get__field(name)
-        return field.decode(self.source)
+        return field.decode(self._bytearray)
 
     def __getitem__(self, name: str) -> Any | NoReturn:
         return self.get_field__value(name)
@@ -94,7 +95,7 @@ class BytePackage:
     def set_field__value(self, name: str, value: Any, crc_update: bool = True) -> None | NoReturn:
         field = self.get__field(name)
         raw = field.encode(value)  # codec.encode_and_validate: bytes как есть, иначе через кодек НО все равно проверка типов проводится
-        self.source[field.index: field._index__next_field] = raw
+        self._bytearray[field.index: field._index__next_field] = raw
 
         if crc_update:
             self.crc_update()
@@ -107,11 +108,11 @@ class BytePackage:
         if self.crc_func:
             crc_field = self.schema.get_field__crc()
             crc_field_name = crc_field.name
-            crc_value = self.crc_func(self.source[self.crc_range[0]: self.crc_range[1]])
+            crc_value = self.crc_func(self._bytearray[self.crc_range[0]: self.crc_range[1]])
             self.set_field__value(crc_field_name, crc_value)
 
     # ==================================================================================================================
-    def _build_empty_source(self) -> bytearray:
+    def _build_empty(self) -> bytearray:
         """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
         buf = bytearray(self.schema.length)
         for field in self.schema:
@@ -138,11 +139,11 @@ class BytePackage:
     # ==================================================================================================================
     def validate(self) -> tuple[bool, list[str]]:
         errors: list[str] = []
-        if len(self.source) != self.schema.length:
-            errors.append(f"length: ожидалось {self.schema.length}, получено {len(self.source)}")
+        if len(self._bytearray) != self.schema.length:
+            errors.append(f"length: ожидалось {self.schema.length}, получено {len(self._bytearray)}")
             return (False, errors)
         for field in self.schema:
-            if not field.validate(self.source):
+            if not field.validate(self._bytearray):
                 errors.append(f"{field.name}: invalid")
         return (not errors, errors)
 
