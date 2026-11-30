@@ -42,7 +42,7 @@ class ByteFieldSpec:
         return self.codec.encode_and_validate(value)
 
     # ------------------------------------------------------------------------------------------------------------------
-    def validate(self, pckg: bytes) -> bool:
+    def validate(self, pckg: bytes, raise_exc: bool = None) -> bool:
         try:
             raw: bytes = self._extract_bytes(pckg)
 
@@ -57,6 +57,8 @@ class ByteFieldSpec:
                 return True
 
         except Exception as exc:
+            if raise_exc:
+                raise exc
             return False
 
     # ------------------------------------------------------------------------------------------------------------------

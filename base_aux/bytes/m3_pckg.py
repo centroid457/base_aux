@@ -30,12 +30,14 @@ class BytePackage:
                 raise Exc__BytesRepresented(f"is__bytes_represented=FALSE/{source=}")
             self._bytearray = bytearray(source)
 
+        # -------CRC FIXME: move block into schema!!!
         if crc_range is not None:
             self.crc_range = crc_range
         else:
             self.crc_range = (0, self.length)
         if crc_func is not None:
             self.crc_func = crc_func
+        # -------CRC
 
         self.check_or_raise__length()
 
@@ -130,25 +132,22 @@ class BytePackage:
         return bytearray(buf)
 
     # ==================================================================================================================
-    # ==================================================================================================================
-    # ==================================================================================================================
-    # ==================================================================================================================
-    # ==================================================================================================================
-    # ==================================================================================================================
-    # ==================================================================================================================
-    # ==================================================================================================================
-    # TODO: FINISH or DEL!!!
-    # TODO: FINISH or DEL!!!
-    # TODO: FINISH or DEL!!!
-    def validate(self) -> tuple[bool, list[str]]:
-        errors: list[str] = []
-        if len(self._bytearray) != self.schema.length:
-            errors.append(f"length: ожидалось {self.schema.length}, получено {len(self._bytearray)}")
-            return (False, errors)
+    def validate(self) -> bool:
+        return not self.find_errors()
+
+    def find_errors(self) -> list[str]:
+        errors = []
+        try:
+            self.check_or_raise__length()
+        except Exception as exc:
+            errors.append(f"{exc!r}")
+
         for field in self.schema:
-            if not field.validate(self._bytearray):
-                errors.append(f"{field.name}: invalid")
-        return (not errors, errors)
+            try:
+                field.validate(self._bytearray, raise_exc=True)
+            except Exception as exc:
+                errors.append(f"{field.name=}={exc!r}")
+        return errors
 
 
 # ======================================================================================================================
