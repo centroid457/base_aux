@@ -114,7 +114,7 @@ class Base_BytesCodec(Abc_BytesCodec):
         if multiplier is not None:
             self.multiplier = multiplier
         if not isinstance(self.multiplier, (int, float)) or self.multiplier <= 0:
-            raise Exc__ParamsInit(f"multiplier некорректен /{self.multiplier=}")
+            raise Exc__ParamsInit(f"multiplier некорректен/{self.multiplier=}")
 
         # ----------------------------------
         if blank_value is not None:
@@ -123,6 +123,7 @@ class Base_BytesCodec(Abc_BytesCodec):
             self.blank_value = self.DEFAULT_BLANK_VALUE
 
         # ----------------------------------
+        self._init_fix()
         self._validate_or_raise__inits()
 
     # USER -------------------------------------------------------------------------------------------------------------
@@ -182,6 +183,9 @@ class Base_BytesCodec(Abc_BytesCodec):
         return source / self.multiplier
 
     # NEW CLASS --------------------------------------------------------------------------------------------------------
+    def _init_fix(self) -> None:
+        pass
+
     def _validate_or_raise__inits(self) -> None | NoReturn:
         self._validate_or_raise__encoder_param(self.blank_value)
 
@@ -232,39 +236,17 @@ class BytesCodec_NumInt(Base_BytesCodec):
 # ======================================================================================================================
 class BytesCodec_BytesRaw(Base_BytesCodec):
     """
-    «Без преобразований»: _decode → big-endian int (удобно для crc), _encode → int в байты.
-    Сырые bytes/list[int] и так проходят через encode_and_validate() без вызова _encode().
+    «Без преобразований»
+    значения являются bytes
     """
     DEFAULT_BLANK_VALUE = b'\x00'
 
-    def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None, blank_value: Any = None) -> None | NoReturn:
-        # ----------------------------------
-        if length is not None:
-            self.length = length
-        if not isinstance(self.length, int) or self.length < 1:
-            raise Exc__ParamsInit(f"{self.length=}")
-
-        # ----------------------------------
-        if big_endian is not None:
-            self.big_endian = big_endian
-
-        # ----------------------------------
-        if multiplier is not None:
-            self.multiplier = multiplier
-        if not isinstance(self.multiplier, (int, float)) or self.multiplier <= 0:
-            raise Exc__ParamsInit(f"multiplier некорректен/{self.multiplier=}")
-
-        # ----------------------------------
-        if blank_value is not None:
-            self.blank_value = blank_value
-        else:
-            self.blank_value = self.DEFAULT_BLANK_VALUE
-            # NORMALIZE DEFAULT!
-            if len(self.blank_value) != self.length:
-                self.blank_value *= self.length
-
-        # ----------------------------------
-        self._validate_or_raise__inits()
+    def _init_fix(self) -> None:
+        # NORMALIZE blank_value!
+        if self.blank_value == self.DEFAULT_BLANK_VALUE and len(self.blank_value) != self.length and self.length > 1:
+            value_bytes__len_extended = bytes(self.blank_value) * self.length
+            value_bytes__len_normolise = value_bytes__len_extended[:self.length]
+            self.blank_value = value_bytes__len_normolise
 
     def _validate_or_raise__inits(self) -> None | NoReturn:
         if self.multiplier_is_used:
@@ -289,6 +271,34 @@ class BytesCodec_BytesRaw(Base_BytesCodec):
     @decor__validate_or_raise__param__strict_encoder
     def _encode_strict(self, value: TYPING__BYTES_DRAFT) -> bytes | NoReturn:
         return bytes(value)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+class BytesCodec_BytesFill(BytesCodec_BytesRaw):
+    """
+    GOAL
+    mainly fill field by one byte like 0 or 255!
+    same as Clear or blank field.
+
+    TRY not to use def_value and encoding_value larger then one byte!
+    """
+    @decor__validate_or_raise__param__strict_encoder
+    def _encode_strict(self, value: TYPING__BYTES_DRAFT) -> bytes | NoReturn:
+        value = bytes(value)
+        if len(value) != self.length:
+            value_bytes__len_extended = value * self.length
+            value_bytes__len_normolise = value_bytes__len_extended[:self.length]
+            result = value_bytes__len_normolise
+        else:
+            result = value
+        return result
+
+class BytesCodec_BytesFill_00(BytesCodec_BytesFill):
+    DEFAULT_BLANK_VALUE = b'\x00'
+
+
+class BytesCodec_BytesFill_FF(BytesCodec_BytesFill):
+    DEFAULT_BLANK_VALUE = b'\xFF'
 
 
 # ======================================================================================================================
