@@ -86,26 +86,27 @@ class BytePackageSchema:
 
         raise IndexError(f"{name=} not in fields")
 
-    def get_field__start(self) -> ByteFieldSpec | NoReturn:
+    def get_field__start(self) -> ByteFieldSpec | None:
         for field in self.fields:
             if isinstance(field.codec, BytesCodec_Start):
                 return field
 
-        raise IndexError(f"BytesCodec_Start not in fields")
+        print(f"BytesCodec_Start not in fields")
 
-    def get_field__stop(self) -> ByteFieldSpec | NoReturn:
+    def get_field__stop(self) -> ByteFieldSpec | None:
         for field in self.fields:
             if isinstance(field.codec, BytesCodec_Stop):
                 return field
 
-        raise IndexError(f"BytesCodec_Stop not in fields")
+        print(f"BytesCodec_Stop not in fields")
 
-    def get_field__crc(self) -> ByteFieldSpec | NoReturn:
+    def get_field__crc(self) -> ByteFieldSpec | None:
         for field in self.fields:
             if isinstance(field.codec, BytesCodec_Crc):
                 return field
 
-        raise IndexError(f"BytesCodec_Crc not in fields")
+        print(f"BytesCodec_Crc not in fields")
+        # raise IndexError(f"BytesCodec_Crc not in fields")
 
     # ------------------------------------------------------------------------------------------------------------------
     @property

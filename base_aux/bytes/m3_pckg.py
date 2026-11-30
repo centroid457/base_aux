@@ -18,7 +18,7 @@ class BytePackage:
     _bytearray: bytearray
 
     crc_range: tuple[int, int]
-    crc_func: Callable[[bytes], int]
+    crc_func: Callable[[bytes], int] = None
 
     def __init__(self, schema: 'BytePackageSchema', source: TYPING__BYTES_DRAFT | None = None, crc_range: tuple[int, int] = None, crc_func: Callable[[TYPING__BYTES_DRAFT], int] = None) -> None | NoReturn:
         self.schema = schema
@@ -97,7 +97,7 @@ class BytePackage:
         raw = field.encode(value)  # codec.encode_and_validate: bytes как есть, иначе через кодек НО все равно проверка типов проводится
         self._bytearray[field.index: field._index__next_field] = raw
 
-        if crc_update:
+        if crc_update and field.index in range(*self.crc_range):
             self.crc_update()
 
     def __setitem__(self, name: str, value: Any) -> None | NoReturn:
@@ -105,8 +105,8 @@ class BytePackage:
 
     # ==================================================================================================================
     def crc_update(self) -> None | NoReturn:
-        if self.crc_func:
-            crc_field = self.schema.get_field__crc()
+        crc_field = self.schema.get_field__crc()
+        if self.crc_func and crc_field:
             crc_field_name = crc_field.name
             crc_value = self.crc_func(self._bytearray[self.crc_range[0]: self.crc_range[1]])
             self.set_field__value(crc_field_name, crc_value)
@@ -137,6 +137,9 @@ class BytePackage:
     # ==================================================================================================================
     # ==================================================================================================================
     # ==================================================================================================================
+    # TODO: FINISH or DEL!!!
+    # TODO: FINISH or DEL!!!
+    # TODO: FINISH or DEL!!!
     def validate(self) -> tuple[bool, list[str]]:
         errors: list[str] = []
         if len(self._bytearray) != self.schema.length:

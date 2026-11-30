@@ -246,10 +246,18 @@ class BytesCodec_BytesRaw(Base_BytesCodec):
 
     def _init_fix(self) -> None:
         # NORMALIZE blank_value!
-        if self.blank_value == self.DEFAULT_BLANK_VALUE and len(self.blank_value) != self.length and self.length > 1:
-            value_bytes__len_extended = bytes(self.blank_value) * self.length
-            value_bytes__len_normolise = value_bytes__len_extended[:self.length]
-            self.blank_value = value_bytes__len_normolise
+        if len(self.blank_value) != self.length:
+            self.blank_value = self._stretch_to_length(self.blank_value)
+
+    def _stretch_to_length(self, value: bytes) -> bytes:
+        value = bytes(value)
+        if len(value) != self.length:
+            value_bytes__len_extended = value * self.length
+            value_bytes__len_normolised = value_bytes__len_extended[:self.length]
+            result = value_bytes__len_normolised
+        else:
+            result = value
+        return result
 
     def _validate_or_raise__inits(self) -> None | NoReturn:
         if self.multiplier_is_used:
@@ -287,14 +295,7 @@ class BytesCodec_BytesFill(BytesCodec_BytesRaw):
     """
     @decor__validate_or_raise__param__strict_encoder
     def _encode_strict(self, value: TYPING__BYTES_DRAFT) -> bytes | NoReturn:
-        value = bytes(value)
-        if len(value) != self.length:
-            value_bytes__len_extended = value * self.length
-            value_bytes__len_normolise = value_bytes__len_extended[:self.length]
-            result = value_bytes__len_normolise
-        else:
-            result = value
-        return result
+        return self._stretch_to_length(value)
 
 class BytesCodec_BytesFill_00(BytesCodec_BytesFill):
     DEFAULT_BLANK_VALUE = b'\x00'
