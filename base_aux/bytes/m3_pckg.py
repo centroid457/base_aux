@@ -70,7 +70,7 @@ class BytePackage:
 
     # ==================================================================================================================
     def get__field(self, name: str) -> ByteFieldSpec | NoReturn:
-        return self.schema.get_field[name]
+        return self.schema.get_field(name)
 
     def check_field_exists(self, name: str) -> bool:
         try:
@@ -80,6 +80,9 @@ class BytePackage:
             return False
 
     # ------------------------------------------------------------------------------------------------------------------
+    def __getitem__(self, name: str) -> Any | NoReturn:
+        return self.get_field__value(name)
+
     def get_field__raw(self, name: str) -> bytes | NoReturn:
         field = self.get__field(name)
         return field._extract_bytes(self._bytearray)
@@ -88,20 +91,17 @@ class BytePackage:
         field = self.get__field(name)
         return field.decode(self._bytearray)
 
-    def __getitem__(self, name: str) -> Any | NoReturn:
-        return self.get_field__value(name)
-
     # ------------------------------------------------------------------------------------------------------------------
+    def __setitem__(self, name: str, value: Any) -> None | NoReturn:
+        self.set_field__value(name, value)
+
     def set_field__value(self, name: str, value: Any, crc_update: bool = True) -> None | NoReturn:
         field = self.get__field(name)
         raw = field.encode(value)  # codec.encode_and_validate: bytes как есть, иначе через кодек НО все равно проверка типов проводится
         self._bytearray[field.index: field._index__next_field] = raw
 
-        if crc_update and field.index in range(*self.crc_range):
+        if crc_update and field.index in range(*self.crc_range) and not field.is_crc:
             self.crc_update()
-
-    def __setitem__(self, name: str, value: Any) -> None | NoReturn:
-        self.set_field__value(name, value)
 
     # ==================================================================================================================
     def crc_update(self) -> None | NoReturn:
@@ -109,7 +109,7 @@ class BytePackage:
         if self.crc_func and crc_field:
             crc_field_name = crc_field.name
             crc_value = self.crc_func(self._bytearray[self.crc_range[0]: self.crc_range[1]])
-            self.set_field__value(crc_field_name, crc_value)
+            self.set_field__value(crc_field_name, crc_value, crc_update=False)
 
     # ==================================================================================================================
     def _build_empty(self) -> bytearray:
