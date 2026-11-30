@@ -23,13 +23,6 @@ class BytePackage:
     def __init__(self, schema: 'BytePackageSchema', source: TYPING__BYTES_DRAFT | None = None, crc_range: tuple[int, int] = None, crc_func: Callable[[TYPING__BYTES_DRAFT], int] = None) -> None | NoReturn:
         self.schema = schema
 
-        if source is None:
-            self._bytearray = self._build_empty()
-        else:
-            if not is__bytes_represented(source):
-                raise Exc__BytesRepresented(f"is__bytes_represented=FALSE/{source=}")
-            self._bytearray = bytearray(source)
-
         # -------CRC FIXME: move block into schema!!!
         if crc_range is not None:
             self.crc_range = crc_range
@@ -39,11 +32,19 @@ class BytePackage:
             self.crc_func = crc_func
         # -------CRC
 
+        if source is None:
+            self._bytearray = self._build_empty()
+            self.crc_update()
+        else:
+            if not is__bytes_represented(source):
+                raise Exc__BytesRepresented(f"is__bytes_represented=FALSE/{source=}")
+            self._bytearray = bytearray(source)
+
         self.check_or_raise__length()
 
     # ==================================================================================================================
     def __str__(self) -> str:
-        result = f"{self.__class__.__name__}(len={len(self._bytearray)},hex={self.to_hex()},schema={self.schema.name})"
+        result = f"{self.__class__.__name__}(len={len(self._bytearray)},schema={self.schema.name},hex={self.to_hex()})"
         return result
 
     def to_bytes(self) -> bytes:
@@ -115,6 +116,7 @@ class BytePackage:
 
     # ==================================================================================================================
     def _build_empty(self) -> bytearray:
+        # TODO: MOVE into SCHEMA!!!
         """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
         buf = bytearray(self.schema.length)
         for field in self.schema:
