@@ -1,13 +1,20 @@
 import hid
 import json
 import pytest
+import time
+import struct
 
 from base_aux.base_types.m2_info import *
 # from base_aux.aux_attr.m4_dump1_dumping1_dict import *
 
 
 # ======================================================================================================================
-def test_1__explore_hids():
+vid = 1155
+pid = 22352
+
+
+# ======================================================================================================================
+def test_1__dl24_explore():
     items = hid.enumerate()
     print(len(items))
     for item in items:
@@ -85,15 +92,51 @@ def test_1__explore_hids():
 
 
 # ======================================================================================================================
-def test_2__connect_dl24():
-    vid = 1155
-    pid = 22352
-
+def test_2__dl24_connect():
     with hid.Device(vid, pid) as dev:
         # ObjectInfo(dev).print()
-        print(f'Device manufacturer: {dev.manufacturer}')
-        print(f'Product: {dev.product}')
-        print(f'Serial Number: {dev.serial}')
+        print(f'{dev.manufacturer=}')
+        print(f'{dev.product=}')
+        print(f'{dev.serial=}')
+
+
+# ======================================================================================================================
+def test_3__dl24_work():
+    # Обратите внимание: в C-коде вы отправляете 64 или 65 байт (в зависимости от массива).
+    # В Python нужно явно указывать Report ID (первый байт) и данные.
+    # Если ваше устройство не использует нумерованные отчеты, первый байт обычно 0x00.
+    cmd_data = bytes([0x00, 0x55, 0x05, 0x01, 0x05, 0x0b, 0x00, 0x8c, 0xee, 0xff] + [0x00] * 54)  # Пример
+    # если отправить меньше байт - ничего не считается!
+
+    with hid.Device(vid, pid) as dev:
+        print(f'{dev.manufacturer=}')
+        print(f'{dev.product=}')
+        print(f'{dev.serial=}')
+        print()
+
+        print(f"write {len(cmd_data)}: {list(cmd_data)}")
+        bytes_written = dev.write(cmd_data)
+        print(f"written: {bytes_written}")
+
+        response = dev.read(64, timeout=2000)
+
+        if response:
+            print(f"Получено {len(response)}: {list(response)}")
+            if len(response) >= 20:
+                # Пример для little-endian (проверьте порядок байтов на вашем устройстве)
+                voltage = struct.unpack('<I', bytes(response[8:12]))[0]
+                current = struct.unpack('<I', bytes(response[12:16]))[0]
+                power = struct.unpack('<I', bytes(response[16:20]))[0]
+                print(f"Напряжение: {voltage} mV, Ток: {current} mA, Мощность: {power} mW")
+        else:
+            print("Ответ не получен (таймаут).")
+
+        """
+        Отправка: b'\x00U\x05\x01\x05\x0b\x00\x8c\xee\xff\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00'
+Записано байт: 65
+Получено 64 байт: b'\xaa\x05\x01\x05\x00\x00\x00\x00\xf6\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00w\x96\x98\x00\xf34\x06\x00F\xf8;\x010u\x00\x00\xa8\xc0\x00\x00\xe1u\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00 \x00\xee\xff'
+Напряжение: 4854 mV, Ток: 0 mA, Мощность: 0 mW
+        """
 
 
 # ======================================================================================================================
