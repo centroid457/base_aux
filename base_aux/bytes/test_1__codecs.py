@@ -99,19 +99,18 @@ class Test0_Inits:
 
 # ======================================================================================================================
 CODECS: dict[type, bool] = {
-    # BytesCodec_BytesRaw: True,
-    BytesCodec_BytesRaw: False,
-    # BytesCodec_Bool: True,
+    BytesCodec_BytesRaw: True,
+    # BytesCodec_BytesRaw: False,
     BytesCodec_BytesFill: True,
     # BytesCodec_BytesFill: False,
-    BytesCodec_Bool: False,
-    # BytesCodec_NumInt: True,
-    BytesCodec_NumInt: False,
-    # BytesCodec_NumFloat_255F99: True,
-    BytesCodec_NumFloat_255F99: False,
-    # BytesCodec_AsciiPrintable: True,
-    BytesCodec_AsciiPrintable: False,
-
+    BytesCodec_Bool: True,
+    # BytesCodec_Bool: False,
+    BytesCodec_NumInt: True,
+    # BytesCodec_NumInt: False,
+    BytesCodec_NumFloat_255F99: True,
+    # BytesCodec_NumFloat_255F99: False,
+    BytesCodec_AsciiPrintable: True,
+    # BytesCodec_AsciiPrintable: False,
 }
 
 

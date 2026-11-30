@@ -99,6 +99,8 @@ class Base_BytesCodec(Abc_BytesCodec):
     DEFAULT_BLANK_VALUE: Any = 0
     blank_value: Any
 
+    _RAW_BYTES: bool = None
+
     def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None, blank_value: Any = None) -> None | NoReturn:
         # ----------------------------------
         if length is not None:
@@ -141,7 +143,7 @@ class Base_BytesCodec(Abc_BytesCodec):
         enter point to apply value for encoding - placing in package!
         we need ability to use direct encoded bytes or decoded value without thinking!
         """
-        if is__bytes_represented(source):   # don't replace this logic!!! thing good before!
+        if is__bytes_represented(source) and not self._RAW_BYTES:   # don't replace this logic!!! thing good before!
             raw = bytes(source)
         else:
             raw = self._encode_strict(source)
@@ -240,6 +242,7 @@ class BytesCodec_BytesRaw(Base_BytesCodec):
     значения являются bytes
     """
     DEFAULT_BLANK_VALUE = b'\x00'
+    _RAW_BYTES = True
 
     def _init_fix(self) -> None:
         # NORMALIZE blank_value!
