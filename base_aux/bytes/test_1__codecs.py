@@ -97,13 +97,13 @@ class Test0_Inits:
 
 
 # ======================================================================================================================
-CODECS: list[type] = [
-    BytesCodec_BytesRaw,
-    BytesCodec_Bool,
-    BytesCodec_NumInt,
-    BytesCodec_NumFloat_255F99,
-    BytesCodec_AsciiPrintable,
-]
+CODECS: dict[type, bool] = {
+    BytesCodec_BytesRaw: True,
+    BytesCodec_Bool: True,
+    BytesCodec_NumInt: True,
+    BytesCodec_NumFloat_255F99: True,
+    BytesCodec_AsciiPrintable: True,
+}
 
 
 TEST_CASES = [
@@ -510,8 +510,13 @@ class Test1_Codecs:
         # Lambda(BytesCodec_BytesRaw()._encode_strict, 256).check_expected__assert(Exc__DataValidate)
 
     @pytest.mark.parametrize(
-        argnames="index_func",   # [_decode_strict, decode_and_validate, _enc/enc_valied]
-        argvalues=range(4),
+        argnames="index_func",   # [_decode_strict, decode_and_validate, _enc/enc_validate]
+        argvalues=[
+            0,  # _decode_strict
+            1,  # decode_and_validate
+            2,  # _encode_strict
+            3,  # encode_and_validate
+        ],
     )
     @pytest.mark.parametrize(
         argnames="codec_cls",
@@ -522,7 +527,10 @@ class Test1_Codecs:
         argvalues=TEST_CASES,
     )
     def test_1__full_grid(self, codec_cls, index_func, test_case):
-        index_codec = CODECS.index(codec_cls)
+        if not CODECS.get(codec_cls, False):
+            pytest.skip(f"{codec_cls.__name__}")
+
+        index_codec = list(CODECS).index(codec_cls)
         kwargs, source, _EXPECTED = test_case
         _expected_for_codec = _EXPECTED[index_codec]
 
