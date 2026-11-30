@@ -448,6 +448,7 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
 
 
 # ALIASES=just exact names =============================================================================================
+# ALWAYS USE THIS SPECIALS!!!
 class BytesCodec_Start(BytesCodec_BytesRaw):
     pass
 
