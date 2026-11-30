@@ -59,5 +59,14 @@ class ByteFieldSpec:
         except Exception as exc:
             return False
 
+    # ------------------------------------------------------------------------------------------------------------------
+    @property
+    def is_crc(self) -> bool:
+        return isinstance(self.codec, BytesCodec_Crc)
+
+    @property
+    def is_rawbytes(self) -> bool:
+        return isinstance(self.codec, BytesCodec_BytesRaw)
+
 
 # ======================================================================================================================
