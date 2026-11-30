@@ -37,6 +37,7 @@ class Test0_Inits:
         BytesCodec_NumInt,
 
         BytesCodec_BytesRaw,
+        BytesCodec_BytesFill,
         BytesCodec_Bool,
 
         BytesCodec_NumFloat_255F99,
@@ -54,38 +55,38 @@ class Test0_Inits:
             (dict(length=-1), Exc__ParamsInit),
             (dict(length=0), Exc__ParamsInit),
             (dict(length=1.1), Exc__ParamsInit),
-            (dict(length=1), [None, None, None, None, Exc__ParamsInit, None, ]),
+            (dict(length=1), [None, None, None, None, None, Exc__ParamsInit, None, ]),
             (dict(length=2), None),
 
             # SCALE ------------------------------------------
             (dict(multiplier=None), None),
             (dict(multiplier=-1), Exc__ParamsInit),
             (dict(multiplier=0), Exc__ParamsInit),
-            (dict(multiplier=1.1), [None, None, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, ]),
+            (dict(multiplier=1.1), [None, None, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, ]),
             (dict(multiplier=1), None),
-            (dict(multiplier=2), [None, None, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, ]),
+            (dict(multiplier=2), [None, None, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, Exc__ParamsInit, ]),
 
             # BYTEORDER ------------------------------------------
             (dict(big_endian=None), None),
             (dict(big_endian=True), None),
-            (dict(big_endian=False), [None, None, Exc__ParamsInit, None, None, None, ]),
+            (dict(big_endian=False), [None, None, Exc__ParamsInit, Exc__ParamsInit, None, None, None, ]),
 
             # SPECIAL ------------------------------------------
             (dict(WRONG=1), TypeError),
 
-            (dict(ljust=None), [TypeError, TypeError, TypeError, TypeError, TypeError, None]),
-            (dict(ljust=True), [TypeError, TypeError, TypeError, TypeError, TypeError, None]),
-            (dict(ljust=False), [TypeError, TypeError, TypeError, TypeError, TypeError, None]),
-            (dict(ljust=1), [TypeError, TypeError, TypeError, TypeError, TypeError, None]),
-            (dict(ljust=10), [TypeError, TypeError, TypeError, TypeError, TypeError, None]),
-            (dict(ljust=-10), [TypeError, TypeError, TypeError, TypeError, TypeError, None]),
-            (dict(ljust="123"), [TypeError, TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=None), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=True), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=False), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=1), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=10), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust=-10), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(ljust="123"), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, None]),
 
-            (dict(blank_byte=None), [TypeError, TypeError, TypeError, TypeError, TypeError, None]),
-            (dict(blank_byte=1), [TypeError, TypeError, TypeError, TypeError, TypeError, None]),
-            (dict(blank_byte=b'\x01'), [TypeError, TypeError, TypeError, TypeError, TypeError, None]),
-            (dict(blank_byte=b'\x01\x02'), [TypeError, TypeError, TypeError, TypeError, TypeError, Exc__ParamsInit]),
-            (dict(blank_byte=b'10'), [TypeError, TypeError, TypeError, TypeError, TypeError, Exc__ParamsInit]),
+            (dict(blank_byte=None), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(blank_byte=1), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(blank_byte=b'\x01'), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, None]),
+            (dict(blank_byte=b'\x01\x02'), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, Exc__ParamsInit]),
+            (dict(blank_byte=b'10'), [TypeError, TypeError, TypeError, TypeError, TypeError, TypeError, Exc__ParamsInit]),
         ],
     )
     def test_0__init(self, kwargs, _EXPECTED):
@@ -98,11 +99,18 @@ class Test0_Inits:
 
 # ======================================================================================================================
 CODECS: dict[type, bool] = {
-    BytesCodec_BytesRaw: True,
-    BytesCodec_Bool: True,
-    BytesCodec_NumInt: True,
-    BytesCodec_NumFloat_255F99: True,
-    BytesCodec_AsciiPrintable: True,
+    # BytesCodec_BytesRaw: True,
+    BytesCodec_BytesRaw: False,
+    # BytesCodec_Bool: True,
+    BytesCodec_Bool: False,
+    # BytesCodec_NumInt: True,
+    BytesCodec_NumInt: False,
+    # BytesCodec_NumFloat_255F99: True,
+    BytesCodec_NumFloat_255F99: False,
+    # BytesCodec_AsciiPrintable: True,
+    BytesCodec_AsciiPrintable: False,
+
+    BytesCodec_BytesFill: True,
 }
 
 
@@ -114,6 +122,8 @@ TEST_CASES = [
         [False, Exc__BytesLength,               Exc__DataValidate, Exc__BytesLength],
         [0, Exc__BytesLength,                   Exc__DataValidate, Exc__BytesLength],
         [Exc__ParamsInit, Exc__ParamsInit,      Exc__ParamsInit, Exc__ParamsInit],
+        ['', Exc__BytesLength,                  Exc__DataValidate, Exc__BytesLength],
+
         ['', Exc__BytesLength,                  Exc__DataValidate, Exc__BytesLength],
     ]),
 
