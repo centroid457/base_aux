@@ -39,18 +39,28 @@ class BytePackageSchema:
     def _validate_or_raise__layout(self) -> None | NoReturn:
         cursor: int = 0
         names = set()
+        # spans = []
         for field in self.fields:
-            name = field.name
-            if name in names:
-                raise Exc__ParamsInit(f"validate new {name=} already in {names}")
-            names.add(name)
+            # 1=NAMES duplicate ---------------------------------------------
+            if field.name in names:
+                raise Exc__ParamsInit(f"duplicate field name {field.name!r}")
+            names.add(field.name)
 
+            # 2=пересечения недопустимы -------------------------------------
+            # spans.append((field.index, field._index__next_field, field.name))
+            # spans.sort()
+            # for (s1, e1, n1), (s2, e2, n2) in zip(spans, spans[1:]):
+            #     if s2 < e1:
+            #         raise Exc__ParamsInit(f"fields {n1!r} and {n2!r} overlap: {e1} > {s2}")
+
+            # 3=дыры пока НЕ допустимы - должны быть явно покрыты Unknown-полями
             if field.index != cursor:
                 raise Exc__ParamsInit(f"validate {cursor=}!={field.index=} /{field=}")
             else:
                 cursor = field._index__next_field
 
-        # TODO: add check start+payload+crc+stop order
+            # 4= -------------------------------------
+            # TODO: add check start+payload+crc+stop order
 
     # ------------------------------------------------------------------------------------------------------------------
     def get_payload__range(self) -> tuple[int, int]:
@@ -171,10 +181,7 @@ PKG_SCHEMAS__EXAMPLES: list[BytePackageSchema] = [
 
         ByteFieldSpec_Payload("backlight", 30, BytesCodec_Bool()),
 
-        ByteFieldSpec_Payload("unk1", 31, BytesCodec_NumInt()),
-        ByteFieldSpec_Payload("unk2", 32, BytesCodec_NumInt()),
-        ByteFieldSpec_Payload("unk3", 33, BytesCodec_NumInt()),
-        ByteFieldSpec_Payload("unk4", 34, BytesCodec_NumInt()),
+        ByteFieldSpec_Payload("unk", 31, BytesCodec_BytesRaw(4)),
 
         ByteFieldSpec_Crc("crc", 35, BytesCodec_NumInt()),
     ]),

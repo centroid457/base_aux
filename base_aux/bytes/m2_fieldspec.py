@@ -14,7 +14,7 @@ TYPING__BYTE_FIELD_VALIDATOR = Callable[[tuple[bytes, Any]], bool | NoReturn]
 @dataclass(frozen=True)
 class Base_ByteFieldSpec:
     name: str
-    index: int
+    index: int      # dont delete index!!!
     codec: Base_BytesCodec
     default: Any | None = None
 
