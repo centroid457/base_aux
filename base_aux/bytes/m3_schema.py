@@ -1,15 +1,6 @@
-from typing import *
-import json
+from base_aux.bytes.m0_crc import crc8__atorch_dl24
 
-from base_aux.base_values.m3_exceptions import *
-
-from base_aux.bytes.m1_codecs import *
 from base_aux.bytes.m2_fieldspec import *
-
-
-# ======================================================================================================================
-def crc__atorch_dl24(payload: bytes) -> int:
-    return (sum(payload) ^ 0x44) & 0xFF
 
 
 # ======================================================================================================================
@@ -158,7 +149,7 @@ class BytePackageSchema:
 
 # ======================================================================================================================
 PKG_SCHEMAS__EXAMPLES: list[BytePackageSchema] = [
-    BytePackageSchema("monitor", [
+    BytePackageSchema("monitor", crc_func=crc8__atorch_dl24, fields=[
         ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xFF, 0x55]),
 
         ByteFieldSpec_Payload("msg_type", 2, BytesCodec_NumInt(), 1),
@@ -186,7 +177,7 @@ PKG_SCHEMAS__EXAMPLES: list[BytePackageSchema] = [
         ByteFieldSpec_Payload("unk4", 34, BytesCodec_NumInt()),
 
         ByteFieldSpec_Crc("crc", 35, BytesCodec_NumInt()),
-    ], crc_func=crc__atorch_dl24),
+    ]),
     BytePackageSchema("cmd_request", [
         ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xB1, 0xB2]),
         ByteFieldSpec_Payload("cmd", 2, BytesCodec_NumInt()),
