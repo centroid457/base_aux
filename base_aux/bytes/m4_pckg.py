@@ -41,7 +41,7 @@ class BytePackage:
             return bytes(self._bytearray)
 
     def to_hex(self, sep: str = ':', payload_only: bool = None) -> str:
-        return self.to_bytes(payload_only).hex(sep)
+        return self.to_bytes(payload_only).hex(sep).upper()
 
     def to_dict(self) -> dict[str, Any]:
         result = {}

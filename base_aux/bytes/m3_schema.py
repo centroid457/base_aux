@@ -1,3 +1,4 @@
+import pytest
 from base_aux.bytes.m0_crc import crc8__atorch_dl24
 
 from base_aux.bytes.m2_fieldspec import *
@@ -83,28 +84,28 @@ class BytePackageSchema:
             if field.name == name:
                 return field
 
-        print(f"{name=} not in fields")
+        # print(f"{name=} not in fields")
 
     def get_field__start(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
             if field.IS_RAWSTART:
                 return field
 
-        print(f"BytesCodec_RawStart not in fields")
+        # print(f"BytesCodec_RawStart not in fields")
 
     def get_field__stop(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
             if field.IS_RAWSTOP:
                 return field
 
-        print(f"BytesCodec_RawStop not in fields")
+        # print(f"BytesCodec_RawStop not in fields")
 
     def get_field__crc(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
             if field.IS_CRC:
                 return field
 
-        print(f"BytesCodec_Crc not in fields")
+        # print(f"BytesCodec_Crc not in fields")
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
@@ -158,8 +159,8 @@ class BytePackageSchema:
 
 
 # ======================================================================================================================
-PKG_SCHEMAS__EXAMPLES: list[BytePackageSchema] = [
-    BytePackageSchema("monitor", crc_func=crc8__atorch_dl24, fields=[
+class SchemaExamples:
+    MONITOR = BytePackageSchema("monitor", crc_func=crc8__atorch_dl24, fields=[
         ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xFF, 0x55]),
 
         ByteFieldSpec_Payload("msg_type", 2, BytesCodec_NumInt(), 1),
@@ -180,23 +181,40 @@ PKG_SCHEMAS__EXAMPLES: list[BytePackageSchema] = [
         ByteFieldSpec_Payload("s", 29, BytesCodec_NumInt()),
 
         ByteFieldSpec_Payload("backlight", 30, BytesCodec_Bool()),
-
         ByteFieldSpec_Payload("unk", 31, BytesCodec_BytesRaw(4)),
 
         ByteFieldSpec_Crc("crc", 35, BytesCodec_NumInt()),
-    ]),
-    BytePackageSchema("cmd_request", [
+    ])
+    CMD_REQUEST = BytePackageSchema("cmd_request", [
         ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xB1, 0xB2]),
+
         ByteFieldSpec_Payload("cmd", 2, BytesCodec_NumInt()),
         ByteFieldSpec_Payload("value", 3, BytesCodec_NumInt(2)),
+
         ByteFieldSpec_RawStop("rawstop", 5, BytesCodec_BytesRaw(), [0xb6,]),
-    ]),
-    BytePackageSchema("cmd_responce", [
+    ])
+    CMD_RESPONCE = BytePackageSchema("cmd_responce", [
         ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xCA, 0xCB]),
+
         ByteFieldSpec_Payload("value", 2, BytesCodec_NumInt(3)),
+
         ByteFieldSpec_RawStop("rawstop", 5, BytesCodec_BytesRaw(2), [0xCE, 0xCF]),
-    ]),
-]
+    ])
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+def test_1__schema():
+    victim = SchemaExamples.MONITOR
+    print(victim.build_empty())
+    assert victim.build_empty() == b'\xff\x55\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x45'
+
+    victim = SchemaExamples.CMD_REQUEST
+    print(victim.build_empty())
+    assert victim.build_empty() == b'\xb1\xb2\x00\x00\x00\xb6'
+
+    victim = SchemaExamples.CMD_RESPONCE
+    print(victim.build_empty())
+    assert victim.build_empty() == b'\xca\xcb\x00\x00\x00\xce\xcf'
 
 
 # ======================================================================================================================
