@@ -29,10 +29,6 @@ class Base_ByteFieldSpec:
         return not any([self.IS_CRC, self.IS_RAWSTART, self.IS_RAWSTOP])
 
     # ------------------------------------------------------------------------------------------------------------------
-    # def __post_init__(self):
-    #     pass
-
-    # ------------------------------------------------------------------------------------------------------------------
     @property
     def length(self) -> int:
         return self.codec.length
@@ -74,10 +70,6 @@ class Base_ByteFieldSpec:
 
 
 # ======================================================================================================================
-# TODO: apply
-# TODO: apply
-# TODO: apply
-# TODO: apply
 class ByteFieldSpec_Payload(Base_ByteFieldSpec):
     pass
 

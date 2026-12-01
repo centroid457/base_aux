@@ -101,7 +101,7 @@ class Base_BytesCodec(Abc_BytesCodec):
 
     _VALUE__AS_RAW_BYTES: bool = None
 
-    def __init__(self, *, length: int = None, big_endian: bool = None, multiplier: int | float | None = None, blank_value: Any = None) -> None | NoReturn:
+    def __init__(self, length: int = None, *, big_endian: bool = None, multiplier: int | float | None = None, blank_value: Any = None) -> None | NoReturn:
         # ----------------------------------
         if length is not None:
             self.length = length
@@ -409,13 +409,13 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
     ljust: bool = True
     blank_byte: bytes = b"\x00"
 
-    def __init__(self, *, ljust: bool | Any = None, blank_byte: TYPING__BYTES_DRAFT = None, **kwargs) -> None | NoReturn:
+    def __init__(self, *args, ljust: bool | Any = None, blank_byte: TYPING__BYTES_DRAFT = None, **kwargs) -> None | NoReturn:
         if ljust is not None:
             self.ljust = bool(ljust)
         if blank_byte is not None:
             self.blank_byte = bytes(blank_byte)
 
-        super().__init__(**kwargs)
+        super().__init__(*args, **kwargs)
 
     # ------------------------------------------------------------------------------------------------------------------
     def _validate_or_raise__inits(self) -> None | NoReturn:
@@ -466,21 +466,6 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
 
         # var-3=---------------
         return all(0x20 <= i <= 0x7E for i in raw)
-
-
-# ALIASES=just exact names =============================================================================================
-# just aliases! you can use any direct originals!
-class BytesCodec_RawStart(BytesCodec_BytesRaw):
-    pass
-
-
-class BytesCodec_RawStop(BytesCodec_BytesRaw):
-    pass
-
-
-# ----------------------------------------------------------------------------------------------------------------------
-class BytesCodec_Crc(BytesCodec_NumInt):
-    pass
 
 
 # ======================================================================================================================

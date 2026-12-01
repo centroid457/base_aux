@@ -18,24 +18,11 @@ class BytePackage:
     schema: BytePackageSchema
     _bytearray: bytearray
 
-    crc_range: tuple[int, int]
-    crc_func: Callable[[bytes], int] = None
-
-    def __init__(self, schema: BytePackageSchema, source: TYPING__BYTES_DRAFT | None = None, crc_range: tuple[int, int] = None, crc_func: Callable[[TYPING__BYTES_DRAFT], int] = None) -> None | NoReturn:
+    def __init__(self, schema: BytePackageSchema, source: TYPING__BYTES_DRAFT | None = None) -> None | NoReturn:
         self.schema = schema
 
-        # -------CRC FIXME: move block into schema!!!
-        if crc_range is not None:
-            self.crc_range = crc_range
-        else:
-            self.crc_range = (0, self.length)
-        if crc_func is not None:
-            self.crc_func = crc_func
-        # -------CRC
-
         if source is None:
-            self._bytearray = self.schema.build_empty()
-            self.crc_update()
+            self._bytearray = bytearray(self.schema.build_empty())
         else:
             if not is__bytes_represented(source):
                 raise Exc__BytesRepresented(f"is__bytes_represented=FALSE/{source=}")
@@ -48,11 +35,14 @@ class BytePackage:
         result = f"{self.__class__.__name__}(len={len(self._bytearray)},schema={self.schema.name},hex={self.to_hex()})"
         return result
 
-    def to_bytes(self) -> bytes:
-        return bytes(self._bytearray)
+    def to_bytes(self, payload_only: bool = None) -> bytes:
+        if payload_only:
+            return self.schema.get_payload(self._bytearray)
+        else:
+            return bytes(self._bytearray)
 
-    def to_hex(self, sep: str = ':') -> str:
-        return self.to_bytes().hex(sep)
+    def to_hex(self, sep: str = ':', payload_only: bool = None) -> str:
+        return self.to_bytes(payload_only).hex(sep)
 
     def to_dict(self) -> dict[str, Any]:
         result = {}
@@ -73,15 +63,11 @@ class BytePackage:
             raise Exc__BytesLength(f"{self.schema.name}: ожидалось {self.schema.length=} байт, получено {len(self._bytearray)=}")
 
     # ==================================================================================================================
-    def get__field(self, name: str) -> Base_ByteFieldSpec | NoReturn:
+    def get__field(self, name: str) -> Base_ByteFieldSpec | None:
         return self.schema.get_field(name)
 
     def check_field_exists(self, name: str) -> bool:
-        try:
-            self.schema.get_field(name)
-            return True
-        except:
-            return False
+        return self.schema.get_field(name) is not None
 
     # ------------------------------------------------------------------------------------------------------------------
     def __getitem__(self, name: str) -> Any | NoReturn:
@@ -104,16 +90,21 @@ class BytePackage:
         raw = field.encode(value)  # codec.encode_and_validate: bytes как есть, иначе через кодек НО все равно проверка типов проводится
         self._bytearray[field.index: field._index__next_field] = raw
 
-        if crc_update and field.index in range(*self.crc_range) and not field.is_crc:
+        if (
+                crc_update
+                and
+                field.index in range(*self.schema.get_payload__range())
+                and
+                not field.IS_CRC
+        ):
             self.crc_update()
 
     # ==================================================================================================================
     def crc_update(self) -> None | NoReturn:
         crc_field = self.schema.get_field__crc()
-        if self.crc_func and crc_field:
-            crc_field_name = crc_field.name
-            crc_value = self.crc_func(self._bytearray[self.crc_range[0]: self.crc_range[1]])
-            self.set_field__value(crc_field_name, crc_value, crc_update=False)
+        if crc_field:
+            crc_value = self.schema.crc_calc(self._bytearray)
+            self.set_field__value(crc_field.name, crc_value, crc_update=False)
 
     # ==================================================================================================================
     def validate(self) -> bool:

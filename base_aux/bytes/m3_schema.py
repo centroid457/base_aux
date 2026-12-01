@@ -8,46 +8,6 @@ from base_aux.bytes.m2_fieldspec import *
 
 
 # ======================================================================================================================
-# FIXME: APPLY NEW STYLE!!!
-PKG_SCHEMAS = dict(
-    monitor={
-            # name: (index, count, validator, be),
-            "start_bytes": (0, 2, [0xFF, 0x55]),
-            "msg_type": (2, 1, 0x01),
-            "dev_type": (3, 1),
-            "voltage": (4, 3),
-            "current": (7, 3),
-            "power": (10, 3),
-            "power_counter": (13, 4),
-            "price": (17, 3),
-            "frequency": (20, 2),
-            "pfactor": (22, 2),
-            "temp": (24, 2),
-            "h": (26, 2),
-            "m": (28, 1),
-            "s": (29, 1),
-            "backlight": (30, 1),
-            "unk1": (31, 1),
-            "unk2": (32, 1),
-            "unk3": (33, 1),
-            "unk4": (34, 1),
-            "crc": (35, 1),
-        },
-    cmd_request={
-        "start_bytes": (0, 2, [0xB1, 0xB2]),
-        "cmd": (2, 1),
-        "value": (3, 2),
-        "stop_bytes": (5, 1, [0xb6,]),
-    },
-    cmd_responce={
-        "start_bytes": (0, 2, [0xCA, 0xCB]),
-        "value": (2, 3),
-        "stop_bytes": (35, 1, [0xCE, 0xCF]),
-    }
-)
-
-
-# ======================================================================================================================
 class BytePackageSchema:
     """
     GOAL
@@ -56,10 +16,19 @@ class BytePackageSchema:
 
     # дыры не допускаем: build_empty должен уметь собрать весь пакет
     """
+    crc_func: Callable[[bytes], int] = None
 
-    def __init__(self, name: str, fields: list[Base_ByteFieldSpec]) -> None | NoReturn:
+    def __init__(
+            self,
+            name: str,
+            fields: list[Base_ByteFieldSpec],
+            crc_func: Callable[[TYPING__BYTES_DRAFT], int] = None
+    ) -> None | NoReturn:
         self.name = name
         self.fields: list[Base_ByteFieldSpec] = list(fields)
+
+        if crc_func is not None:
+            self.crc_func = crc_func
 
         self._validate_or_raise__layout()
 
@@ -85,13 +54,30 @@ class BytePackageSchema:
             else:
                 cursor = field._index__next_field
 
+        # TODO: add check start+payload+crc+stop order
+
     # ------------------------------------------------------------------------------------------------------------------
-    def get_field(self, name: str) -> Base_ByteFieldSpec | NoReturn:
+    def get_payload__range(self) -> tuple[int, int]:
+        start = 0
+        finish = self.length
+
+        for field in self.fields:
+            if field.IS_RAWSTART:
+                start = field._index__next_field
+            if field.IS_RAWSTOP or field.IS_CRC:
+                finish = field.index - 1
+                break
+
+        # FINAL ---------------------
+        return (start, finish)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def get_field(self, name: str) -> Base_ByteFieldSpec | None:
         for field in self.fields:
             if field.name == name:
                 return field
 
-        raise IndexError(f"{name=} not in fields")
+        print(f"{name=} not in fields")
 
     def get_field__start(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
@@ -127,9 +113,12 @@ class BytePackageSchema:
         yield from self.fields
 
     # ------------------------------------------------------------------------------------------------------------------
-    def build_empty(self) -> bytearray:
+    def build_empty(self) -> bytes:
         """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
+        # 0=BLANK FULL
         buf = bytearray(self.length)
+
+        # 1=BLANK with DEF values
         for field in self:
             # 1=def value ------------------
             def_value = None
@@ -142,7 +131,69 @@ class BytePackageSchema:
             raw = field.encode(def_value)
             buf[field.index: field._index__next_field] = raw
 
-        return bytearray(buf)
+        # 2=CRC
+        crc_value = self.crc_calc(buf)
+        field_crc = self.get_field__crc()
+        if crc_value and field_crc:
+            crc_bytes = field_crc.encode(crc_value)
+            buf[field_crc.index: field_crc._index__next_field] = crc_bytes
+
+        return bytes(buf)
+
+    def crc_calc(self, pckg: TYPING__BYTES_DRAFT) -> int:
+        result = 0
+        if self.crc_func:
+            result = self.crc_func(self.get_payload(pckg))
+        return result
+
+    def get_payload(self, pckg: TYPING__BYTES_DRAFT) -> bytes:
+        payload_range = self.get_payload__range()
+        return bytes(pckg)[payload_range[0]: payload_range[1]]
+
+
+# ======================================================================================================================
+PKG_SCHEMAS__EXAMPLES: list[BytePackageSchema] = [
+    BytePackageSchema("monitor", [
+        ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xFF, 0x55]),
+
+        ByteFieldSpec_Payload("msg_type", 2, BytesCodec_NumInt(), 1),
+        ByteFieldSpec_Payload("dev_type", 3, BytesCodec_NumInt()),
+
+        ByteFieldSpec_Payload("voltage", 4, BytesCodec_NumInt(3)),
+        ByteFieldSpec_Payload("current", 7, BytesCodec_NumInt(3)),
+        ByteFieldSpec_Payload("power", 10, BytesCodec_NumInt(3)),
+        ByteFieldSpec_Payload("power_counter", 13, BytesCodec_NumInt(4)),
+        ByteFieldSpec_Payload("price", 17, BytesCodec_NumInt(3)),
+
+        ByteFieldSpec_Payload("frequency", 20, BytesCodec_NumInt(2)),
+        ByteFieldSpec_Payload("pfactor", 22, BytesCodec_NumInt(2)),
+        ByteFieldSpec_Payload("temp", 24, BytesCodec_NumInt(2)),
+
+        ByteFieldSpec_Payload("h", 26, BytesCodec_NumInt(2)),
+        ByteFieldSpec_Payload("m", 28, BytesCodec_NumInt()),
+        ByteFieldSpec_Payload("s", 29, BytesCodec_NumInt()),
+
+        ByteFieldSpec_Payload("backlight", 30, BytesCodec_Bool()),
+
+        ByteFieldSpec_Payload("unk1", 31, BytesCodec_NumInt()),
+        ByteFieldSpec_Payload("unk2", 32, BytesCodec_NumInt()),
+        ByteFieldSpec_Payload("unk3", 33, BytesCodec_NumInt()),
+        ByteFieldSpec_Payload("unk4", 34, BytesCodec_NumInt()),
+
+        ByteFieldSpec_Crc("crc", 35, BytesCodec_NumInt()),
+    ]),
+    BytePackageSchema("cmd_request", [
+        ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xB1, 0xB2]),
+        ByteFieldSpec_Payload("cmd", 2, BytesCodec_NumInt()),
+        ByteFieldSpec_Payload("value", 3, BytesCodec_NumInt(2)),
+        ByteFieldSpec_RawStop("rawstop", 5, BytesCodec_BytesRaw(), [0xb6,]),
+    ]),
+    BytePackageSchema("cmd_responce", [
+        ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xCA, 0xCB]),
+        ByteFieldSpec_Payload("value", 2, BytesCodec_NumInt(3)),
+        ByteFieldSpec_RawStop("rawstop", 5, BytesCodec_BytesRaw(2), [0xCE, 0xCF]),
+    ]),
+]
 
 
 # ======================================================================================================================
