@@ -1,6 +1,8 @@
 from typing import *
 
 from dataclasses import dataclass
+from enum import Enum
+
 from base_aux.bytes.m1_codecs import *
 
 
@@ -9,14 +11,22 @@ TYPING__BYTE_FIELD_VALIDATOR = Callable[[tuple[bytes, Any]], bool | NoReturn]
 
 
 # ======================================================================================================================
+class Enum_FieldType(Enum):
+    CRC = "CRC"
+    RAW = "RAW"
+    RAWSTART = "RAWSTART"
+    RAWSTOP = "RAWSTOP"
+
+
+# ======================================================================================================================
 @dataclass(frozen=True)
-class ByteFieldSpec:
+class Base_ByteFieldSpec:
     name: str
     index: int
     codec: Base_BytesCodec
     default: Any | None = None
 
-    validator: TYPING__BYTE_FIELD_VALIDATOR = None      # CHECKING FIELD!!!
+    validator: TYPING__BYTE_FIELD_VALIDATOR = None      # CHECKING FIELD!!! additional user validator
 
     # def __post_init__(self):
     #     pass
@@ -68,7 +78,19 @@ class ByteFieldSpec:
 
     @property
     def is_rawbytes(self) -> bool:
-        return isinstance(self.codec, BytesCodec_BytesRaw)
+        return bool(self.codec._VALUE__AS_RAW_BYTES)
+
+
+# ======================================================================================================================
+# TODO: apply
+# TODO: apply
+# TODO: apply
+# TODO: apply
+class ByteFieldSpec_Crc(Base_ByteFieldSpec): ...
+
+class ByteFieldSpec_Raw(Base_ByteFieldSpec): ...
+class ByteFieldSpec_RawStart(ByteFieldSpec_Raw): ...
+class ByteFieldSpec_RawStop(ByteFieldSpec_Raw): ...
 
 
 # ======================================================================================================================

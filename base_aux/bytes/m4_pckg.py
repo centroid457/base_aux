@@ -72,7 +72,7 @@ class BytePackage:
             raise Exc__BytesLength(f"{self.schema.name}: ожидалось {self.schema.length=} байт, получено {len(self._bytearray)=}")
 
     # ==================================================================================================================
-    def get__field(self, name: str) -> ByteFieldSpec | NoReturn:
+    def get__field(self, name: str) -> Base_ByteFieldSpec | NoReturn:
         return self.schema.get_field(name)
 
     def check_field_exists(self, name: str) -> bool:

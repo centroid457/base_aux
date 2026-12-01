@@ -5,7 +5,7 @@ from base_aux.base_values.m3_exceptions import *
 
 from base_aux.bytes.m1_codecs import *
 from base_aux.bytes.m2_fieldspec import *
-from base_aux.bytes.m3_pckg import *
+from base_aux.bytes.m4_pckg import *
 
 
 # ======================================================================================================================
@@ -58,9 +58,9 @@ class BytePackageSchema:
     # дыры не допускаем: build_empty должен уметь собрать весь пакет
     """
 
-    def __init__(self, name: str, fields: list[ByteFieldSpec]) -> None | NoReturn:
+    def __init__(self, name: str, fields: list[Base_ByteFieldSpec]) -> None | NoReturn:
         self.name = name
-        self.fields: list[ByteFieldSpec] = list(fields)
+        self.fields: list[Base_ByteFieldSpec] = list(fields)
 
         self._validate_or_raise__layout()
 
@@ -80,34 +80,33 @@ class BytePackageSchema:
                 cursor = field._index__next_field
 
     # ------------------------------------------------------------------------------------------------------------------
-    def get_field(self, name: str) -> ByteFieldSpec | NoReturn:
+    def get_field(self, name: str) -> Base_ByteFieldSpec | NoReturn:
         for field in self.fields:
             if field.name == name:
                 return field
 
         raise IndexError(f"{name=} not in fields")
 
-    def get_field__start(self) -> ByteFieldSpec | None:
+    def get_field__start(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
             if isinstance(field.codec, BytesCodec_Start):
                 return field
 
         print(f"BytesCodec_Start not in fields")
 
-    def get_field__stop(self) -> ByteFieldSpec | None:
+    def get_field__stop(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
             if isinstance(field.codec, BytesCodec_Stop):
                 return field
 
         print(f"BytesCodec_Stop not in fields")
 
-    def get_field__crc(self) -> ByteFieldSpec | None:
+    def get_field__crc(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
             if isinstance(field.codec, BytesCodec_Crc):
                 return field
 
         print(f"BytesCodec_Crc not in fields")
-        # raise IndexError(f"BytesCodec_Crc not in fields")
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
@@ -118,7 +117,7 @@ class BytePackageSchema:
         return self.length
 
     # ------------------------------------------------------------------------------------------------------------------
-    def __iter__(self) -> Iterable[ByteFieldSpec]:
+    def __iter__(self) -> Iterable[Base_ByteFieldSpec]:
         yield from self.fields
 
     # ------------------------------------------------------------------------------------------------------------------

@@ -219,6 +219,13 @@ class Base_BytesCodec(Abc_BytesCodec):
             raise Exc__DataValidate(f"{exc!r}")
         return raw
 
+    # todo: add it!
+    # todo: add it!
+    # todo: add it!
+    def validate_source(self): pass
+    def validate1_raw(self): pass
+    def validate2_value(self): pass
+
 
 # ======================================================================================================================
 class BytesCodec_NumInt(Base_BytesCodec):
