@@ -1,7 +1,8 @@
 import pytest
-from base_aux.bytes.m1_codecs import *
 from base_aux.base_lambdas.m1_lambda import *
 from base_aux.base_values.m3_exceptions import *
+
+from base_aux.bytes.m1_codecs import *
 
 
 # ======================================================================================================================
