@@ -99,6 +99,7 @@ class Test0_Inits:
 
 # ======================================================================================================================
 CODECS: dict[type, bool] = {
+    # DISABLE manually for debugging purpose
     BytesCodec_BytesRaw: True,
     # BytesCodec_BytesRaw: False,
     BytesCodec_BytesFill: True,

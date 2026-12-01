@@ -8,6 +8,11 @@ from base_aux.bytes.m2_fieldspec import *
 
 
 # ======================================================================================================================
+def crc__atorch_dl24(payload: bytes) -> int:
+    return (sum(payload) ^ 0x44) & 0xFF
+
+
+# ======================================================================================================================
 class BytePackageSchema:
     """
     GOAL
@@ -65,7 +70,7 @@ class BytePackageSchema:
             if field.IS_RAWSTART:
                 start = field._index__next_field
             if field.IS_RAWSTOP or field.IS_CRC:
-                finish = field.index - 1
+                finish = field.index
                 break
 
         # FINAL ---------------------
@@ -181,7 +186,7 @@ PKG_SCHEMAS__EXAMPLES: list[BytePackageSchema] = [
         ByteFieldSpec_Payload("unk4", 34, BytesCodec_NumInt()),
 
         ByteFieldSpec_Crc("crc", 35, BytesCodec_NumInt()),
-    ]),
+    ], crc_func=crc__atorch_dl24),
     BytePackageSchema("cmd_request", [
         ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xB1, 0xB2]),
         ByteFieldSpec_Payload("cmd", 2, BytesCodec_NumInt()),

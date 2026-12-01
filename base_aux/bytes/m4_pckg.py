@@ -93,9 +93,7 @@ class BytePackage:
         if (
                 crc_update
                 and
-                field.index in range(*self.schema.get_payload__range())
-                and
-                not field.IS_CRC
+                field.IS_PAYLOAD
         ):
             self.crc_update()
 
