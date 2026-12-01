@@ -11,14 +11,6 @@ TYPING__BYTE_FIELD_VALIDATOR = Callable[[tuple[bytes, Any]], bool | NoReturn]
 
 
 # ======================================================================================================================
-class Enum_FieldType(Enum):
-    CRC = "CRC"
-    RAW = "RAW"
-    RAWSTART = "RAWSTART"
-    RAWSTOP = "RAWSTOP"
-
-
-# ======================================================================================================================
 @dataclass(frozen=True)
 class Base_ByteFieldSpec:
     name: str
@@ -28,6 +20,15 @@ class Base_ByteFieldSpec:
 
     validator: TYPING__BYTE_FIELD_VALIDATOR = None      # CHECKING FIELD!!! additional user validator
 
+    IS_CRC = False
+    IS_RAWSTART = False
+    IS_RAWSTOP = False
+
+    @property
+    def IS_PAYLOAD(self) -> bool:
+        return not any([self.IS_CRC, self.IS_RAWSTART, self.IS_RAWSTOP])
+
+    # ------------------------------------------------------------------------------------------------------------------
     # def __post_init__(self):
     #     pass
 
@@ -71,26 +72,26 @@ class Base_ByteFieldSpec:
                 raise exc
             return False
 
-    # ------------------------------------------------------------------------------------------------------------------
-    @property
-    def is_crc(self) -> bool:
-        return isinstance(self.codec, BytesCodec_Crc)
-
-    @property
-    def is_rawbytes(self) -> bool:
-        return bool(self.codec._VALUE__AS_RAW_BYTES)
-
 
 # ======================================================================================================================
 # TODO: apply
 # TODO: apply
 # TODO: apply
 # TODO: apply
-class ByteFieldSpec_Crc(Base_ByteFieldSpec): ...
+class ByteFieldSpec_Payload(Base_ByteFieldSpec):
+    pass
 
-class ByteFieldSpec_Raw(Base_ByteFieldSpec): ...
-class ByteFieldSpec_RawStart(ByteFieldSpec_Raw): ...
-class ByteFieldSpec_RawStop(ByteFieldSpec_Raw): ...
+
+class ByteFieldSpec_Crc(Base_ByteFieldSpec):
+    IS_CRC = True
+
+
+class ByteFieldSpec_RawStart(Base_ByteFieldSpec):
+    IS_RAWSTART = True
+
+
+class ByteFieldSpec_RawStop(Base_ByteFieldSpec):
+    IS_RAWSTOP = True
 
 
 # ======================================================================================================================

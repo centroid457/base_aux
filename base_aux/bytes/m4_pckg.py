@@ -5,6 +5,7 @@ from base_aux.base_values.m3_exceptions import *
 
 from base_aux.bytes.m1_codecs import *
 from base_aux.bytes.m2_fieldspec import *
+from base_aux.bytes.m3_schema import *
 
 
 # ======================================================================================================================
@@ -14,13 +15,13 @@ class BytePackage:
     pkg[name]        -> декодированное значение (через codec)
     pkg[name] = x    -> кодирование (число через кодек; bytes/list[int] — как есть)
     """
-    schema: 'BytePackageSchema'
+    schema: BytePackageSchema
     _bytearray: bytearray
 
     crc_range: tuple[int, int]
     crc_func: Callable[[bytes], int] = None
 
-    def __init__(self, schema: 'BytePackageSchema', source: TYPING__BYTES_DRAFT | None = None, crc_range: tuple[int, int] = None, crc_func: Callable[[TYPING__BYTES_DRAFT], int] = None) -> None | NoReturn:
+    def __init__(self, schema: BytePackageSchema, source: TYPING__BYTES_DRAFT | None = None, crc_range: tuple[int, int] = None, crc_func: Callable[[TYPING__BYTES_DRAFT], int] = None) -> None | NoReturn:
         self.schema = schema
 
         # -------CRC FIXME: move block into schema!!!
@@ -33,7 +34,7 @@ class BytePackage:
         # -------CRC
 
         if source is None:
-            self._bytearray = self._build_empty()
+            self._bytearray = self.schema.build_empty()
             self.crc_update()
         else:
             if not is__bytes_represented(source):
@@ -113,25 +114,6 @@ class BytePackage:
             crc_field_name = crc_field.name
             crc_value = self.crc_func(self._bytearray[self.crc_range[0]: self.crc_range[1]])
             self.set_field__value(crc_field_name, crc_value, crc_update=False)
-
-    # ==================================================================================================================
-    def _build_empty(self) -> bytearray:
-        # TODO: MOVE into SCHEMA!!!
-        """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
-        buf = bytearray(self.schema.length)
-        for field in self.schema:
-            # 1=def value ------------------
-            def_value = None
-            if field.default is not None:
-                def_value = field.default
-            elif field.codec.blank_value is not None:
-                def_value = field.codec.blank_value
-
-            # 2=raw value ------------------
-            raw = field.encode(def_value)
-            buf[field.index: field._index__next_field] = raw
-
-        return bytearray(buf)
 
     # ==================================================================================================================
     def validate(self) -> bool:

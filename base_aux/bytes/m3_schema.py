@@ -5,7 +5,6 @@ from base_aux.base_values.m3_exceptions import *
 
 from base_aux.bytes.m1_codecs import *
 from base_aux.bytes.m2_fieldspec import *
-from base_aux.bytes.m4_pckg import *
 
 
 # ======================================================================================================================
@@ -65,6 +64,13 @@ class BytePackageSchema:
         self._validate_or_raise__layout()
 
     # ------------------------------------------------------------------------------------------------------------------
+    def __str__(self) -> str:
+        return f"{self.__class__.__name__}(name={self.name},fields={len(self.fields)},length={self.length})"
+
+    def __repr__(self) -> str:
+        return str(self)
+
+    # ------------------------------------------------------------------------------------------------------------------
     def _validate_or_raise__layout(self) -> None | NoReturn:
         cursor: int = 0
         names = set()
@@ -89,21 +95,21 @@ class BytePackageSchema:
 
     def get_field__start(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
-            if isinstance(field.codec, BytesCodec_Start):
+            if field.IS_RAWSTART:
                 return field
 
-        print(f"BytesCodec_Start not in fields")
+        print(f"BytesCodec_RawStart not in fields")
 
     def get_field__stop(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
-            if isinstance(field.codec, BytesCodec_Stop):
+            if field.IS_RAWSTOP:
                 return field
 
-        print(f"BytesCodec_Stop not in fields")
+        print(f"BytesCodec_RawStop not in fields")
 
     def get_field__crc(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
-            if isinstance(field.codec, BytesCodec_Crc):
+            if field.IS_CRC:
                 return field
 
         print(f"BytesCodec_Crc not in fields")
@@ -121,15 +127,22 @@ class BytePackageSchema:
         yield from self.fields
 
     # ------------------------------------------------------------------------------------------------------------------
-    def build(self, source: TYPING__BYTES_DRAFT) -> BytePackage:
-        return BytePackage(self, source)
+    def build_empty(self) -> bytearray:
+        """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
+        buf = bytearray(self.length)
+        for field in self:
+            # 1=def value ------------------
+            def_value = None
+            if field.default is not None:
+                def_value = field.default
+            elif field.codec.blank_value is not None:
+                def_value = field.codec.blank_value
 
-    def build_empty(self) -> BytePackage:
-        return BytePackage(self, None)
+            # 2=raw value ------------------
+            raw = field.encode(def_value)
+            buf[field.index: field._index__next_field] = raw
 
-    # ------------------------------------------------------------------------------------------------------------------
-    def __repr__(self) -> str:
-        return f"<BytePackageSchema name={self.name}, fields={len(self.fields)}, length={self.length}>"
+        return bytearray(buf)
 
 
 # ======================================================================================================================

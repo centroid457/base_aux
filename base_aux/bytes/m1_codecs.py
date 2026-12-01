@@ -469,12 +469,12 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
 
 
 # ALIASES=just exact names =============================================================================================
-# ALWAYS USE THIS SPECIALS!!!
-class BytesCodec_Start(BytesCodec_BytesRaw):
+# just aliases! you can use any direct originals!
+class BytesCodec_RawStart(BytesCodec_BytesRaw):
     pass
 
 
-class BytesCodec_Stop(BytesCodec_BytesRaw):
+class BytesCodec_RawStop(BytesCodec_BytesRaw):
     pass
 
 
