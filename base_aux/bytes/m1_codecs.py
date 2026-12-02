@@ -474,3 +474,93 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
 
 
 # ======================================================================================================================
+# TODO: NOT TESTED!!!
+# TODO: NOT TESTED!!!
+# TODO: NOT TESTED!!!
+# TODO: NOT TESTED!!!
+class BytesCodec_SInt(Base_BytesCodec):
+    """
+    знаковое целое (two's complement / дополнительный код).
+    в отличие от UInt допускает отрицательные значения.
+    диапазон для length=N: [-2^(8N-1), 2^(8N-1)-1]
+
+    NOTE: multiplier поддерживается — scaling работает как у Base_BytesCodec.
+    """
+    DEFAULT_BLANK_VALUE = 0
+
+    def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
+        if not isinstance(value, (int, float)):
+            raise Exc__DataValidate(f"int/float! {value!r}")
+        if isinstance(value, float) and not value.is_integer():
+            # вообще-то scaling применяется в _encode_strict, здесь только диапазон
+            pass
+        # проверка диапазона — после scaling в _encode_strict, тут только грубая проверка типа
+        # (диапазон зависит от length, см. _encode_strict)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    @decor__validate_or_raise__param__strict_decoder
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float | int:
+        value_int = int.from_bytes(raw, self.byteorder, signed=True) if raw else 0
+        return self._scale__from_raw(value_int)
+
+    @decor__validate_or_raise__param__strict_encoder
+    def _encode_strict(self, value: float | int) -> bytes | NoReturn:
+        value_unscaled = int(round(self._scale__to_raw(value)))
+        try:
+            raw = value_unscaled.to_bytes(self.length, self.byteorder, signed=True)
+        except Exception as exc:
+            raise Exc__DataValidate(f"{exc!r}")
+        return raw
+
+
+# ======================================================================================================================
+class BytesCodec_Float_IEEE754(Base_BytesCodec):
+    """
+    IEEE 754 binary16/32/64 — "настоящий" float.
+    length=2 -> binary16 (half),   length=4 -> binary32 (single),   length=8 -> binary64 (double).
+
+    NOTE: multiplier не поддерживается (float уже сам по себе масштабируемый).
+    NOTE: big_endian поддерживается (network order / little order).
+    """
+    DEFAULT_BLANK_VALUE = 0.0
+    _FMT__BY_LENGTH = {2: "e", 4: "f", 8: "d"}    # struct: e=half, f=single, d=double
+
+    def _validate_or_raise__inits(self) -> None | NoReturn:
+        if self.length not in self._FMT__BY_LENGTH:
+            raise Exc__ParamsInit(f"length должен быть 2/4/8, получено {self.length=}")
+        if self.is_multiplier_used:
+            raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
+        self._validate_or_raise__encoder_param(self.blank_value)
+
+    def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
+        if not isinstance(value, (int, float)):
+            raise Exc__DataValidate(f"int/float! {value!r}")
+
+    # ------------------------------------------------------------------------------------------------------------------
+    @property
+    def _struct_prefix(self) -> str:
+        # big-endian -> ">" , little -> "<"
+        return ">" if self.big_endian else "<"
+
+    @property
+    def _struct_fmt(self) -> str:
+        return self._struct_prefix + self._FMT__BY_LENGTH[self.length]
+
+    # ------------------------------------------------------------------------------------------------------------------
+    @decor__validate_or_raise__param__strict_decoder
+    def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float:
+        import struct
+        self.validate_or_raise__raw_len(raw)
+        return struct.unpack(self._struct_fmt, bytes(raw))[0]
+
+    @decor__validate_or_raise__param__strict_encoder
+    def _encode_strict(self, value: float | int) -> bytes | NoReturn:
+        import struct
+        try:
+            raw = struct.pack(self._struct_fmt, float(value))
+        except Exception as exc:
+            raise Exc__DataValidate(f"{exc!r}")
+        return raw
+
+
+# ======================================================================================================================
