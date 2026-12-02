@@ -613,3 +613,245 @@ class Test1_Codecs:
 
 
 # ======================================================================================================================
+class Test2_SInt:
+    """
+    Отдельная параметризация для BytesCodec_SInt — не раздуваем TEST_CASES,
+    но получаем полную картину по всем кейсам (pytest не остановится на первом).
+    """
+    @pytest.mark.parametrize(
+        argnames="length, min_value, max_value",
+        argvalues=[
+            (1, -128, 127),
+            (2, -32_768, 32_767),
+            (3, -8_388_608, 8_388_607),
+            (4, -2_147_483_648, 2_147_483_647),
+            (8, -9_223_372_036_854_775_808, 9_223_372_036_854_775_807),
+        ],
+    )
+    def test_0__bounds(self, length, min_value, max_value):
+        victim = BytesCodec_SInt(length)
+
+        # round-trip на границах
+        Lambda(victim.decode_and_validate, victim.encode_and_validate(min_value)).check_expected__assert(min_value)
+        Lambda(victim.decode_and_validate, victim.encode_and_validate(max_value)).check_expected__assert(max_value)
+
+        # выход за границы
+        Lambda(victim.encode_and_validate, min_value - 1).check_expected__assert(Exc__DataValidate)
+        Lambda(victim.encode_and_validate, max_value + 1).check_expected__assert(Exc__DataValidate)
+
+    @pytest.mark.parametrize(
+        argnames="length, raw, expected_value",
+        argvalues=[
+            # 1 byte
+            (1, b'\x00', 0),
+            (1, b'\x7F', 127),
+            (1, b'\x80', -128),
+            (1, b'\xFF', -1),
+            # 2 bytes (big-endian default)
+            (2, b'\x00\x00', 0),
+            (2, b'\x7F\xFF', 32_767),
+            (2, b'\x80\x00', -32_768),
+            (2, b'\xFF\xFF', -1),
+            # 4 bytes
+            (4, b'\x7F\xFF\xFF\xFF', 2_147_483_647),
+            (4, b'\x80\x00\x00\x00', -2_147_483_648),
+            (4, b'\xFF\xFF\xFF\xFF', -1),
+        ],
+    )
+    def test_1__decode(self, length, raw, expected_value):
+        victim = BytesCodec_SInt(length)
+        Lambda(victim.decode_and_validate, raw).check_expected__assert(expected_value)
+
+    @pytest.mark.parametrize(
+        argnames="length, value, expected_raw",
+        argvalues=[
+            (1, 0, b'\x00'),
+            (1, 127, b'\x7F'),
+            (1, -128, b'\x80'),
+            (1, -1, b'\xFF'),
+            (2, 0, b'\x00\x00'),
+            (2, 32_767, b'\x7F\xFF'),
+            (2, -32_768, b'\x80\x00'),
+            (2, -1, b'\xFF\xFF'),
+            (4, 2_147_483_647, b'\x7F\xFF\xFF\xFF'),
+            (4, -2_147_483_648, b'\x80\x00\x00\x00'),
+            (4, -1, b'\xFF\xFF\xFF\xFF'),
+        ],
+    )
+    def test_2__encode(self, length, value, expected_raw):
+        victim = BytesCodec_SInt(length)
+        Lambda(victim.encode_and_validate, value).check_expected__assert(expected_raw)
+
+    @pytest.mark.parametrize(
+        argnames="length, value, _EXPECTED",
+        argvalues=[
+            (1, -129, Exc__DataValidate),
+            (1, 128, Exc__DataValidate),
+            (2, -32_769, Exc__DataValidate),
+            (2, 32_768, Exc__DataValidate),
+            (1, None, Exc__DataValidate),      # не bytes и не число -> упадёт на codec
+            (1, "abc", Exc__DataValidate),     # не число
+        ],
+    )
+    def test_3__invalid(self, length, value, _EXPECTED):
+        victim = BytesCodec_SInt(length)
+        Lambda(victim.encode_and_validate, value).check_expected__assert(_EXPECTED)
+
+    @pytest.mark.parametrize(
+        argnames="length, big_endian, value, expected_raw",
+        argvalues=[
+            (2, True, -1, b'\xFF\xFF'),
+            (2, False, -1, b'\xFF\xFF'),          # -1 симметричен
+            (2, True, 258, b'\x01\x02'),
+            (2, False, 258, b'\x02\x01'),
+            (2, True, -258, b'\xFE\xFE'),
+            (2, False, -258, b'\xFE\xFE'),
+        ],
+    )
+    def test_4__byteorder(self, length, big_endian, value, expected_raw):
+        victim = BytesCodec_SInt(length, big_endian=big_endian)
+        Lambda(victim.encode_and_validate, value).check_expected__assert(expected_raw)
+        Lambda(victim.decode_and_validate, expected_raw).check_expected__assert(value)
+
+
+# ======================================================================================================================
+class Test3_FloatIEEE754:
+    """
+    Отдельная параметризация для BytesCodec_Float_IEEE754 (binary16 / binary32 / binary64).
+    Эталонные значения — из struct.pack, проверены независимо.
+    """
+    @pytest.mark.parametrize(
+        argnames="length, value, expected_hex",
+        argvalues=[
+            # binary16 (half precision) ----------------------------------------
+            (2, 0.0,          "0000"),
+            (2, -0.0,         "8000"),
+            (2, 1.0,          "3C00"),
+            (2, -1.0,         "BC00"),
+            (2, 0.5,          "3800"),
+            (2, 65504.0,      "7BFF"),    # max finite binary16
+            (2, 0.00006103515625, "0400"),  # min normal binary16 = 2^-14
+            # binary32 (single precision) --------------------------------------
+            (4, 0.0,          "00000000"),
+            (4, 1.0,          "3F800000"),
+            (4, -1.0,         "BF800000"),
+            (4, 0.5,          "3F000000"),
+            (4, 3.1415927,    "40490FDB"),
+            # binary64 (double precision) --------------------------------------
+            (8, 0.0,          "0000000000000000"),
+            (8, 1.0,          "3FF0000000000000"),
+            (8, -1.0,         "BFF0000000000000"),
+            (8, 3.141592653589793, "400921FB54442D18"),
+        ],
+    )
+    def test_1__encode1_known(self, length, value, expected_hex):
+        victim = BytesCodec_Float_IEEE754(length)
+        Lambda(victim.encode_and_validate, value).check_expected__assert(bytes.fromhex(expected_hex))
+
+    @pytest.mark.parametrize(
+        argnames="length, value, _EXPECTED",
+        argvalues=[
+            (2, "abc", Exc__DataValidate),
+            (2, None, Exc__DataValidate),
+        ],
+    )
+    def test_1__encode2_unknown(self, length, value, _EXPECTED):
+        victim = BytesCodec_Float_IEEE754(length)
+        Lambda(victim.encode_and_validate, value).check_expected__assert(_EXPECTED)
+
+    @pytest.mark.parametrize(
+        argnames="length, value, expected_hex",
+        argvalues=[
+            (2, 0.0,          "0000"),
+            (2, 1.0,          "3C00"),
+            (2, -1.0,         "BC00"),
+            (2, 0.5,          "3800"),
+            (4, 1.0,          "3F800000"),
+            (4, -1.0,         "BF800000"),
+            # (4, 3.1415927,    "40490FDB"),
+            # [actual_value=3.1415927410125732/_EXPECTED=3.1415927]
+            # Причина: 3.1415927 в binary32 не представим точно. При decode получаем 3.1415927410125732, а не 3.1415927. Это не баг кодека — это природа float32.
+
+            (8, 1.0,          "3FF0000000000000"),
+            (8, 3.141592653589793, "400921FB54442D18"),
+        ],
+    )
+    def test_2__decode_known(self, length, value, expected_hex):
+        victim = BytesCodec_Float_IEEE754(length)
+        Lambda(victim.decode_and_validate, bytes.fromhex(expected_hex)).check_expected__assert(value)
+
+    @pytest.mark.parametrize(
+        argnames="length, value",
+        argvalues=[
+            (2, 0.0),
+            (2, 1.0),
+            (2, -1.0),
+            (2, 100.5),
+            (4, 3.1415927),
+            (4, -123.456),
+            (8, 3.141592653589793),
+            (8, -1.234567890123),
+        ],
+    )
+    def test_3__roundtrip(self, length, value):
+        victim = BytesCodec_Float_IEEE754(length)
+        raw = victim.encode_and_validate(value)
+        # binary16/32 теряют точность — round-trip сравниваем с тем, что реально кодируется
+        decoded = victim.decode_and_validate(raw)
+        Lambda(victim.encode_and_validate, decoded).check_expected__assert(raw)
+
+    @pytest.mark.parametrize(
+        argnames="length, value, _EXPECTED",
+        argvalues=[
+            (1, 1.0, Exc__ParamsInit),    # length не 2/4/8
+            (3, 1.0, Exc__ParamsInit),
+            (5, 1.0, Exc__ParamsInit),
+            (16, 1.0, Exc__ParamsInit),
+        ],
+    )
+    def test_4__invalid(self, length, value, _EXPECTED):
+        Lambda(BytesCodec_Float_IEEE754, length=length).check_expected__assert(_EXPECTED)
+
+    @pytest.mark.parametrize(
+        argnames="length, big_endian, value, expected_hex",
+        argvalues=[
+            (2, True,  1.0, "3C00"),
+            (2, False, 1.0, "003C"),
+            (4, True,  1.0, "3F800000"),
+            (4, False, 1.0, "0000803F"),
+            (8, True,  1.0, "3FF0000000000000"),
+            (8, False, 1.0, "000000000000F03F"),
+        ],
+    )
+    def test_5__byteorder(self, length, big_endian, value, expected_hex):
+        victim = BytesCodec_Float_IEEE754(length, big_endian=big_endian)
+        Lambda(victim.encode_and_validate, value).check_expected__assert(bytes.fromhex(expected_hex))
+        Lambda(victim.decode_and_validate, bytes.fromhex(expected_hex)).check_expected__assert(value)
+
+    @pytest.mark.parametrize(
+        argnames="length, value",
+        argvalues=[
+            (2, float('inf')),
+            (2, float('-inf')),
+            (2, float('nan')),
+            (4, float('inf')),
+            (8, float('nan')),
+        ],
+    )
+    def test_6__special_floats(self, length, value):
+        """
+        NaN/Inf struct кодирует. Круговая проверка: encode даёт валидные байты,
+        decode возвращает *что-то* соответствующей категории.
+        """
+        import math
+        victim = BytesCodec_Float_IEEE754(length)
+        raw = victim.encode_and_validate(value)
+        assert len(raw) == length
+        decoded = victim.decode_and_validate(raw)
+        if math.isnan(value):
+            assert math.isnan(decoded)
+        else:
+            assert decoded == value
+
+
+# ======================================================================================================================

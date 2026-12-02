@@ -1,8 +1,10 @@
 from typing import *
 from abc import ABC, abstractmethod
-from base_aux.base_values.m3_exceptions import *
 
 from functools import wraps
+import struct
+
+from base_aux.base_values.m3_exceptions import *
 
 
 # ======================================================================================================================
@@ -484,6 +486,12 @@ class BytesCodec_SInt(Base_BytesCodec):
     в отличие от UInt допускает отрицательные значения.
     диапазон для length=N: [-2^(8N-1), 2^(8N-1)-1]
 
+    len	бит мин	            макс	        hex (min / max)
+    1	8	-128	        127	            0x80 / 0x7F
+    2	16	-32_768	        32_767	        0x8000 / 0x7FFF
+    3	24	-8_388_608	    8_388_607	    0x800000 / 0xFFFFFF→0x7FFFFF
+    4	32	-2_147_483_648	2_147_483_647	0x80000000 / 0x7FFFFFFF
+
     NOTE: multiplier поддерживается — scaling работает как у Base_BytesCodec.
     """
     DEFAULT_BLANK_VALUE = 0
@@ -491,9 +499,9 @@ class BytesCodec_SInt(Base_BytesCodec):
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
         if not isinstance(value, (int, float)):
             raise Exc__DataValidate(f"int/float! {value!r}")
-        if isinstance(value, float) and not value.is_integer():
-            # вообще-то scaling применяется в _encode_strict, здесь только диапазон
-            pass
+        # if isinstance(value, float) and not value.is_integer():
+        #     # вообще-то scaling применяется в _encode_strict, здесь только диапазон
+        #     pass
         # проверка диапазона — после scaling в _encode_strict, тут только грубая проверка типа
         # (диапазон зависит от length, см. _encode_strict)
 
@@ -527,7 +535,7 @@ class BytesCodec_Float_IEEE754(Base_BytesCodec):
 
     def _validate_or_raise__inits(self) -> None | NoReturn:
         if self.length not in self._FMT__BY_LENGTH:
-            raise Exc__ParamsInit(f"length должен быть 2/4/8, получено {self.length=}")
+            raise Exc__ParamsInit(f"length 2/4/8!{self.length=}")
         if self.is_multiplier_used:
             raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
         self._validate_or_raise__encoder_param(self.blank_value)
@@ -549,13 +557,11 @@ class BytesCodec_Float_IEEE754(Base_BytesCodec):
     # ------------------------------------------------------------------------------------------------------------------
     @decor__validate_or_raise__param__strict_decoder
     def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float:
-        import struct
         self.validate_or_raise__raw_len(raw)
         return struct.unpack(self._struct_fmt, bytes(raw))[0]
 
     @decor__validate_or_raise__param__strict_encoder
     def _encode_strict(self, value: float | int) -> bytes | NoReturn:
-        import struct
         try:
             raw = struct.pack(self._struct_fmt, float(value))
         except Exception as exc:
