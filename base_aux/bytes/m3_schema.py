@@ -1,5 +1,5 @@
 import pytest
-from base_aux.bytes.m0_crc import crc8__atorch_dl24
+from base_aux.bytes.m0_crc import cs8__atorch_dl24
 
 from base_aux.bytes.m2_fieldspec import *
 
@@ -28,6 +28,34 @@ class BytePackageSchema:
             self.crc_func = crc_func
 
         self._validate_or_raise__layout()
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def build_empty(self) -> bytes:
+        """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
+        # 0=BLANK FULL
+        buf = bytearray(self.length)
+
+        # 1=BLANK with DEF values
+        for field in self:
+            # 1=def value ------------------
+            def_value = None
+            if field.default is not None:
+                def_value = field.default
+            elif field.codec.blank_value is not None:
+                def_value = field.codec.blank_value
+
+            # 2=raw value ------------------
+            raw = field.encode(def_value)
+            buf[field.index: field._index__next_field] = raw
+
+        # 2=CRC
+        crc_value = self.crc_calc(buf)
+        field_crc = self.get_field__crc()
+        if crc_value and field_crc:
+            crc_bytes = field_crc.encode(crc_value)
+            buf[field_crc.index: field_crc._index__next_field] = crc_bytes
+
+        return bytes(buf)
 
     # ------------------------------------------------------------------------------------------------------------------
     def __str__(self) -> str:
@@ -120,33 +148,6 @@ class BytePackageSchema:
         yield from self.fields
 
     # ------------------------------------------------------------------------------------------------------------------
-    def build_empty(self) -> bytes:
-        """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
-        # 0=BLANK FULL
-        buf = bytearray(self.length)
-
-        # 1=BLANK with DEF values
-        for field in self:
-            # 1=def value ------------------
-            def_value = None
-            if field.default is not None:
-                def_value = field.default
-            elif field.codec.blank_value is not None:
-                def_value = field.codec.blank_value
-
-            # 2=raw value ------------------
-            raw = field.encode(def_value)
-            buf[field.index: field._index__next_field] = raw
-
-        # 2=CRC
-        crc_value = self.crc_calc(buf)
-        field_crc = self.get_field__crc()
-        if crc_value and field_crc:
-            crc_bytes = field_crc.encode(crc_value)
-            buf[field_crc.index: field_crc._index__next_field] = crc_bytes
-
-        return bytes(buf)
-
     def crc_calc(self, pckg: TYPING__BYTES_DRAFT) -> int:
         result = 0
         if self.crc_func:
@@ -160,7 +161,7 @@ class BytePackageSchema:
 
 # ======================================================================================================================
 class SchemaExamples:
-    MONITOR = BytePackageSchema("monitor", crc_func=crc8__atorch_dl24, fields=[
+    MONITOR = BytePackageSchema("monitor", crc_func=cs8__atorch_dl24, fields=[
         ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xFF, 0x55]),
 
         ByteFieldSpec_Payload("msg_type", 2, BytesCodec_NumInt(), 1),
@@ -176,9 +177,9 @@ class SchemaExamples:
         ByteFieldSpec_Payload("pfactor", 22, BytesCodec_NumInt(2)),
         ByteFieldSpec_Payload("temp", 24, BytesCodec_NumInt(2)),
 
-        ByteFieldSpec_Payload("h", 26, BytesCodec_NumInt(2)),
-        ByteFieldSpec_Payload("m", 28, BytesCodec_NumInt()),
-        ByteFieldSpec_Payload("s", 29, BytesCodec_NumInt()),
+        ByteFieldSpec_Payload("time_h", 26, BytesCodec_NumInt(2)),
+        ByteFieldSpec_Payload("time_m", 28, BytesCodec_NumInt()),
+        ByteFieldSpec_Payload("time_s", 29, BytesCodec_NumInt()),
 
         ByteFieldSpec_Payload("backlight", 30, BytesCodec_Bool()),
         ByteFieldSpec_Payload("unk", 31, BytesCodec_BytesRaw(4)),
@@ -203,7 +204,7 @@ class SchemaExamples:
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-def test_1__schema():
+def test_1__schema__build_empty():
     victim = SchemaExamples.MONITOR
     print(victim.build_empty())
     assert victim.build_empty() == b'\xff\x55\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x45'

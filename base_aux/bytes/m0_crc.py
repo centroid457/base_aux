@@ -1,11 +1,64 @@
 from typing import *
 
+"""
+zlib - даёт только 32-битный вариант.
+
+
+
+=================================
+ПОЧЕМУ CRC а не простая сумма
+---------------------------------
+!. sum(payload) может выйти за пределы одного байта
+для этого используется 
+    sum(payload) & 0xFF
+
+---------------------------------
+!!. Простая сумма хуже ловит некоторые типы ошибок
+Это главная причина, почему в протоколах используют CRC, а не сумму:
+
+1. Перестановка байтов — sum(b'\x01\x02') == sum(b'\x02\x01') == 3. 
+Сумма не заметит, что байты поменялись местами. 
+CRC заметит (для большинства перестановок).
+
+2. Парные ошибки — если один байт увеличился на 1, а другой уменьшился на 1, 
+сумма не изменится. CRC заметит.
+
+3. Вставка/удаление нулевых байтов — sum(b'\x01\x00') == sum(b'\x01') == 1. 
+Сумма не заметит лишний нулевой байт. 
+CRC заметит (потому что длина входит в вычисление через сдвиги).
+
+Для обнаружения случайных одиночных ошибок (бит flip) сумма работает нормально. Для обнаружения перестановок и парных ошибок — хуже. Насколько это критично — зависит от того, что ты защищаешь. Для игрушечного устройства на столе — не критично. Для промышленного протокола — критично.
+
+---------------------------------
+!!!. XOR с константой 0x44 - не спасают - не улучшает обнаружение ошибок для нестабильного простого XOR!
+ XOR с 0x44 — это, скорее всего, «маскировка», чтобы пустой пакет не давал CRC=0 (или чтобы отличать «CRC не посчитан» от «CRC=0»). На детектирующую способность это не влияет: XOR с константой — биекция, она не меняет, какие ошибки обнаруживаются, а какие нет. Так что если ты делаешь своё устройство, ^ 0x44 не нужен, если только у тебя нет конкретной причины (например, «CRC=0 означает "поле не заполнено"»).
+
+
+=================================
+ИТОГИ ПРЕИМУЩЕСТВ CRC
+Полиномиальный CRC — это деление полиномов над GF(2), и его детектирующие свойства математически доказаны:
+
+CRC-8 с правильным полиномом гарантированно ловит 
+1. все одиночные битовые ошибки, 
+2. все двойные битовые ошибки (в пределах длины пакета), 
+3. все ошибки нечётной кратности, и 
+4. все burst-ошибки длиной ≤ 8 бит.
+
+Сумма байтов таких гарантий не даёт. 
+Она ловит одиночные ошибки (если ошибка меняет байт на ненулевое значение по модулю 256),
+но не ловит перестановки и парные ошибки.
+"""
+
 
 # ======================================================================================================================
 # SPECIAL -------------------
-def crc8__atorch_dl24(payload: bytes) -> int:
+def cs8__sum_simple(payload: bytes) -> int:
+    return sum(payload) & 0xFF
+
+
+def cs8__atorch_dl24(payload: bytes) -> int:
     """
-    крайне нетиповой!
+    не относится к семейству полиномиальных CRC — это просто сумма с XOR на константу.
 
     АЛГОРИТМ
     суммируются все байты полезной нагрузки,
@@ -16,7 +69,89 @@ def crc8__atorch_dl24(payload: bytes) -> int:
 
 # ======================================================================================================================
 # COMMON -------------------
-def crc8__sae_j1850(data: bytes) -> int:
+def crc8__smbus(payload: bytes) -> int:
+    """
+    SMBus packet (системные шины, батареи ноутбуков).
+    Poly=0x07, Init=0x00, RefIn=False, RefOut=False, XorOut=0x00, Check=0xF4
+    """
+    crc = 0x00
+    for byte in payload:
+        crc ^= byte
+        for _ in range(8):
+            if crc & 0x80:
+                crc = ((crc << 1) ^ 0x07) & 0xFF
+            else:
+                crc = (crc << 1) & 0xFF
+    return crc
+
+
+def crc8__autosar(payload: bytes) -> int:
+    """
+    AUTOSAR E2E protection (profile 1). автомобильная промышленность.
+    Poly=0x2F, Init=0xFF, RefIn=False, RefOut=False, XorOut=0xFF, Check=0xDF
+    """
+    crc = 0xFF
+    for byte in payload:
+        crc ^= byte
+        for _ in range(8):
+            if crc & 0x80:
+                crc = ((crc << 1) ^ 0x2F) & 0xFF
+            else:
+                crc = (crc << 1) & 0xFF
+    return crc ^ 0xFF
+
+
+def crc8__maxim_1wire(payload: bytes) -> int:
+    """
+    Шины 1-Wire (датчики Maxim DS18B20 и т.п.). Это reflected CRC, поэтому логика отличается.
+    Poly=0x31 (reflected 0x8C), Init=0x00, RefIn=True, RefOut=True, XorOut=0x00, Check=0xA1
+    """
+    crc = 0x00
+    for byte in payload:
+        crc ^= byte
+        for _ in range(8):
+            if crc & 0x01:
+                crc = ((crc >> 1) ^ 0x8C) & 0xFF
+            else:
+                crc >>= 1
+    return crc
+
+
+def crc8__itu(payload: bytes) -> int:
+    """
+    Телеком и Bluetooth HCI.
+    X.25 HDLC FCS / Bluetooth.
+    Poly=0x07, Init=0x00, RefIn=False, RefOut=False, XorOut=0x55, Check=0xA1
+    """
+    crc = 0x00
+    for byte in payload:
+        crc ^= byte
+        for _ in range(8):
+            if crc & 0x80:
+                crc = ((crc << 1) ^ 0x07) & 0xFF
+            else:
+                crc = (crc << 1) & 0xFF
+    return crc ^ 0x55
+
+
+def crc8__rohc(payload: bytes) -> int:
+    """
+    Robust Header Compression.
+    (используется в некоторых беспроводных протоколах). reflected!
+    Poly=0x07 (reflected 0xE0), Init=0xFF, RefIn=True, RefOut=True, XorOut=0x00, Check=0xD0
+    """
+    crc = 0xFF
+    for byte in payload:
+        crc ^= byte
+        for _ in range(8):
+            if crc & 0x01:
+                crc = ((crc >> 1) ^ 0xE0) & 0xFF
+            else:
+                crc >>= 1
+    return crc
+
+
+def crc8__sae_j1850(payload: bytes) -> int:
     """
     нет стандартной функции в модулях
     в автомобильных шинах (AUTOSAR),
@@ -24,7 +159,7 @@ def crc8__sae_j1850(data: bytes) -> int:
     Polynomial=0x1D, Init=0xFF, RefIn=False, RefOut=False, XorOut=0xFF
     """
     crc = 0xFF
-    for byte in data:
+    for byte in payload:
         crc ^= byte
         for _ in range(8):
             if crc & 0x80:
@@ -34,16 +169,17 @@ def crc8__sae_j1850(data: bytes) -> int:
     return crc ^ 0xFF
 
 
-# ======================================================================================================================
-def crc16__modbus(data: bytes) -> int:
+# ----------------------------------------------------------------------------------------------------------------------
+def crc16__modbus(payload: bytes) -> int:
     """
-    нет стандартной функции в модулях
+    Modbus использует CRC-16, потому что так решили разработчики Modbus в 1979 году.
+
     Самый популярный промышленный CRC, встречается в Modbus RTU
 
     Polynomial=0x8005 (reflected 0xA001), Init=0xFFFF, RefIn=True, RefOut=True, XorOut=0x0000
     """
     crc = 0xFFFF
-    for byte in data:
+    for byte in payload:
         crc ^= byte
         for _ in range(8):
             if crc & 0x0001:
@@ -53,16 +189,14 @@ def crc16__modbus(data: bytes) -> int:
     return crc
 
 
-# ======================================================================================================================
-def crc16__ccitt(data: bytes) -> int:
+def crc16__ccitt(payload: bytes) -> int:
     """
-    нет стандартной функции в модулях
     Телекоммуникационный стандарт, используется в X.25 и HDLC
 
     Polynomial=0x1021, Init=0xFFFF, RefIn=False, RefOut=False, XorOut=0x0000
     """
     crc = 0xFFFF
-    for byte in data:
+    for byte in payload:
         crc ^= byte << 8
         for _ in range(8):
             if crc & 0x8000:
@@ -72,19 +206,18 @@ def crc16__ccitt(data: bytes) -> int:
     return crc
 
 
-# ======================================================================================================================
-def crc32__ethernet(data: bytes) -> int:
+# ----------------------------------------------------------------------------------------------------------------------
+def crc32__ethernet(payload: bytes) -> int:
     """
     Стандартный CRC-32, используемый в Ethernet, ZIP, PNG, gzip.
     тоесть можно заменить на обычную функцию CRC32!
-        zlib.crc32(data) — возвращает 32-битное беззнаковое целое .
-        binascii.crc32(data) — идентичная реализация (для истории)
-
+        zlib.crc32(payload) — возвращает 32-битное беззнаковое целое .
+        binascii.crc32(payload) — идентичная реализация (для истории)
 
     Polynomial=0x04C11DB7 (reflected 0xEDB88320), Init=0xFFFFFFFF, RefIn=True, RefOut=True, XorOut=0xFFFFFFFF
     """
     crc = 0xFFFFFFFF
-    for byte in data:
+    for byte in payload:
         crc ^= byte
         for _ in range(8):
             if crc & 0x0001:
