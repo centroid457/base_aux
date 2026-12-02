@@ -93,11 +93,11 @@ class Abc_BytesCodec(ABC):
 
 # ----------------------------------------------------------------------------------------------------------------------
 class Base_BytesCodec(Abc_BytesCodec):
-    # TODO: add SIGNED numbs!
-    length: int = 1
+    DEFAULT_LENGTH: int = 1
+    length: int
     big_endian: bool = True
     multiplier: int | float = 1    # multiplier for raw_value to get expecting scaled value
-    # TODO: move into field??? or keep here?
+    # TODO: move multiplyer into field??? or keep here?
 
     DEFAULT_BLANK_VALUE: Any = 0
     blank_value: Any
@@ -108,6 +108,9 @@ class Base_BytesCodec(Abc_BytesCodec):
         # ----------------------------------
         if length is not None:
             self.length = length
+        else:
+            self.length = self.DEFAULT_LENGTH
+
         if not isinstance(self.length, int) or self.length < 1:
             raise Exc__ParamsInit(f"{self.length=}")
 
@@ -343,7 +346,6 @@ class BytesCodec_Bool(Base_BytesCodec):
 
 
 # ======================================================================================================================
-# TODO: add FLOAT by IEEE 754
 class BytesCodec_Float_255F99(Base_BytesCodec):
     """
     NumFloat_255F99 — это не float в смысле IEEE 754, а fixed-point: int + frac/100, оба поля беззнаковые байты.
@@ -356,12 +358,13 @@ class BytesCodec_Float_255F99(Base_BytesCodec):
         0 <= part_INT <= 255
         0 <= part_FRAC <= 99
     """
+    DEFAULT_LENGTH = 2
     DEFAULT_BLANK_VALUE = 0.0
     length: int = 2
 
     # ------------------------------------------------------------------------------------------------------------------
     def _validate_or_raise__inits(self) -> None | NoReturn:
-        if self.length != 2:
+        if self.length != self.DEFAULT_LENGTH:
             raise Exc__ParamsInit(f"поддерживает только length=2/{self.length=}")
 
         if self.is_multiplier_used:
@@ -476,10 +479,6 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
 
 
 # ======================================================================================================================
-# TODO: NOT TESTED!!!
-# TODO: NOT TESTED!!!
-# TODO: NOT TESTED!!!
-# TODO: NOT TESTED!!!
 class BytesCodec_SInt(Base_BytesCodec):
     """
     знаковое целое (two's complement / дополнительный код).
@@ -522,22 +521,28 @@ class BytesCodec_SInt(Base_BytesCodec):
 
 
 # ======================================================================================================================
-class BytesCodec_Float_IEEE754(Base_BytesCodec):
+class _BytesCodec_Float_IEEE754(Base_BytesCodec):
     """
+    DONT USE DIRECT!!! use only derivatives - without lengthe1!
+
     IEEE 754 binary16/32/64 — "настоящий" float.
     length=2 -> binary16 (half),   length=4 -> binary32 (single),   length=8 -> binary64 (double).
 
     NOTE: multiplier не поддерживается (float уже сам по себе масштабируемый).
     NOTE: big_endian поддерживается (network order / little order).
     """
+    DEFAULT_LENGTH = 2
     DEFAULT_BLANK_VALUE = 0.0
     _FMT__BY_LENGTH = {2: "e", 4: "f", 8: "d"}    # struct: e=half, f=single, d=double
 
     def _validate_or_raise__inits(self) -> None | NoReturn:
+        if self.length != self.DEFAULT_LENGTH:
+            raise Exc__ParamsInit(f"только {self.DEFAULT_LENGTH=}/{self.length=}")
         if self.length not in self._FMT__BY_LENGTH:
             raise Exc__ParamsInit(f"length 2/4/8!{self.length=}")
         if self.is_multiplier_used:
             raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
+
         self._validate_or_raise__encoder_param(self.blank_value)
 
     def _validate_or_raise__encoder_param(self, value) -> None | NoReturn:
@@ -567,6 +572,19 @@ class BytesCodec_Float_IEEE754(Base_BytesCodec):
         except Exception as exc:
             raise Exc__DataValidate(f"{exc!r}")
         return raw
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+class BytesCodec_Float16_IEEE754(_BytesCodec_Float_IEEE754):
+    DEFAULT_LENGTH = 2
+
+
+class BytesCodec_Float32_IEEE754(_BytesCodec_Float_IEEE754):
+    DEFAULT_LENGTH = 4
+
+
+class BytesCodec_Float64_IEEE754(_BytesCodec_Float_IEEE754):
+    DEFAULT_LENGTH = 8
 
 
 # ======================================================================================================================

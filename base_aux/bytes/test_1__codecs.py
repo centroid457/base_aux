@@ -743,6 +743,11 @@ class Test2_SInt:
 
 
 # ======================================================================================================================
+CODEC_CLS__FLOAT = {
+    2: BytesCodec_Float16_IEEE754,
+    4: BytesCodec_Float32_IEEE754,
+    8: BytesCodec_Float64_IEEE754,
+}
 class Test3_FloatIEEE754:
     """
     Отдельная параметризация для BytesCodec_Float_IEEE754 (binary16 / binary32 / binary64).
@@ -760,7 +765,7 @@ class Test3_FloatIEEE754:
         ],
     )
     def test_0__init(self, length, _EXPECTED):
-        Lambda(BytesCodec_Float_IEEE754, length=length).check_expected__assert(_EXPECTED)
+        Lambda(BytesCodec_Float16_IEEE754, length=length).check_expected__assert(_EXPECTED)
 
     # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
@@ -833,7 +838,7 @@ class Test3_FloatIEEE754:
         ],
     )
     def test_1__encode1_known(self, length, value, expected_hex):
-        victim = BytesCodec_Float_IEEE754(length)
+        victim = CODEC_CLS__FLOAT[length]()
         Lambda(victim.encode_and_validate, value).check_expected__assert(bytes.fromhex(expected_hex))
 
     @pytest.mark.parametrize(
@@ -848,7 +853,7 @@ class Test3_FloatIEEE754:
         ],
     )
     def test_1__encode2_invalid(self, length, value, _EXPECTED):
-        victim = BytesCodec_Float_IEEE754(length)
+        victim = CODEC_CLS__FLOAT[length]()
         Lambda(victim.encode_and_validate, value).check_expected__assert(_EXPECTED)
 
     @pytest.mark.parametrize(
@@ -905,7 +910,7 @@ class Test3_FloatIEEE754:
         ],
     )
     def test_2__decode_known(self, length, value, expected_hex):
-        victim = BytesCodec_Float_IEEE754(length)
+        victim = CODEC_CLS__FLOAT[length]()
         Lambda(victim.decode_and_validate, bytes.fromhex(expected_hex)).check_expected__assert(value)
 
     @pytest.mark.parametrize(
@@ -923,7 +928,7 @@ class Test3_FloatIEEE754:
     )
     # ------------------------------------------------------------------------------------------------------------------
     def test_3__roundtrip1_value(self, length, value):
-        victim = BytesCodec_Float_IEEE754(length)
+        victim = CODEC_CLS__FLOAT[length]()
         raw = victim.encode_and_validate(value)
         # binary16/32 теряют точность — round-trip сравниваем с тем, что реально кодируется
         decoded = victim.decode_and_validate(raw)
@@ -953,7 +958,7 @@ class Test3_FloatIEEE754:
         Точное значение float не сравниваем — binary16/32 теряют точность,
         а литерал 3.1415927 не представим в binary32 точно.
         """
-        victim = BytesCodec_Float_IEEE754(length)
+        victim = CODEC_CLS__FLOAT[length]()
         raw = bytes.fromhex(expected_hex)
         decoded = victim.decode_and_validate(raw)
         Lambda(victim.encode_and_validate, decoded).check_expected__assert(raw)
@@ -971,7 +976,7 @@ class Test3_FloatIEEE754:
         ],
     )
     def test_5__byteorder(self, length, big_endian, value, expected_hex):
-        victim = BytesCodec_Float_IEEE754(length, big_endian=big_endian)
+        victim = CODEC_CLS__FLOAT[length](big_endian=big_endian)
         Lambda(victim.encode_and_validate, value).check_expected__assert(bytes.fromhex(expected_hex))
         Lambda(victim.decode_and_validate, bytes.fromhex(expected_hex)).check_expected__assert(value)
 
@@ -991,7 +996,7 @@ class Test3_FloatIEEE754:
         decode возвращает *что-то* соответствующей категории.
         """
         import math
-        victim = BytesCodec_Float_IEEE754(length)
+        victim = CODEC_CLS__FLOAT[length]()
         raw = victim.encode_and_validate(value)
         assert len(raw) == length
         decoded = victim.decode_and_validate(raw)
