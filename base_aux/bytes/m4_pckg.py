@@ -14,8 +14,8 @@ class BytePackage:
     pkg[name]        -> декодированное значение (через codec)
     pkg[name] = x    -> кодирование (число через кодек; bytes/list[int] — как есть)
     """
-    schema: BytePackageSchema
-    _bytearray: bytearray
+    schema: BytePackageSchema = None
+    _bytearray: bytearray = None
 
     def __init__(self, schema: BytePackageSchema, source: TYPING__BYTES_DRAFT | None = None) -> None | NoReturn:
         self.schema = schema
@@ -69,23 +69,43 @@ class BytePackage:
         return self.schema.get_field(name) is not None
 
     # ------------------------------------------------------------------------------------------------------------------
+    # def __getattr__(self, item: str) -> Any | NoReturn:
+    #     # __setattr__ is not work good! so DONT USE GETATTR!!!
+    #     return self.get_field__value(item)
+
     def __getitem__(self, name: str) -> Any | NoReturn:
         return self.get_field__value(name)
 
     def get_field__raw(self, name: str) -> bytes | NoReturn:
         field = self.get__field(name)
+        if not field:
+            raise IndexError(f"{name=} not in fields, not in pckg attrs")
+
         return field._extract_bytes(self._bytearray)
 
     def get_field__value(self, name: str) -> Any | NoReturn:
         field = self.get__field(name)
+        if not field:
+            raise IndexError(f"{name=} not in fields, not in pckg attrs")
         return field.decode(self._bytearray)
 
     # ------------------------------------------------------------------------------------------------------------------
+    # def __setattr__(self, key, value: Any) -> None | NoReturn:
+    #     # NOTE: DONT WORKING!!!
+    #     field = self.get__field(key)
+    #     if not field:
+    #         raise IndexError(f"{key=} not in fields, not in pckg attrs")
+    #
+    #     self.set_field__value(key, value)
+
     def __setitem__(self, name: str, value: Any) -> None | NoReturn:
         self.set_field__value(name, value)
 
     def set_field__value(self, name: str, value: Any, crc_update: bool = True) -> None | NoReturn:
         field = self.get__field(name)
+        if not field:
+            raise IndexError(f"{name=} not in fields, not in pckg attrs")
+
         raw = field.encode(value)  # codec.encode_and_validate: bytes как есть, иначе через кодек НО все равно проверка типов проводится
         self._bytearray[field.index: field._index__next_field] = raw
 
