@@ -721,6 +721,21 @@ class Test3_FloatIEEE754:
     Эталонные значения — из struct.pack, проверены независимо.
     """
     @pytest.mark.parametrize(
+        argnames="length, _EXPECTED",
+        argvalues=[
+            (1, Exc__ParamsInit),
+            (3, Exc__ParamsInit),
+            (5, Exc__ParamsInit),
+            (16, Exc__ParamsInit),
+            (0, Exc__ParamsInit),
+            (-1, Exc__ParamsInit),
+        ],
+    )
+    def test_0__init(self, length, _EXPECTED):
+        Lambda(BytesCodec_Float_IEEE754, length=length).check_expected__assert(_EXPECTED)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    @pytest.mark.parametrize(
         argnames="length, value, expected_hex",
         argvalues=[
             # binary16 (half precision) ----------------------------------------
@@ -753,9 +768,13 @@ class Test3_FloatIEEE754:
         argvalues=[
             (2, "abc", Exc__DataValidate),
             (2, None, Exc__DataValidate),
+            (4, "abc", Exc__DataValidate),
+            (4, None, Exc__DataValidate),
+            (8, "abc", Exc__DataValidate),
+            (8, None, Exc__DataValidate),
         ],
     )
-    def test_1__encode2_unknown(self, length, value, _EXPECTED):
+    def test_1__encode2_invalid(self, length, value, _EXPECTED):
         victim = BytesCodec_Float_IEEE754(length)
         Lambda(victim.encode_and_validate, value).check_expected__assert(_EXPECTED)
 
@@ -793,7 +812,8 @@ class Test3_FloatIEEE754:
             (8, -1.234567890123),
         ],
     )
-    def test_3__roundtrip(self, length, value):
+    # ------------------------------------------------------------------------------------------------------------------
+    def test_3__roundtrip1_value(self, length, value):
         victim = BytesCodec_Float_IEEE754(length)
         raw = victim.encode_and_validate(value)
         # binary16/32 теряют точность — round-trip сравниваем с тем, что реально кодируется
@@ -801,17 +821,35 @@ class Test3_FloatIEEE754:
         Lambda(victim.encode_and_validate, decoded).check_expected__assert(raw)
 
     @pytest.mark.parametrize(
-        argnames="length, value, _EXPECTED",
+        argnames="length, expected_hex",
         argvalues=[
-            (1, 1.0, Exc__ParamsInit),    # length не 2/4/8
-            (3, 1.0, Exc__ParamsInit),
-            (5, 1.0, Exc__ParamsInit),
-            (16, 1.0, Exc__ParamsInit),
+            (2, "0000"),
+            (2, "3C00"),
+            (2, "BC00"),
+            (2, "3800"),
+            (4, "00000000"),
+            (4, "3F800000"),
+            (4, "BF800000"),
+            (4, "3F000000"),
+            (4, "40490FDB"),
+            (8, "0000000000000000"),
+            (8, "3FF0000000000000"),
+            (8, "BFF0000000000000"),
+            (8, "400921FB54442D18"),
         ],
     )
-    def test_4__invalid(self, length, value, _EXPECTED):
-        Lambda(BytesCodec_Float_IEEE754, length=length).check_expected__assert(_EXPECTED)
+    def test_3__roundtrip2_hex(self, length, expected_hex):
+        """
+        Проверяем round-trip: decode(raw) -> encode -> raw.
+        Точное значение float не сравниваем — binary16/32 теряют точность,
+        а литерал 3.1415927 не представим в binary32 точно.
+        """
+        victim = BytesCodec_Float_IEEE754(length)
+        raw = bytes.fromhex(expected_hex)
+        decoded = victim.decode_and_validate(raw)
+        Lambda(victim.encode_and_validate, decoded).check_expected__assert(raw)
 
+    # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
         argnames="length, big_endian, value, expected_hex",
         argvalues=[
