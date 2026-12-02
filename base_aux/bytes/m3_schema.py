@@ -1,5 +1,5 @@
 import pytest
-from base_aux.bytes.m0_crc import cs8__atorch_dl24
+from base_aux.bytes.m0_checksum import cs8__atorch_dl24
 
 from base_aux.bytes.m2_fieldspec import *
 
@@ -13,19 +13,19 @@ class BytePackageSchema:
 
     # дыры не допускаем: build_empty должен уметь собрать весь пакет
     """
-    crc_func: Callable[[bytes], int] = None
+    cs_func: Callable[[bytes], int] = None
 
     def __init__(
             self,
             name: str,
             fields: list[Base_ByteFieldSpec],
-            crc_func: Callable[[TYPING__BYTES_DRAFT], int] = None
+            cs_func: Callable[[TYPING__BYTES_DRAFT], int] = None
     ) -> None | NoReturn:
         self.name = name
         self.fields: list[Base_ByteFieldSpec] = list(fields)
 
-        if crc_func is not None:
-            self.crc_func = crc_func
+        if cs_func is not None:
+            self.cs_func = cs_func
 
         self._validate_or_raise__layout()
 
@@ -89,7 +89,7 @@ class BytePackageSchema:
                 cursor = field._index__next_field
 
             # 4= -------------------------------------
-            # TODO: add check start+payload+crc+stop order
+            # TODO: add check start+payload+cs+stop order
 
     # ------------------------------------------------------------------------------------------------------------------
     def get_payload__range(self) -> tuple[int, int]:
@@ -99,7 +99,7 @@ class BytePackageSchema:
         for field in self.fields:
             if field.IS_RAWSTART:
                 start = field._index__next_field
-            if field.IS_RAWSTOP or field.IS_CRC:
+            if field.IS_RAWSTOP or field.IS_CHECKSUM:
                 finish = field.index
                 break
 
@@ -130,7 +130,7 @@ class BytePackageSchema:
 
     def get_field__crc(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
-            if field.IS_CRC:
+            if field.IS_CHECKSUM:
                 return field
 
         # print(f"BytesCodec_Crc not in fields")
@@ -150,8 +150,8 @@ class BytePackageSchema:
     # ------------------------------------------------------------------------------------------------------------------
     def crc_calc(self, pckg: TYPING__BYTES_DRAFT) -> int:
         result = 0
-        if self.crc_func:
-            result = self.crc_func(self.get_payload(pckg))
+        if self.cs_func:
+            result = self.cs_func(self.get_payload(pckg))
         return result
 
     def get_payload(self, pckg: TYPING__BYTES_DRAFT) -> bytes:
@@ -161,7 +161,7 @@ class BytePackageSchema:
 
 # ======================================================================================================================
 class SchemaExamples:
-    MONITOR = BytePackageSchema("monitor", crc_func=cs8__atorch_dl24, fields=[
+    MONITOR = BytePackageSchema("monitor", cs_func=cs8__atorch_dl24, fields=[
         ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xFF, 0x55]),
 
         ByteFieldSpec_Payload("msg_type", 2, BytesCodec_NumInt(), 1),
@@ -184,7 +184,7 @@ class SchemaExamples:
         ByteFieldSpec_Payload("backlight", 30, BytesCodec_Bool()),
         ByteFieldSpec_Payload("unk", 31, BytesCodec_BytesRaw(4)),
 
-        ByteFieldSpec_Crc("crc", 35, BytesCodec_NumInt()),
+        ByteFieldSpec_CS("checksum", 35, BytesCodec_NumInt()),
     ])
     CMD_REQUEST = BytePackageSchema("cmd_request", [
         ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xB1, 0xB2]),

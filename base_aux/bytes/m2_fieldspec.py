@@ -20,13 +20,13 @@ class Base_ByteFieldSpec:
 
     validator: TYPING__BYTE_FIELD_VALIDATOR = None      # CHECKING FIELD!!! additional user validator
 
-    IS_CRC = False
+    IS_CHECKSUM = False
     IS_RAWSTART = False
     IS_RAWSTOP = False
 
     @property
     def IS_PAYLOAD(self) -> bool:
-        return not any([self.IS_CRC, self.IS_RAWSTART, self.IS_RAWSTOP])
+        return not any([self.IS_CHECKSUM, self.IS_RAWSTART, self.IS_RAWSTOP])
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
@@ -74,8 +74,8 @@ class ByteFieldSpec_Payload(Base_ByteFieldSpec):
     pass
 
 
-class ByteFieldSpec_Crc(Base_ByteFieldSpec):
-    IS_CRC = True
+class ByteFieldSpec_CS(Base_ByteFieldSpec):
+    IS_CHECKSUM = True
 
 
 class ByteFieldSpec_RawStart(Base_ByteFieldSpec):
