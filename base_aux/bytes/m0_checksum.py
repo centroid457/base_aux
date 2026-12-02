@@ -51,15 +51,16 @@ import pytest
 
 # ======================================================================================================================
 # SPECIAL -------------------
-def cs8__sum_trunc(payload: bytes) -> int:
+def sum8__modulo256(payload: bytes) -> int:
     """
     Простая сумма байтов по модулю 256 - сумма байтов, усечённая до младшего байта (& 0xFF)
     все биты что выше 256 - просто отсекаются/теряются - остаются только младшие биты!
     """
+    # NAME - trunc — не про усечение как операция, а про «по модулю 256»
     return sum(payload) & 0xFF
 
 
-def cs8__sum_endaround(payload: bytes) -> int:
+def sum8__endaround(payload: bytes) -> int:
     """
     end-around carry (one's complement sum).
     более совершенный - циклический перенос вместо отброса.
@@ -75,7 +76,7 @@ def cs8__sum_endaround(payload: bytes) -> int:
     return s
 
 
-def cs8__atorch_dl24(payload: bytes) -> int:
+def sum8__xor44__atorch_dl24(payload: bytes) -> int:
     """
     не относится к семейству полиномиальных CRC — это просто сумма с XOR на константу.
 
@@ -271,8 +272,8 @@ def crc32__ethernet(payload: bytes) -> int:
     ],
 )
 def test_1__checksum(payload, exp_trunc, exp_ea):
-    assert cs8__sum_trunc(payload) == exp_trunc
-    assert cs8__sum_endaround(payload) == exp_ea
+    assert sum8__modulo256(payload) == exp_trunc
+    assert sum8__endaround(payload) == exp_ea
 
 
 # ======================================================================================================================

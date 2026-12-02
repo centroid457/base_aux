@@ -100,7 +100,7 @@ class Base_BytesCodec(Abc_BytesCodec):
     DEFAULT_BLANK_VALUE: Any = 0
     blank_value: Any
 
-    _VALUE__AS_RAW_BYTES: bool = None
+    _VALUE__IS_RAW_BYTES: bool = None
 
     def __init__(self, length: int = None, *, big_endian: bool = None, multiplier: int | float | None = None, blank_value: Any = None) -> None | NoReturn:
         # ----------------------------------
@@ -144,7 +144,7 @@ class Base_BytesCodec(Abc_BytesCodec):
         enter point to apply value for encoding - placing in package!
         we need ability to use direct encoded bytes or decoded value without thinking!
         """
-        if is__bytes_represented(source) and not self._VALUE__AS_RAW_BYTES:   # don't replace this logic!!! thing good before!
+        if is__bytes_represented(source) and not self._VALUE__IS_RAW_BYTES:   # don't replace this logic!!! thing good before!
             raw = bytes(source)
         else:
             raw = self._encode_strict(source)
@@ -167,20 +167,20 @@ class Base_BytesCodec(Abc_BytesCodec):
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
-    def multiplier_is_used(self) -> bool:
+    def is_multiplier_used(self) -> bool:
         if isinstance(self.multiplier, (int, float)) and self.multiplier > 0 and self.multiplier != 1:
             return True
         else:
             return False
 
-    def _scaling__from_raw(self, source: int | float | Any) -> int | float | Any:
-        if not self.multiplier_is_used:
+    def _scale__from_raw(self, source: int | float | Any) -> int | float | Any:
+        if not self.is_multiplier_used:
             return source
 
         return source * self.multiplier
 
-    def _scaling__to_raw(self, source: int | float | Any) -> int | float | Any:
-        if not self.multiplier_is_used:
+    def _scale__to_raw(self, source: int | float | Any) -> int | float | Any:
+        if not self.is_multiplier_used:
             return source
 
         return source / self.multiplier
@@ -200,7 +200,7 @@ class Base_BytesCodec(Abc_BytesCodec):
     @decor__validate_or_raise__param__strict_decoder
     def _decode_strict(self, raw: TYPING__BYTES_DRAFT) -> float | int:
         value_int = int.from_bytes(raw, self.byteorder) if raw else 0
-        return self._scaling__from_raw(value_int)
+        return self._scale__from_raw(value_int)
 
     @decor__validate_or_raise__param__strict_encoder
     def _encode_strict(self, value: float | int) -> bytes | NoReturn:
@@ -212,7 +212,7 @@ class Base_BytesCodec(Abc_BytesCodec):
 
         # value_unscaled = self._scaling__to_raw(value)   # BAD!
         # value_unscaled = int(self._scaling__to_raw(value))    # NOT ENAUGH!!!
-        value_unscaled = int(round(self._scaling__to_raw(value)))   # BEST!
+        value_unscaled = int(round(self._scale__to_raw(value)))   # BEST!
         # SELECT LOGIC --------------------------------------------
         try:
             raw = value_unscaled.to_bytes(self.length, self.byteorder)
@@ -229,7 +229,7 @@ class Base_BytesCodec(Abc_BytesCodec):
 
 
 # ======================================================================================================================
-class BytesCodec_NumInt(Base_BytesCodec):
+class BytesCodec_UInt(Base_BytesCodec):
     """
     зашифрованное целое число!
     его можно превратить в декодированное float через multiplier!
@@ -244,20 +244,20 @@ class BytesCodec_NumInt(Base_BytesCodec):
 
 
 # ======================================================================================================================
-class BytesCodec_BytesRaw(Base_BytesCodec):
+class BytesCodec_Raw(Base_BytesCodec):
     """
     «Без преобразований»
     значения являются bytes
     """
     DEFAULT_BLANK_VALUE = b'\x00'
-    _VALUE__AS_RAW_BYTES = True
+    _VALUE__IS_RAW_BYTES = True
 
     def _init_fix(self) -> None:
         # NORMALIZE blank_value!
         if len(self.blank_value) != self.length:
-            self.blank_value = self._stretch_to_length(self.blank_value)
+            self.blank_value = self._fit_to_length(self.blank_value)
 
-    def _stretch_to_length(self, value: bytes) -> bytes:
+    def _fit_to_length(self, value: bytes) -> bytes:
         value = bytes(value)
         if len(value) != self.length:
             value_bytes__len_extended = value * self.length
@@ -268,7 +268,7 @@ class BytesCodec_BytesRaw(Base_BytesCodec):
         return result
 
     def _validate_or_raise__inits(self) -> None | NoReturn:
-        if self.multiplier_is_used:
+        if self.is_multiplier_used:
             raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
         if not self.big_endian:
             raise Exc__ParamsInit(f"only True!/{self.big_endian=}")
@@ -293,7 +293,7 @@ class BytesCodec_BytesRaw(Base_BytesCodec):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-class BytesCodec_BytesFill(BytesCodec_BytesRaw):
+class BytesCodec_RawFill(BytesCodec_Raw):
     """
     GOAL
     mainly fill field by one byte like 0 or 255!
@@ -303,13 +303,14 @@ class BytesCodec_BytesFill(BytesCodec_BytesRaw):
     """
     @decor__validate_or_raise__param__strict_encoder
     def _encode_strict(self, value: TYPING__BYTES_DRAFT) -> bytes | NoReturn:
-        return self._stretch_to_length(value)
+        return self._fit_to_length(value)
 
-class BytesCodec_BytesFill_00(BytesCodec_BytesFill):
+
+class BytesCodec_RawFill_00(BytesCodec_RawFill):
     DEFAULT_BLANK_VALUE = b'\x00'
 
 
-class BytesCodec_BytesFill_FF(BytesCodec_BytesFill):
+class BytesCodec_RawFill_FF(BytesCodec_RawFill):
     DEFAULT_BLANK_VALUE = b'\xFF'
 
 
@@ -322,7 +323,7 @@ class BytesCodec_Bool(Base_BytesCodec):
 
     def _validate_or_raise__inits(self) -> None | NoReturn:
         # if self.length != 1: you can use any length!
-        if self.multiplier_is_used:
+        if self.is_multiplier_used:
             raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
 
         self._validate_or_raise__encoder_param(self.blank_value)
@@ -341,8 +342,11 @@ class BytesCodec_Bool(Base_BytesCodec):
 
 # ======================================================================================================================
 # TODO: add FLOAT by IEEE 754
-class BytesCodec_NumFloat_255F99(Base_BytesCodec):
+class BytesCodec_Float_255F99(Base_BytesCodec):
     """
+    NumFloat_255F99 — это не float в смысле IEEE 754, а fixed-point: int + frac/100, оба поля беззнаковые байты.
+    То есть «unsigned» относится к составным частям, а не к самому числу.
+
     «Целая часть, дробная часть×100» — как float__split_integer_and_fraction.
     Работает при length=2 (hi=целое, lo=дробь×100), порядок задаётся big_endian.
 
@@ -358,7 +362,7 @@ class BytesCodec_NumFloat_255F99(Base_BytesCodec):
         if self.length != 2:
             raise Exc__ParamsInit(f"поддерживает только length=2/{self.length=}")
 
-        if self.multiplier_is_used:
+        if self.is_multiplier_used:
             raise Exc__ParamsInit(f"multiplier не поддерживается/{self.multiplier=}")
 
         self._validate_or_raise__encoder_param(self.blank_value)
@@ -420,7 +424,7 @@ class BytesCodec_AsciiPrintable(Base_BytesCodec):
 
     # ------------------------------------------------------------------------------------------------------------------
     def _validate_or_raise__inits(self) -> None | NoReturn:
-        if self.multiplier_is_used:
+        if self.is_multiplier_used:
             raise Exc__ParamsInit(f"{self.multiplier=}")
         if not isinstance(self.ljust, bool):
             raise Exc__ParamsInit(f"{self.ljust=}")

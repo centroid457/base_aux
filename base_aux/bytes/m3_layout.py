@@ -1,11 +1,11 @@
 import pytest
-from base_aux.bytes.m0_checksum import cs8__atorch_dl24
+from base_aux.bytes.m0_checksum import sum8__xor44__atorch_dl24
 
 from base_aux.bytes.m2_fieldspec import *
 
 
 # ======================================================================================================================
-class BytePackageSchema:
+class BytePackageLayout:
     """
     GOAL
     Описание пакета. Создаётся без данных.
@@ -30,7 +30,7 @@ class BytePackageSchema:
         self._validate_or_raise__layout()
 
     # ------------------------------------------------------------------------------------------------------------------
-    def build_empty(self) -> bytes:
+    def build_default(self) -> bytes:
         """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
         # 0=BLANK FULL
         buf = bytearray(self.length)
@@ -38,11 +38,7 @@ class BytePackageSchema:
         # 1=BLANK with DEF values
         for field in self:
             # 1=def value ------------------
-            def_value = None
-            if field.default is not None:
-                def_value = field.default
-            elif field.codec.blank_value is not None:
-                def_value = field.codec.blank_value
+            def_value = field.default
 
             # 2=raw value ------------------
             raw = field.encode(def_value)
@@ -160,62 +156,62 @@ class BytePackageSchema:
 
 
 # ======================================================================================================================
-class SchemaExamples:
-    MONITOR = BytePackageSchema("monitor", cs_func=cs8__atorch_dl24, fields=[
-        ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xFF, 0x55]),
+class LayoutExamples:
+    MONITOR = BytePackageLayout("monitor", cs_func=sum8__xor44__atorch_dl24, fields=[
+        ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_Raw(2), [0xFF, 0x55]),
 
-        ByteFieldSpec_Payload("msg_type", 2, BytesCodec_NumInt(), 1),
-        ByteFieldSpec_Payload("dev_type", 3, BytesCodec_NumInt()),
+        ByteFieldSpec_Payload("msg_type", 2, BytesCodec_UInt(), 1),
+        ByteFieldSpec_Payload("dev_type", 3, BytesCodec_UInt()),
 
-        ByteFieldSpec_Payload("voltage", 4, BytesCodec_NumInt(3)),
-        ByteFieldSpec_Payload("current", 7, BytesCodec_NumInt(3)),
-        ByteFieldSpec_Payload("power", 10, BytesCodec_NumInt(3)),
-        ByteFieldSpec_Payload("power_counter", 13, BytesCodec_NumInt(4)),
-        ByteFieldSpec_Payload("price", 17, BytesCodec_NumInt(3)),
+        ByteFieldSpec_Payload("voltage", 4, BytesCodec_UInt(3)),
+        ByteFieldSpec_Payload("current", 7, BytesCodec_UInt(3)),
+        ByteFieldSpec_Payload("power", 10, BytesCodec_UInt(3)),
+        ByteFieldSpec_Payload("power_counter", 13, BytesCodec_UInt(4)),
+        ByteFieldSpec_Payload("price", 17, BytesCodec_UInt(3)),
 
-        ByteFieldSpec_Payload("frequency", 20, BytesCodec_NumInt(2)),
-        ByteFieldSpec_Payload("pfactor", 22, BytesCodec_NumInt(2)),
-        ByteFieldSpec_Payload("temp", 24, BytesCodec_NumInt(2)),
+        ByteFieldSpec_Payload("frequency", 20, BytesCodec_UInt(2)),
+        ByteFieldSpec_Payload("pfactor", 22, BytesCodec_UInt(2)),
+        ByteFieldSpec_Payload("temp", 24, BytesCodec_UInt(2)),
 
-        ByteFieldSpec_Payload("time_h", 26, BytesCodec_NumInt(2)),
-        ByteFieldSpec_Payload("time_m", 28, BytesCodec_NumInt()),
-        ByteFieldSpec_Payload("time_s", 29, BytesCodec_NumInt()),
+        ByteFieldSpec_Payload("time_h", 26, BytesCodec_UInt(2)),
+        ByteFieldSpec_Payload("time_m", 28, BytesCodec_UInt()),
+        ByteFieldSpec_Payload("time_s", 29, BytesCodec_UInt()),
 
         ByteFieldSpec_Payload("backlight", 30, BytesCodec_Bool()),
-        ByteFieldSpec_Payload("unk", 31, BytesCodec_BytesRaw(4)),
+        ByteFieldSpec_Payload("unk", 31, BytesCodec_Raw(4)),
 
-        ByteFieldSpec_CS("checksum", 35, BytesCodec_NumInt()),
+        ByteFieldSpec_CS("checksum", 35, BytesCodec_UInt()),
     ])
-    CMD_REQUEST = BytePackageSchema("cmd_request", [
-        ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xB1, 0xB2]),
+    CMD_REQUEST = BytePackageLayout("cmd_request", [
+        ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_Raw(2), [0xB1, 0xB2]),
 
-        ByteFieldSpec_Payload("cmd", 2, BytesCodec_NumInt()),
-        ByteFieldSpec_Payload("value", 3, BytesCodec_NumInt(2)),
+        ByteFieldSpec_Payload("cmd", 2, BytesCodec_UInt()),
+        ByteFieldSpec_Payload("value", 3, BytesCodec_UInt(2)),
 
-        ByteFieldSpec_RawStop("rawstop", 5, BytesCodec_BytesRaw(), [0xb6,]),
+        ByteFieldSpec_RawStop("rawstop", 5, BytesCodec_Raw(), [0xb6, ]),
     ])
-    CMD_RESPONCE = BytePackageSchema("cmd_responce", [
-        ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(2), [0xCA, 0xCB]),
+    CMD_RESPONCE = BytePackageLayout("cmd_responce", [
+        ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_Raw(2), [0xCA, 0xCB]),
 
-        ByteFieldSpec_Payload("value", 2, BytesCodec_NumInt(3)),
+        ByteFieldSpec_Payload("value", 2, BytesCodec_UInt(3)),
 
-        ByteFieldSpec_RawStop("rawstop", 5, BytesCodec_BytesRaw(2), [0xCE, 0xCF]),
+        ByteFieldSpec_RawStop("rawstop", 5, BytesCodec_Raw(2), [0xCE, 0xCF]),
     ])
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-def test_1__schema__build_empty():
-    victim = SchemaExamples.MONITOR
-    print(victim.build_empty())
-    assert victim.build_empty() == b'\xff\x55\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x45'
+def test_1__layout__build_empty():
+    victim = LayoutExamples.MONITOR
+    print(victim.build_default())
+    assert victim.build_default() == b'\xff\x55\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x45'
 
-    victim = SchemaExamples.CMD_REQUEST
-    print(victim.build_empty())
-    assert victim.build_empty() == b'\xb1\xb2\x00\x00\x00\xb6'
+    victim = LayoutExamples.CMD_REQUEST
+    print(victim.build_default())
+    assert victim.build_default() == b'\xb1\xb2\x00\x00\x00\xb6'
 
-    victim = SchemaExamples.CMD_RESPONCE
-    print(victim.build_empty())
-    assert victim.build_empty() == b'\xca\xcb\x00\x00\x00\xce\xcf'
+    victim = LayoutExamples.CMD_RESPONCE
+    print(victim.build_default())
+    assert victim.build_default() == b'\xca\xcb\x00\x00\x00\xce\xcf'
 
 
 # ======================================================================================================================

@@ -9,21 +9,21 @@ from base_aux.bytes.m4_pckg import *
 
 
 # ======================================================================================================================
-SCHEMA_EXAMPLE__TYPES = BytePackageSchema("example__types", cs_func=crc8__smbus, fields=[
-    ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_BytesRaw(), [0xF1, ]),
+LAYOUT_EXAMPLE__TYPES = BytePackageLayout("example__types", cs_func=crc8__smbus, fields=[
+    ByteFieldSpec_RawStart("rawstart", 0, BytesCodec_Raw(), [0xF1, ]),
 
-    ByteFieldSpec_Payload("raw", 1, BytesCodec_BytesRaw()),
-    ByteFieldSpec_Payload("fill", 2, BytesCodec_BytesFill(2)),
+    ByteFieldSpec_Payload("raw", 1, BytesCodec_Raw()),
+    ByteFieldSpec_Payload("fill", 2, BytesCodec_RawFill(2)),
     ByteFieldSpec_Payload("bool", 4, BytesCodec_Bool()),
-    ByteFieldSpec_Payload("int", 5, BytesCodec_NumInt()),
-    ByteFieldSpec_Payload("float_255f99", 6, BytesCodec_NumFloat_255F99()),
+    ByteFieldSpec_Payload("int", 5, BytesCodec_UInt()),
+    ByteFieldSpec_Payload("float_255f99", 6, BytesCodec_Float_255F99()),
     ByteFieldSpec_Payload("ascii", 8, BytesCodec_AsciiPrintable()),
 
-    ByteFieldSpec_CS("checksum", 9, BytesCodec_NumInt()),
-    ByteFieldSpec_RawStop("rawstop", 10, BytesCodec_BytesRaw(), [0xF2, ])
+    ByteFieldSpec_CS("checksum", 9, BytesCodec_UInt()),
+    ByteFieldSpec_RawStop("rawstop", 10, BytesCodec_Raw(), [0xF2, ])
 ])
 
-SCHEMA_EXAMPLE__DICT = dict(
+LAYOUT_EXAMPLE__DICT = dict(
     rawstart= b'\xF1',
     raw=b'\x00',
     fill=b'\x00\x00',
@@ -38,7 +38,7 @@ SCHEMA_EXAMPLE__DICT = dict(
 
 # ======================================================================================================================
 def test_1__pckg():
-    victim = BytePackage(SCHEMA_EXAMPLE__TYPES)
+    victim = BytePackage(LAYOUT_EXAMPLE__TYPES)
     print(victim.to_hex())
     assert victim.to_hex() == "F1:00:00:00:00:00:00:00:00:00:F2"
 
@@ -46,7 +46,7 @@ def test_1__pckg():
     # print(json.dumps(victim_dict, indent=2))
 
     print(victim.to_dict())
-    assert victim.to_dict() == SCHEMA_EXAMPLE__DICT
+    assert victim.to_dict() == LAYOUT_EXAMPLE__DICT
 
     assert victim["rawstart"] == b'\xF1'
     assert victim["raw"] == b'\x00'

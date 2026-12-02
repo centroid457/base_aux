@@ -11,8 +11,12 @@ TYPING__BYTE_FIELD_VALIDATOR = Callable[[tuple[bytes, Any]], bool | NoReturn]
 
 
 # ======================================================================================================================
-@dataclass(frozen=True)
+@dataclass(frozen=False)    # DONT USE TRUE! cause of __post_init__
 class Base_ByteFieldSpec:
+    """
+    NOTE: not an object for some field
+    but just an object for specification of some field!
+    """
     name: str
     index: int      # dont delete index!!!
     codec: Base_BytesCodec
@@ -25,8 +29,13 @@ class Base_ByteFieldSpec:
     IS_RAWSTOP = False
 
     @property
-    def IS_PAYLOAD(self) -> bool:
+    def is_payload(self) -> bool:
         return not any([self.IS_CHECKSUM, self.IS_RAWSTART, self.IS_RAWSTOP])
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def __post_init__(self):
+        if self.default is None:
+            self.default = self.codec.blank_value
 
     # ------------------------------------------------------------------------------------------------------------------
     @property

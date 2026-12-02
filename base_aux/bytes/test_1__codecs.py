@@ -34,14 +34,14 @@ def test_1__check_funcs(source, _EXPECTED):
 # ======================================================================================================================
 class Test0_Inits:
     CODECS = [
-        Base_BytesCodec,    # same as BytesCodec_NumInt
-        BytesCodec_NumInt,
+        Base_BytesCodec,    # same as BytesCodec_UInt
+        BytesCodec_UInt,
 
-        BytesCodec_BytesRaw,
-        BytesCodec_BytesFill,
+        BytesCodec_Raw,
+        BytesCodec_RawFill,
         BytesCodec_Bool,
 
-        BytesCodec_NumFloat_255F99,
+        BytesCodec_Float_255F99,
         BytesCodec_AsciiPrintable,
     ]
 
@@ -101,16 +101,16 @@ class Test0_Inits:
 # ======================================================================================================================
 CODECS: dict[type, bool] = {
     # DISABLE manually for debugging purpose
-    BytesCodec_BytesRaw: True,
-    # BytesCodec_BytesRaw: False,
-    BytesCodec_BytesFill: True,
-    # BytesCodec_BytesFill: False,
+    BytesCodec_Raw: True,
+    # BytesCodec_Raw: False,
+    BytesCodec_RawFill: True,
+    # BytesCodec_RawFill: False,
     BytesCodec_Bool: True,
     # BytesCodec_Bool: False,
-    BytesCodec_NumInt: True,
-    # BytesCodec_NumInt: False,
-    BytesCodec_NumFloat_255F99: True,
-    # BytesCodec_NumFloat_255F99: False,
+    BytesCodec_UInt: True,
+    # BytesCodec_UInt: False,
+    BytesCodec_Float_255F99: True,
+    # BytesCodec_Float_255F99: False,
     BytesCodec_AsciiPrintable: True,
     # BytesCodec_AsciiPrintable: False,
 }
@@ -568,8 +568,8 @@ TEST_CASES = [
 class Test1_Codecs:
     def test_0__direct(self):
         pass
-        # print(BytesCodec_NumFloat_255F99()._encode_strict(True))
-        # Lambda(BytesCodec_BytesRaw()._encode_strict, 256).check_expected__assert(Exc__DataValidate)
+        # print(BytesCodec_Float_255F99()._encode_strict(True))
+        # Lambda(BytesCodec_Raw()._encode_strict, 256).check_expected__assert(Exc__DataValidate)
 
     @pytest.mark.parametrize(
         argnames="index_func",   # [_decode_strict, decode_and_validate, _enc/enc_validate]

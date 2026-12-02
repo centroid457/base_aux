@@ -4,7 +4,7 @@ from base_aux.base_values.m3_exceptions import *
 
 from base_aux.bytes.m1_codecs import *
 from base_aux.bytes.m2_fieldspec import *
-from base_aux.bytes.m3_schema import *
+from base_aux.bytes.m3_layout import *
 
 
 # ======================================================================================================================
@@ -14,14 +14,14 @@ class BytePackage:
     pkg[name]        -> декодированное значение (через codec)
     pkg[name] = x    -> кодирование (число через кодек; bytes/list[int] — как есть)
     """
-    schema: BytePackageSchema = None
+    layout: BytePackageLayout = None
     _bytearray: bytearray = None
 
-    def __init__(self, schema: BytePackageSchema, source: TYPING__BYTES_DRAFT | None = None) -> None | NoReturn:
-        self.schema = schema
+    def __init__(self, layout: BytePackageLayout, source: TYPING__BYTES_DRAFT | None = None) -> None | NoReturn:
+        self.layout = layout
 
         if source is None:
-            self._bytearray = bytearray(self.schema.build_empty())
+            self._bytearray = bytearray(self.layout.build_default())
         else:
             if not is__bytes_represented(source):
                 raise Exc__BytesRepresented(f"is__bytes_represented=FALSE/{source=}")
@@ -31,12 +31,12 @@ class BytePackage:
 
     # ==================================================================================================================
     def __str__(self) -> str:
-        result = f"{self.__class__.__name__}(len={len(self._bytearray)},schema={self.schema.name},hex={self.to_hex()})"
+        result = f"{self.__class__.__name__}(len={len(self._bytearray)},layout={self.layout.name},hex={self.to_hex()})"
         return result
 
     def to_bytes(self, payload_only: bool = None) -> bytes:
         if payload_only:
-            return self.schema.get_payload(self._bytearray)
+            return self.layout.get_payload(self._bytearray)
         else:
             return bytes(self._bytearray)
 
@@ -53,7 +53,7 @@ class BytePackage:
         """
         result = ''
         if payload_only:
-            source = self.schema.get_payload(self._bytearray)
+            source = self.layout.get_payload(self._bytearray)
         else:
             source = self._bytearray
 
@@ -64,7 +64,7 @@ class BytePackage:
 
     def to_dict(self) -> dict[str, Any]:
         result = {}
-        for field in self.schema:
+        for field in self.layout:
             result[field.name] = field.decode(self._bytearray)
         return result
 
@@ -77,15 +77,15 @@ class BytePackage:
         return len(self._bytearray)
 
     def check_or_raise__length(self) -> None | NoReturn:
-        if len(self._bytearray) != self.schema.length:
-            raise Exc__BytesLength(f"{self.schema.name}: ожидалось {self.schema.length=} байт, получено {len(self._bytearray)=}")
+        if len(self._bytearray) != self.layout.length:
+            raise Exc__BytesLength(f"{self.layout.name}: ожидалось {self.layout.length=} байт, получено {len(self._bytearray)=}")
 
     # ==================================================================================================================
     def get__field(self, name: str) -> Base_ByteFieldSpec | None:
-        return self.schema.get_field(name)
+        return self.layout.get_field(name)
 
     def check_field_exists(self, name: str) -> bool:
-        return self.schema.get_field(name) is not None
+        return self.layout.get_field(name) is not None
 
     # ------------------------------------------------------------------------------------------------------------------
     # def __getattr__(self, item: str) -> Any | NoReturn:
@@ -131,15 +131,23 @@ class BytePackage:
         if (
                 cs_update
                 and
-                field.IS_PAYLOAD
+                field.is_payload
         ):
             self.checksum_update()
 
+    # ------------------------------------------------------------------------------------------------------------------
+    def drop_field(self, name: str) -> None | NoReturn:
+        field = self.get__field(name)
+        if not field:
+            raise IndexError(f"{name=} not in fields, not in pckg attrs")
+
+
+
     # ==================================================================================================================
     def checksum_update(self) -> None | NoReturn:
-        cs_field = self.schema.get_field__cs()
+        cs_field = self.layout.get_field__cs()
         if cs_field:
-            cs_value = self.schema.cs_calc(self._bytearray)
+            cs_value = self.layout.cs_calc(self._bytearray)
             self.set_field__value(cs_field.name, cs_value, cs_update=False)
 
     # ==================================================================================================================
@@ -153,7 +161,7 @@ class BytePackage:
         except Exception as exc:
             errors.append(f"{exc!r}")
 
-        for field in self.schema:
+        for field in self.layout:
             try:
                 field.validate(self._bytearray, raise_exc=True)
             except Exception as exc:
