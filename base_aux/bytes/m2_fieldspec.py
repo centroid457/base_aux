@@ -34,16 +34,16 @@ class Base_ByteFieldSpec:
         return self.codec.length
 
     @property
-    def _index__next_field(self) -> int:
+    def index__next_field(self) -> int:
         return self.index + self.length
 
     # ------------------------------------------------------------------------------------------------------------------
-    def _extract_bytes(self, pckg: bytes) -> bytes:
-        return pckg[self.index: self._index__next_field]
+    def extract_bytes(self, pckg: bytes) -> bytes:
+        return pckg[self.index: self.index__next_field]
 
     # ------------------------------------------------------------------------------------------------------------------
     def decode(self, pckg: bytes) -> Any | NoReturn:
-        return self.codec.decode_and_validate(self._extract_bytes(pckg))
+        return self.codec.decode_and_validate(self.extract_bytes(pckg))
 
     def encode(self, value: Any) -> bytes | NoReturn:
         return self.codec.encode_and_validate(value)
@@ -51,7 +51,7 @@ class Base_ByteFieldSpec:
     # ------------------------------------------------------------------------------------------------------------------
     def validate(self, pckg: bytes, raise_exc: bool = None) -> bool:
         try:
-            raw: bytes = self._extract_bytes(pckg)
+            raw: bytes = self.extract_bytes(pckg)
 
             # validate-1=codec data
             value: Any = self.codec.decode_and_validate(raw)    # raise

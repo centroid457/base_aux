@@ -95,6 +95,7 @@ class Base_BytesCodec(Abc_BytesCodec):
     length: int = 1
     big_endian: bool = True
     multiplier: int | float = 1    # multiplier for raw_value to get expecting scaled value
+    # TODO: move into field??? or keep here?
 
     DEFAULT_BLANK_VALUE: Any = 0
     blank_value: Any

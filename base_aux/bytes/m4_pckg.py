@@ -100,7 +100,7 @@ class BytePackage:
         if not field:
             raise IndexError(f"{name=} not in fields, not in pckg attrs")
 
-        return field._extract_bytes(self._bytearray)
+        return field.extract_bytes(self._bytearray)
 
     def get_field__value(self, name: str) -> Any | NoReturn:
         field = self.get__field(name)
@@ -126,7 +126,7 @@ class BytePackage:
             raise IndexError(f"{name=} not in fields, not in pckg attrs")
 
         raw = field.encode(value)  # codec.encode_and_validate: bytes как есть, иначе через кодек НО все равно проверка типов проводится
-        self._bytearray[field.index: field._index__next_field] = raw
+        self._bytearray[field.index: field.index__next_field] = raw
 
         if (
                 cs_update

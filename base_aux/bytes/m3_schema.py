@@ -46,14 +46,14 @@ class BytePackageSchema:
 
             # 2=raw value ------------------
             raw = field.encode(def_value)
-            buf[field.index: field._index__next_field] = raw
+            buf[field.index: field.index__next_field] = raw
 
         # 2=CS make manually
         cs_value = self.cs_calc(buf)
         cs_field = self.get_field__cs()
         if cs_value and cs_field:
             cs_bytes = cs_field.encode(cs_value)
-            buf[cs_field.index: cs_field._index__next_field] = cs_bytes
+            buf[cs_field.index: cs_field.index__next_field] = cs_bytes
 
         return bytes(buf)
 
@@ -86,7 +86,7 @@ class BytePackageSchema:
             if field.index != cursor:
                 raise Exc__ParamsInit(f"validate {cursor=}!={field.index=} /{field=}")
             else:
-                cursor = field._index__next_field
+                cursor = field.index__next_field
 
             # 4= -------------------------------------
             # TODO: add check start+payload+cs+stop order
@@ -98,7 +98,7 @@ class BytePackageSchema:
 
         for field in self.fields:
             if field.IS_RAWSTART:
-                start = field._index__next_field
+                start = field.index__next_field
             if field.IS_RAWSTOP or field.IS_CHECKSUM:
                 finish = field.index
                 break
