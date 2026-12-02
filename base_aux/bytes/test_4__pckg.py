@@ -71,13 +71,24 @@ def test_1__pckg():
     victim["fill"] = b'\x01'
     print(victim.to_dict())
     print(victim.to_hex())
+    print(victim.to_hex_escaped())
     assert victim["fill"] == b'\x01\x01'
     assert victim["checksum"] == 246
 
     victim["bool"] = True
     print(victim.to_dict())
     print(victim.to_hex())
+    print(victim.to_hex_escaped())
     assert victim["bool"] == True
+
+    victim["int"] = 2
+    print(victim.to_dict())
+    print(victim.to_hex())
+    print(victim.to_hex_escaped())
+    assert victim["int"] == 2
+
+    with pytest.raises(Exc__DataValidate):
+        victim["int"] = 256
 
 
 # ======================================================================================================================

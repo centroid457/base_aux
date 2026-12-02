@@ -48,12 +48,12 @@ class BytePackageSchema:
             raw = field.encode(def_value)
             buf[field.index: field._index__next_field] = raw
 
-        # 2=CRC
-        crc_value = self.crc_calc(buf)
-        field_crc = self.get_field__crc()
-        if crc_value and field_crc:
-            crc_bytes = field_crc.encode(crc_value)
-            buf[field_crc.index: field_crc._index__next_field] = crc_bytes
+        # 2=CS make manually
+        cs_value = self.cs_calc(buf)
+        cs_field = self.get_field__cs()
+        if cs_value and cs_field:
+            cs_bytes = cs_field.encode(cs_value)
+            buf[cs_field.index: cs_field._index__next_field] = cs_bytes
 
         return bytes(buf)
 
@@ -128,12 +128,12 @@ class BytePackageSchema:
 
         # print(f"BytesCodec_RawStop not in fields")
 
-    def get_field__crc(self) -> Base_ByteFieldSpec | None:
+    def get_field__cs(self) -> Base_ByteFieldSpec | None:
         for field in self.fields:
             if field.IS_CHECKSUM:
                 return field
 
-        # print(f"BytesCodec_Crc not in fields")
+        # print(f"BytesCodec_CS not in fields")
 
     # ------------------------------------------------------------------------------------------------------------------
     @property
@@ -148,7 +148,7 @@ class BytePackageSchema:
         yield from self.fields
 
     # ------------------------------------------------------------------------------------------------------------------
-    def crc_calc(self, pckg: TYPING__BYTES_DRAFT) -> int:
+    def cs_calc(self, pckg: TYPING__BYTES_DRAFT) -> int:
         result = 0
         if self.cs_func:
             result = self.cs_func(self.get_payload(pckg))

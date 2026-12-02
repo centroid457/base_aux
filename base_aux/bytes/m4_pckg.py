@@ -43,6 +43,25 @@ class BytePackage:
     def to_hex(self, sep: str = ':', payload_only: bool = None) -> str:
         return self.to_bytes(payload_only).hex(sep).upper()
 
+    def to_hex_escaped(self, payload_only: bool = None) -> str:
+        """
+        direct bytes/hex view with escape
+
+        useful when we need debugging values to quick add in tests or other code directly with escapes
+        without ascii representation
+        \xF1\x00\x01\x01\x01\x02\x00\x00\x00\xB8\xF2
+        """
+        result = ''
+        if payload_only:
+            source = self.schema.get_payload(self._bytearray)
+        else:
+            source = self._bytearray
+
+        for item in source:
+            result += r"\x" + bytes([item, ]).hex().upper()
+
+        return result
+
     def to_dict(self) -> dict[str, Any]:
         result = {}
         for field in self.schema:
@@ -101,7 +120,7 @@ class BytePackage:
     def __setitem__(self, name: str, value: Any) -> None | NoReturn:
         self.set_field__value(name, value)
 
-    def set_field__value(self, name: str, value: Any, crc_update: bool = True) -> None | NoReturn:
+    def set_field__value(self, name: str, value: Any, cs_update: bool = True) -> None | NoReturn:
         field = self.get__field(name)
         if not field:
             raise IndexError(f"{name=} not in fields, not in pckg attrs")
@@ -110,18 +129,18 @@ class BytePackage:
         self._bytearray[field.index: field._index__next_field] = raw
 
         if (
-                crc_update
+                cs_update
                 and
                 field.IS_PAYLOAD
         ):
-            self.crc_update()
+            self.checksum_update()
 
     # ==================================================================================================================
-    def crc_update(self) -> None | NoReturn:
-        crc_field = self.schema.get_field__crc()
-        if crc_field:
-            crc_value = self.schema.crc_calc(self._bytearray)
-            self.set_field__value(crc_field.name, crc_value, crc_update=False)
+    def checksum_update(self) -> None | NoReturn:
+        cs_field = self.schema.get_field__cs()
+        if cs_field:
+            cs_value = self.schema.cs_calc(self._bytearray)
+            self.set_field__value(cs_field.name, cs_value, cs_update=False)
 
     # ==================================================================================================================
     def validate(self) -> bool:
