@@ -656,6 +656,28 @@ class Test2_SInt:
             (4, b'\x7F\xFF\xFF\xFF', 2_147_483_647),
             (4, b'\x80\x00\x00\x00', -2_147_483_648),
             (4, b'\xFF\xFF\xFF\xFF', -1),
+
+            # NOTABLE HUMAN
+            (1, b'\x00', 0),
+            (1, b'\x11', 17),
+            (1, b'\x22', 34),
+            (1, b'\x33', 51),
+            (1, b'\x44', 68),
+            (1, b'\x55', 85),
+            (1, b'\x66', 102),
+            (1, b'\x77', 119),
+            (1, b'\x88', -120),
+            (1, b'\x99', -103),
+            (1, b'\xAA', -86),
+            (1, b'\xBB', -69),
+            (1, b'\xCC', -52),
+            (1, b'\xDD', -35),
+            (1, b'\xEE', -18),
+            (1, b'\xFF', -1),
+
+            (2, b'\x00\x00', 0),
+            (2, b'\x00\x11', 17),
+            (2, b'\x11\x22', 4386),
         ],
     )
     def test_1__decode(self, length, raw, expected_value):
@@ -700,10 +722,15 @@ class Test2_SInt:
     @pytest.mark.parametrize(
         argnames="length, big_endian, value, expected_raw",
         argvalues=[
-            (2, True, -1, b'\xFF\xFF'),
-            (2, False, -1, b'\xFF\xFF'),          # -1 симметричен
+            (2, True, 17, b'\x00\x11'),
+            (2, False, 17, b'\x11\x00'),
+
+            (2, True, 4386, b'\x11\x22'),
+            (2, False, 4386, b'\x22\x11'),
+
             (2, True, 258, b'\x01\x02'),
             (2, False, 258, b'\x02\x01'),
+
             (2, True, -258, b'\xFE\xFE'),
             (2, False, -258, b'\xFE\xFE'),
         ],
