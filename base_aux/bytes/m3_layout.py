@@ -31,16 +31,19 @@ class BytePackageLayout:
         self._validate_or_raise__layout()
 
     # ------------------------------------------------------------------------------------------------------------------
-    def build(self, **kwargs) -> bytes:
+    def build(self, **kwargs: Any) -> bytes | NoReturn:
         """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
         # 0=BLANK FULL
         result = bytearray(self.length)
+
+        if not set(kwargs).issubset(set(self.field_names)):
+            raise Exc__WrongUsage(f"field_names {kwargs} out of layout {self.field_names}")
 
         # 1=insert values
         for field in self:
             # 1=value ------------------
             if field.name in kwargs:
-                value = kwargs[field.name]
+                value = kwargs.pop(field.name)
             else:
                 value = field.default
 
@@ -56,6 +59,11 @@ class BytePackageLayout:
             result[cs_field.index: cs_field.index__next_field] = cs_bytes
 
         return bytes(result)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    @property
+    def field_names(self) -> list[str]:
+        return [field.name for field in self]
 
     # ------------------------------------------------------------------------------------------------------------------
     def __str__(self) -> str:
@@ -214,6 +222,7 @@ class Test1__Layout:
             (LayoutExamples.CMD_REQUEST, dict(cmd=1), b'\xb1\xb2\x01\x00\x00\xb6'),
             (LayoutExamples.CMD_REQUEST, dict(value=255), b'\xb1\xb2\x00\x00\xFF\xb6'),
             (LayoutExamples.CMD_REQUEST, dict(cmd=255, value=255), b'\xb1\xb2\xFF\x00\xFF\xb6'),
+            (LayoutExamples.CMD_REQUEST, dict(WRONG=255), Exc__WrongUsage),
 
             (LayoutExamples.CMD_RESPONCE, dict(), b'\xca\xcb\x00\x00\x00\xce\xcf'),
         ],
