@@ -1,13 +1,7 @@
-from typing import *
-
 from dataclasses import dataclass
-from enum import Enum
 
-from base_aux.bytes.m1_codecs import *
-
-
-# ======================================================================================================================
-TYPING__BYTE_FIELD_VALIDATOR = Callable[[tuple[bytes, Any]], bool | NoReturn]
+from base_aux.bytes.m0_typing import *
+from base_aux.bytes.m2_codecs import *
 
 
 # ======================================================================================================================

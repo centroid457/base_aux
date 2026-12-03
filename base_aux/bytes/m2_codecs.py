@@ -5,6 +5,7 @@ from functools import wraps
 import struct
 
 from base_aux.base_values.m3_exceptions import *
+from base_aux.bytes.m0_typing import *
 
 
 # ======================================================================================================================
@@ -22,26 +23,6 @@ class Exc__BytesLength(Base_Exc):
 
 class Exc__DataValidate(Base_Exc):
     pass
-
-
-# ======================================================================================================================
-TYPING__BYTES_DRAFT = bytes | bytearray | list[int] | tuple[int, ...]
-
-
-def is__raw_bytes(source: Any) -> bool:
-    return isinstance(source, (bytes, bytearray))
-
-
-def is__int_seq(source: Any) -> bool:
-    return isinstance(source, (list, tuple)) and all(isinstance(i, int) and 0 <= i <= 255 for i in source)
-
-
-def is__bytes_represented(source: Any) -> bool:
-    return is__raw_bytes(source) or is__int_seq(source)
-
-
-# def normalize_bytes(source: Any) -> bytes:
-#     pass
 
 
 # ======================================================================================================================

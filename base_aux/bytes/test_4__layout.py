@@ -3,10 +3,10 @@ import pytest
 from base_aux.base_lambdas.m1_lambda import Lambda
 from base_aux.base_values.m3_exceptions import Exc__WrongUsage
 
-from base_aux.bytes.m0_checksum import sum8__xor44__atorch_dl24
-from base_aux.bytes.m1_codecs import BytesCodec_Raw, BytesCodec_UInt, BytesCodec_Bool
-from base_aux.bytes.m2_fieldspec import *
-from base_aux.bytes.m3_layout import BytePackageLayout
+from base_aux.bytes.m1_checksum import sum8__xor44__atorch_dl24
+from base_aux.bytes.m2_codecs import BytesCodec_Raw, BytesCodec_UInt, BytesCodec_Bool
+from base_aux.bytes.m3_fieldspec import *
+from base_aux.bytes.m4_layout import BytePackageLayout
 
 
 # ======================================================================================================================
@@ -69,7 +69,7 @@ class Test1__Layout:
             (LayoutExamples.CMD_RESPONCE, dict(), b'\xca\xcb\x00\x00\x00\xce\xcf'),
         ],
     )
-    def test_1__build_part(self, layout, source, _EXPECTED):
+    def test_1__build__part(self, layout, source, _EXPECTED):
         Lambda(layout.build, **source).check_expected__assert(_EXPECTED)
 
     @pytest.mark.parametrize(
