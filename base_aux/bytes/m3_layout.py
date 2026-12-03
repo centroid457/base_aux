@@ -1,6 +1,7 @@
 import pytest
-from base_aux.bytes.m0_checksum import sum8__xor44__atorch_dl24
+from base_aux.base_lambdas.m1_lambda import *
 
+from base_aux.bytes.m0_checksum import sum8__xor44__atorch_dl24
 from base_aux.bytes.m2_fieldspec import *
 
 
@@ -30,28 +31,31 @@ class BytePackageLayout:
         self._validate_or_raise__layout()
 
     # ------------------------------------------------------------------------------------------------------------------
-    def build_default(self) -> bytes:
+    def build(self, **kwargs) -> bytes:
         """Сборка пакета из default-значений полей fields (или пустых значений кодеков)."""
         # 0=BLANK FULL
-        buf = bytearray(self.length)
+        result = bytearray(self.length)
 
-        # 1=BLANK with DEF values
+        # 1=insert values
         for field in self:
-            # 1=def value ------------------
-            def_value = field.default
+            # 1=value ------------------
+            if field.name in kwargs:
+                value = kwargs[field.name]
+            else:
+                value = field.default
 
             # 2=raw value ------------------
-            raw = field.encode(def_value)
-            buf[field.index: field.index__next_field] = raw
+            raw = field.encode(value)
+            result[field.index: field.index__next_field] = raw
 
         # 2=CS make manually
-        cs_value = self.cs_calc(buf)
+        cs_value = self.cs_calc(result)
         cs_field = self.get_field__cs()
-        if cs_value and cs_field:
+        if cs_field:
             cs_bytes = cs_field.encode(cs_value)
-            buf[cs_field.index: cs_field.index__next_field] = cs_bytes
+            result[cs_field.index: cs_field.index__next_field] = cs_bytes
 
-        return bytes(buf)
+        return bytes(result)
 
     # ------------------------------------------------------------------------------------------------------------------
     def __str__(self) -> str:
@@ -200,18 +204,22 @@ class LayoutExamples:
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-def test_1__layout__build_empty():
-    victim = LayoutExamples.MONITOR
-    print(victim.build_default())
-    assert victim.build_default() == b'\xff\x55\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x45'
+class Test1__Layout:
+    @pytest.mark.parametrize(
+        argnames="layout, source, _EXPECTED",
+        argvalues=[
+            (LayoutExamples.MONITOR, dict(), b'\xff\x55\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x45'),
 
-    victim = LayoutExamples.CMD_REQUEST
-    print(victim.build_default())
-    assert victim.build_default() == b'\xb1\xb2\x00\x00\x00\xb6'
+            (LayoutExamples.CMD_REQUEST, dict(), b'\xb1\xb2\x00\x00\x00\xb6'),
+            (LayoutExamples.CMD_REQUEST, dict(cmd=1), b'\xb1\xb2\x01\x00\x00\xb6'),
+            (LayoutExamples.CMD_REQUEST, dict(value=255), b'\xb1\xb2\x00\x00\xFF\xb6'),
+            (LayoutExamples.CMD_REQUEST, dict(cmd=255, value=255), b'\xb1\xb2\xFF\x00\xFF\xb6'),
 
-    victim = LayoutExamples.CMD_RESPONCE
-    print(victim.build_default())
-    assert victim.build_default() == b'\xca\xcb\x00\x00\x00\xce\xcf'
+            (LayoutExamples.CMD_RESPONCE, dict(), b'\xca\xcb\x00\x00\x00\xce\xcf'),
+        ],
+    )
+    def test_1__build(self, layout, source, _EXPECTED):
+        Lambda(layout.build, **source).check_expected__assert(_EXPECTED)
 
 
 # ======================================================================================================================

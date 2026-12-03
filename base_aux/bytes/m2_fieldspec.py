@@ -22,7 +22,7 @@ class Base_ByteFieldSpec:
     codec: Base_BytesCodec
     default: Any | None = None
 
-    validator: TYPING__BYTE_FIELD_VALIDATOR = None      # CHECKING FIELD!!! additional user validator
+    validator: TYPING__BYTE_FIELD_VALIDATOR = None      # CHECKING FIELD!!! additional user validator TODO: delete???
 
     IS_CHECKSUM = False
     IS_RAWSTART = False

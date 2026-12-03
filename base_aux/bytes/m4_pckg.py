@@ -17,11 +17,13 @@ class BytePackage:
     layout: BytePackageLayout = None
     _bytearray: bytearray = None
 
-    def __init__(self, layout: BytePackageLayout, source: TYPING__BYTES_DRAFT | None = None) -> None | NoReturn:
+    def __init__(self, layout: BytePackageLayout, source: TYPING__BYTES_DRAFT | dict[str, Any] | None = None) -> None | NoReturn:
         self.layout = layout
 
         if source is None:
-            self._bytearray = bytearray(self.layout.build_default())
+            self._bytearray = bytearray(self.layout.build())
+        elif isinstance(source, dict):
+            self._bytearray = bytearray(self.layout.build(**source))
         else:
             if not is__bytes_represented(source):
                 raise Exc__BytesRepresented(f"is__bytes_represented=FALSE/{source=}")
