@@ -114,7 +114,7 @@ def test_3__dl24_work():
         print(f'{dev.serial=}')
         print()
 
-        print(f"write {len(cmd_data)}: {list(cmd_data)}")
+        print(f"try write {len(cmd_data)}: {list(cmd_data)}")
         bytes_written = dev.write(cmd_data)
         print(f"written: {bytes_written}")
 
@@ -140,8 +140,11 @@ def test_3__dl24_work():
 
 
 # ======================================================================================================================
-class Dl24Hid:
-    pass
+class AtorchDl24Hid:
+    VID: int = 1155
+    PID: int = 22352
+
+
 
 
 # ======================================================================================================================
