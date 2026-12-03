@@ -69,8 +69,22 @@ class Test1__Layout:
             (LayoutExamples.CMD_RESPONCE, dict(), b'\xca\xcb\x00\x00\x00\xce\xcf'),
         ],
     )
-    def test_1__build(self, layout, source, _EXPECTED):
+    def test_1__build_part(self, layout, source, _EXPECTED):
         Lambda(layout.build, **source).check_expected__assert(_EXPECTED)
+
+    @pytest.mark.parametrize(
+        argnames="layout, vdict_cover, vdict_payload, vbytes",
+        argvalues=[
+            (LayoutExamples.CMD_REQUEST, dict(rawstart=b'\xB1\xB2', rawstop=b'\xb6'), dict(cmd=0, value=0), b'\xb1\xb2\x00\x00\x00\xb6'),
+            (LayoutExamples.CMD_REQUEST, dict(rawstart=b'\xB1\xB2', rawstop=b'\xb6'), dict(cmd=255, value=0), b'\xb1\xb2\xFF\x00\x00\xb6'),
+            (LayoutExamples.CMD_REQUEST, dict(rawstart=b'\xB1\xB2', rawstop=b'\xb6'), dict(cmd=0, value=255), b'\xb1\xb2\x00\x00\xFF\xb6'),
+            (LayoutExamples.CMD_REQUEST, dict(rawstart=b'\xB1\xB2', rawstop=b'\xb6'), dict(cmd=255, value=255), b'\xb1\xb2\xFF\x00\xFF\xb6'),
+        ],
+    )
+    def test_2__build_parse__full(self, layout, vdict_cover, vdict_payload, vbytes):
+        Lambda(layout.build, **vdict_cover, **vdict_payload).check_expected__assert(vbytes)
+        Lambda(layout.parse, vbytes).check_expected__assert(dict(**vdict_cover, **vdict_payload))
+        Lambda(layout.parse, vbytes, payload_only=True).check_expected__assert(vdict_payload)
 
 
 # ======================================================================================================================

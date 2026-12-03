@@ -64,11 +64,8 @@ class BytePackage:
 
         return result
 
-    def to_dict(self) -> dict[str, Any]:
-        result = {}
-        for field in self.layout:
-            result[field.name] = field.decode(self._bytearray)
-        return result
+    def to_dict(self, payload_only: bool = None) -> dict[str, Any] | NoReturn:
+        return self.layout.parse(self._bytearray, payload_only=payload_only)
 
     # ==================================================================================================================
     def __len__(self) -> int:
@@ -143,8 +140,6 @@ class BytePackage:
         if not field:
             raise IndexError(f"{name=} not in fields, not in pckg attrs")
 
-
-
     # ==================================================================================================================
     def checksum_update(self) -> None | NoReturn:
         cs_field = self.layout.get_field__cs()
@@ -158,11 +153,18 @@ class BytePackage:
 
     def find_errors(self) -> list[str]:
         errors = []
+
+        # 1=length ------------------
         try:
             self.check_or_raise__length()
         except Exception as exc:
             errors.append(f"{exc!r}")
 
+        # 2=checksum ----------------
+        if not self.layout.cs_validate(self._bytearray):
+            errors.append(f"checksum FAIL")
+
+        # 3=fields ------------------
         for field in self.layout:
             try:
                 field.validate(self._bytearray, raise_exc=True)

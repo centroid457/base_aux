@@ -36,7 +36,7 @@ class BytePackageLayout:
             raise Exc__WrongUsage(f"field_names {kwargs} out of layout {self.field_names}")
 
         # 1=insert values
-        for field in self:
+        for field in self.fields:
             # 1=value ------------------
             if field.name in kwargs:
                 value = kwargs.pop(field.name)
@@ -56,10 +56,20 @@ class BytePackageLayout:
 
         return bytes(result)
 
-    # ------------------------------------------------------------------------------------------------------------------
-    @property
-    def field_names(self) -> list[str]:
-        return [field.name for field in self]
+    def parse(self, raw: TYPING__BYTES_DRAFT, validate: bool = True, payload_only: bool = None) -> dict[str, Any] | NoReturn:
+        """Обратный к build: bytes -> dict значений полей."""
+        # TODO: move all pckg into Pckg???
+
+        result = {}
+        for field in self.fields:
+            if payload_only and not field.is_payload:
+                continue
+
+            if validate: ...    # TODO: add
+            result[field.name] = field.decode(raw)
+
+        if validate: ...  # TODO: add
+        return result
 
     # ------------------------------------------------------------------------------------------------------------------
     def __str__(self) -> str:
@@ -108,7 +118,11 @@ class BytePackageLayout:
                 break
 
         # FINAL ---------------------
-        return (start, finish)
+        return start, finish
+
+    def get_payload(self, pckg: TYPING__BYTES_DRAFT) -> bytes:
+        payload_range = self.get_payload__range()
+        return bytes(pckg)[payload_range[0]: payload_range[1]]
 
     # ------------------------------------------------------------------------------------------------------------------
     def get_field(self, name: str) -> Base_ByteFieldSpec | None:
@@ -151,6 +165,10 @@ class BytePackageLayout:
     def __iter__(self) -> Iterable[Base_ByteFieldSpec]:
         yield from self.fields
 
+    @property
+    def field_names(self) -> list[str]:
+        return [field.name for field in self.fields]
+
     # ------------------------------------------------------------------------------------------------------------------
     def cs_calc(self, pckg: TYPING__BYTES_DRAFT) -> int:
         result = 0
@@ -158,9 +176,17 @@ class BytePackageLayout:
             result = self.cs_func(self.get_payload(pckg))
         return result
 
-    def get_payload(self, pckg: TYPING__BYTES_DRAFT) -> bytes:
-        payload_range = self.get_payload__range()
-        return bytes(pckg)[payload_range[0]: payload_range[1]]
+    def cs_validate(self, pckg: TYPING__BYTES_DRAFT) -> bool:
+        cs_field = self.get_field__cs()
+
+        # 0=not need
+        if not self.cs_func or not cs_field:
+            return True
+
+        # 1=validate
+        cs_expected = cs_field.decode(pckg)
+        cs_real = self.cs_func(self.get_payload(pckg))
+        return cs_real == cs_expected
 
 
 # ======================================================================================================================
