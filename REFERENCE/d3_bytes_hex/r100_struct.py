@@ -3,70 +3,64 @@ import pytest
 
 import struct
 from collections import namedtuple
+from base_aux.base_lambdas.m1_lambda import *
 
 
 # ======================================================================================================================
 @pytest.mark.parametrize(
-    "fmt_char, value, expected_size, expected_bytes_be",
+    "fmt, expected_size, value, expected_bytes_be",
     [
-        ("x", None, 1, b"\x00"),  # pad byte, no value
-        ("c", b"A", 1, b"A"),
-        ("b", -1, 1, b"\xff"),
-        ("B", 255, 1, b"\xff"),
-        ("?", True, 1, b"\x01"),
-        ("h", -2, 2, b"\xff\xfe"),
-        ("H", 0x0102, 2, b"\x01\x02"),
-        ("i", -3, 4, b"\xff\xff\xff\xfd"),
-        ("I", 0x01020304, 4, b"\x01\x02\x03\x04"),
-        ("l", -4, 4, b"\xff\xff\xff\xfc"),
-        ("L", 0x01020304, 4, b"\x01\x02\x03\x04"),
-        ("q", -5, 8, b"\xff\xff\xff\xff\xff\xff\xff\xfb"),
-        ("Q", 0x0102030405060708, 8, b"\x01\x02\x03\x04\x05\x06\x07\x08"),
-        ("f", 1.5, 4, b"\x3f\xc0\x00\x00"),
-        ("d", 1.5, 8, b"\x3f\xf8\x00\x00\x00\x00\x00\x00"),
-        ("s", b"abc", 3, b"abc"),  # needs count, handled separately
-        ("p", b"abc", 4, b"\x03abc"),  # needs count, handled separately
+        # 1=FORMAT TYPES --------------------------------------------------------------------------
+        # 1=NONE - not common
+        (">x", 1, (), b"\x00"),  # pad byte, no value, skipped value! - НЕ ПРИМЕНЯЕТ АРГУМЕНТ! и не выдает результат! просто пропускает его!!!
+
+        # 2=BOOL
+        (">?", 1, (False,), b"\x00"),
+        (">?", 1, (True,), b"\x01"),
+
+        # 3=INT
+        (">B", 1, (255,), b"\xff"),
+        (">b", 1, (-1,), b"\xff"),
+        (">H", 2, (0x0102,), b"\x01\x02"),
+        (">h", 2, (-2,), b"\xff\xfe"),
+        (">I", 4, (0x01020304,), b"\x01\x02\x03\x04"),
+        (">i", 4, (-3,), b"\xff\xff\xff\xfd"),
+        (">L", 4, (0x01020304,), b"\x01\x02\x03\x04"),
+        (">l", 4, (-4,), b"\xff\xff\xff\xfc"),
+        (">Q", 8, (0x0102030405060708,), b"\x01\x02\x03\x04\x05\x06\x07\x08"),
+        (">q", 8, (-5,), b"\xff\xff\xff\xff\xff\xff\xff\xfb"),
+
+        # 4=FLOAT
+        (">f", 4, (1.5,), b"\x3f\xc0\x00\x00"),
+        (">d", 8, (1.5,), b"\x3f\xf8\x00\x00\x00\x00\x00\x00"),
+
+        # 5=STR
+        (">c", 1, (b"A",), b"A"),
+        (">3s", 3, (b"abc",), b"abc"),      # needs count, handled separately
+        (">4p", 4, (b"abc",), b"\x03abc"),  # needs count, handled separately
+
+        # 2=COUNTERS --------------------------------------------------------------------------
     ],
 )
-def test_format_char_table(fmt_char, value, expected_size, expected_bytes_be):
-    """
-    Справочник по символам формата struct.
-    Для каждого символа проверяем:
-      1) стандартный размер (в big-endian / standard mode)
-      2) упаковку в ожидаемые байты
-      3) обратную распаковку
-    """
-    # 's' и 'p' требуют count, поэтому в таблице указан уже полный fmt
-    if fmt_char == "s":
-        fmt = ">3s"
-    elif fmt_char == "p":
-        fmt = ">4p"
-    else:
-        fmt = ">" + fmt_char
+def test__format(fmt, expected_size, value, expected_bytes_be):
+    # 1=SIZE
+    assert struct.calcsize(fmt) == expected_size == len(expected_bytes_be)
 
-    # 'x' не принимает аргумент
-    if fmt_char == "x":
-        packed = struct.pack(fmt)
-        assert packed == expected_bytes_be
-        assert struct.calcsize(fmt) == expected_size
-        return
+    # 2=PACK
+    Lambda(struct.pack, fmt, *value).check_expected__assert(expected_bytes_be)
 
-    assert struct.calcsize(fmt) == expected_size
-    packed = struct.pack(fmt, value)
-    assert packed == expected_bytes_be
-
-    unpacked = struct.unpack(fmt, packed)[0]
-    assert unpacked == value
+    # 3=UNPACK - unpack_always_returns_tuple_even_one_item
+    Lambda(struct.unpack, fmt, expected_bytes_be).check_expected__assert(value)
 
 
-@pytest.mark.parametrize("fmt_char", ["n", "N"])
-def test_platform_dependent_size(fmt_char):
+@pytest.mark.parametrize("fmt", ["n", "N"])
+def test__platform_dependent_size(fmt):
     # n / N доступны только в native size (по умолчанию или с '@')
-    size = struct.calcsize("@" + fmt_char)
+    size = struct.calcsize("@" + fmt)
     assert size in (4, 8)  # зависит от платформы (32/64 bit)
 
 
-def test_P_only_native():
+def test__P_only_native():
     # 'P' доступен только для native byte order
     size = struct.calcsize("@P")
     assert size in (4, 8)
@@ -78,20 +72,15 @@ def test_P_only_native():
 # ======================================================================================================================
 # 1. БАЗА: pack / unpack / calcsize
 # ============================================================
-
 @pytest.mark.parametrize("fmt, values, expected_bytes", [
-    # Целое в один байт без знака
-    (">B", (255,), b"\xff"),
     # Целое в два байта, big-endian
-    (">h", (1023,), b"\x03\xff"),
+    (">h", (255,), b"\x00\xff"),
     # То же значение, little-endian — байты перевёрнуты
-    ("<h", (1023,), b"\xff\x03"),
+    ("<h", (255,), b"\xff\x00"),
 ])
-def test_endianness_basic(fmt, values, expected_bytes):
-    packed = struct.pack(fmt, *values)
-    assert packed == expected_bytes
-    assert struct.unpack(fmt, packed) == values
-    assert struct.calcsize(fmt) == len(packed)
+def test__byteorder(fmt, values, expected_bytes):
+    assert struct.pack(fmt, *values) == expected_bytes
+    assert struct.unpack(fmt, expected_bytes) == values
 
 
 def test__byteorder_mesh():
@@ -111,16 +100,9 @@ def test__byteorder_mesh():
     print(hex(b_val), hex(l_val))  # 0x12 0x12345678
 
 
-def test_unpack_always_returns_tuple_even_one_item():
-    result = struct.unpack(">B", b"\xff")
-    assert result == (255,)
-    assert isinstance(result, tuple)
-
-
 # ============================================================
 # 2. НЕОЧЕВИДНОЕ: 's' — это НЕ повторение, это длина
 # ============================================================
-
 @pytest.mark.parametrize("fmt, args, expected", [
     # 3s = одна строка длиной 3 байта
     (">3s", (b"abc",), b"abc"),
