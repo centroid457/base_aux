@@ -1,4 +1,5 @@
 from typing import *
+from types import SimpleNamespace
 import pytest
 
 import struct
@@ -29,6 +30,27 @@ class BytePckgLayout:
         self._gen_base()
 
     # ------------------------------------------------------------------------------------------------------------------
+    @staticmethod
+    def count_unpack_fields(fmt):
+        # Убираем префикс порядка байт
+        if fmt and fmt[0] in '@=<>!':
+            fmt = fmt[1:]
+
+        count = 0
+        # Ищем числа и следующие за ними символы формата
+        for num_str, char in re.findall(r'(\d*)([a-zA-Z?])', fmt):
+            num = int(num_str) if num_str else 1
+
+            if char == 'x':
+                continue  # padding, не возвращает значение
+            elif char in ('s', 'p'):
+                count += 1  # строка всегда одно поле, даже с числом
+            else:
+                count += num  # остальные символы с числом - это повторения
+
+        return count
+
+    # ------------------------------------------------------------------------------------------------------------------
     def _validate_inits(self) -> None | NoReturn:
         # 1=FMT
         expected_fields = self.count_unpack_fields(self.fmt)
@@ -54,29 +76,17 @@ class BytePckgLayout:
         fields_copy.update(kwargs)
         return struct.pack(self.fmt, *fields_copy.values())
 
-    def parse__to_tuple(self, source: bytes) -> tuple[int | float | Any] | NoReturn: ...
-    def parse__to_namedtuple(self, source: bytes) -> namedtuple | NoReturn: ...
-    def parse__to_dict(self, source: bytes) -> dict[str, int | float | Any] | NoReturn: ...
+    # ------------------------------------------------------------------------------------------------------------------
+    def parse__to_tuple(self, source: bytes) -> tuple[int | float | Any] | NoReturn:
+        return struct.unpack(self.fmt, source)
 
-    @staticmethod
-    def count_unpack_fields(fmt):
-        # Убираем префикс порядка байт
-        if fmt and fmt[0] in '@=<>!':
-            fmt = fmt[1:]
+    def parse__to_dict(self, source: bytes) -> dict[str, int | float | Any] | NoReturn:
+        values = self.parse__to_tuple(source)
+        return dict(zip(self.names, values))
 
-        count = 0
-        # Ищем числа и следующие за ними символы формата
-        for num_str, char in re.findall(r'(\d*)([a-zA-Z?])', fmt):
-            num = int(num_str) if num_str else 1
-
-            if char == 'x':
-                continue  # padding, не возвращает значение
-            elif char in ('s', 'p'):
-                count += 1  # строка всегда одно поле, даже с числом
-            else:
-                count += num  # остальные символы с числом - это повторения
-
-        return count
+    def parse__to_namedtuple(self, source: bytes) -> namedtuple | NoReturn:
+        result = self.parse__to_dict(source)
+        return namedtuple("Pkg", self.names)(**result)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -100,7 +110,7 @@ class Test0_BytePckgLayout():
         # raises
         (">B", ("n1",), dict(n111=1), Exception, dict(), b'\x00'),
     ])
-    def test_1__pack(self, fmt, names, defaults, init_exception, values, expected):
+    def test_1__init__and_pack(self, fmt, names, defaults, init_exception, values, expected):
         if init_exception is not None:
             with pytest.raises(init_exception):
                 obj = BytePckgLayout(fmt, names, defaults)
@@ -108,6 +118,17 @@ class Test0_BytePckgLayout():
 
         obj = BytePckgLayout(fmt, names, defaults)
         Lambda(obj.build, **values).check_expected__assert(expected)
+
+    @pytest.mark.parametrize("fmt, names, defaults, source, expected", [
+        (">B", ("n1", ), dict(), b'\x00', dict(n1=0)),
+        (">B", ("n1", ), dict(), b'\x01', dict(n1=1)),
+        (">B", ("n1", ), dict(n1=9), b'\x01', dict(n1=1)),
+        (">B", ("n1", ), dict(n1=9), b'\x02', dict(n1=2)),
+    ])
+    def test_2__unpack__tuple_dict(self, fmt, names, defaults, source, expected):
+        obj = BytePckgLayout(fmt, names, defaults)
+        Lambda(obj.parse__to_tuple, source).check_expected__assert(tuple(expected.values()))
+        Lambda(obj.parse__to_dict, source).check_expected__assert(expected)
 
 
 # ======================================================================================================================
