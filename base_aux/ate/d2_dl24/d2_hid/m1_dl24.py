@@ -1,10 +1,113 @@
 from typing import *
 import pytest
 
+import struct
 import time
 import hid
+from collections import namedtuple
+import re
 
 from base_aux.bytes.m0_typing import TYPING__BYTES_DRAFT
+from base_aux.base_lambdas.m1_lambda import *
+
+
+# ======================================================================================================================
+class BytePckgLayout:
+    fmt: str
+    names: tuple[str, ...]
+    defaults: dict[str, Any | bytes | None]
+
+    _base: dict[str, Any | bytes | None]
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def __init__(self, fmt: str, names: tuple[str, ...], defaults: dict = None):
+        self.fmt = fmt
+        self.names = names
+        self.defaults = defaults
+
+        self._validate_inits()
+        self._gen_base()
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def _validate_inits(self) -> None | NoReturn:
+        # 1=FMT
+        expected_fields = self.count_unpack_fields(self.fmt)
+        if len(self.names) != expected_fields:
+            raise Exception(f"{len(self.names)=}/{expected_fields=}")
+
+        # 2=DEFAULTS
+        self._validate_or_raise__names_with_original(self.defaults)
+
+    def _validate_or_raise__names_with_original(self, names: Iterable[str]) -> None | NoReturn:
+        if not set(self.names).issuperset(set(names)):
+            raise Exception(f"{self.names=} not upperset {names=}")
+
+    def _gen_base(self) -> None | NoReturn:
+        self._base = dict.fromkeys(self.names, 0)
+        self._base.update(self.defaults)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def build(self, **kwargs) -> bytes | NoReturn:
+        self._validate_or_raise__names_with_original(kwargs)
+
+        fields_copy = dict(self._base)
+        fields_copy.update(kwargs)
+        return struct.pack(self.fmt, *fields_copy.values())
+
+    def parse__to_tuple(self, source: bytes) -> tuple[int | float | Any] | NoReturn: ...
+    def parse__to_namedtuple(self, source: bytes) -> namedtuple | NoReturn: ...
+    def parse__to_dict(self, source: bytes) -> dict[str, int | float | Any] | NoReturn: ...
+
+    @staticmethod
+    def count_unpack_fields(fmt):
+        # Убираем префикс порядка байт
+        if fmt and fmt[0] in '@=<>!':
+            fmt = fmt[1:]
+
+        count = 0
+        # Ищем числа и следующие за ними символы формата
+        for num_str, char in re.findall(r'(\d*)([a-zA-Z?])', fmt):
+            num = int(num_str) if num_str else 1
+
+            if char == 'x':
+                continue  # padding, не возвращает значение
+            elif char in ('s', 'p'):
+                count += 1  # строка всегда одно поле, даже с числом
+            else:
+                count += num  # остальные символы с числом - это повторения
+
+        return count
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+class Test0_BytePckgLayout():
+    @pytest.mark.parametrize("fmt, expected", [
+        (">e", 1),
+        (">10sHHb", 4), # (10s - одно поле, H, H, b)
+        (">4h", 4),
+        (">2s3xI", 2),  # (2s - одно, 3x пропускаем, I - одно)
+    ])
+    def test__0_count_unpack_fields(self, fmt, expected):
+        Lambda(BytePckgLayout.count_unpack_fields, fmt).check_expected__assert(expected)
+
+    @pytest.mark.parametrize("fmt, names, defaults, init_exception, values, expected", [
+        (">B", ("n1", ), dict(), None, dict(), b'\x00'),
+        (">B", ("n1", ), dict(), None, dict(n1=1), b'\x01'),
+        (">B", ("n1", ), dict(n1=1), None, dict(), b'\x01'),
+        (">B", ("n1", ), dict(n1=1), None, dict(n1=2), b'\x02'),
+        (">B", ("n1", ), dict(n1=1), None, dict(n1111=2), Exception),
+
+        # raises
+        (">B", ("n1",), dict(n111=1), Exception, dict(), b'\x00'),
+    ])
+    def test_1__pack(self, fmt, names, defaults, init_exception, values, expected):
+        if init_exception is not None:
+            with pytest.raises(init_exception):
+                obj = BytePckgLayout(fmt, names, defaults)
+            return
+
+        obj = BytePckgLayout(fmt, names, defaults)
+        Lambda(obj.build, **values).check_expected__assert(expected)
 
 
 # ======================================================================================================================
@@ -48,12 +151,16 @@ CMD=
     0x45 back,
     0x46 settings, plus the settings writers
 
-    5=There are two telemetry blocks with different encodings:
+    5=TELEMETRY
     0x03 = settings/limits, fields are big-endian floats (setpoints, OCP/OPP/OTP limits, etc.)
     0x05 = live measurements, fields are little-endian integers (the actual V/I/W/temps/accumulators) = 4bytesLE
 
 ------------------------------------------------------------------------------------------
 cmd0x05=RESPONSE MEASUREMENTS
+There are two telemetry blocks with different encodings:
+    0x03 = settings/limits, fields are big-endian floats (setpoints, OCP/OPP/OTP limits, etc.)
+    0x05 = live measurements, fields are little-endian integers (the actual V/I/W/temps/accumulators) = 4bytesLE
+
 live fields (all ÷1000 unless noted):
     field	    offset	scaling
     voltage	    o8	    ÷1000 (V)
@@ -84,7 +191,7 @@ Bluetooth
     (V/I + a temperature, no fan RPM / probe flag / split accumulators).
     Voltage = bytes[4:7]÷10, current = bytes[7:10]÷1000, confirmed.
     """
-    base    = bytearray([0x00, 0x55, 0x05, 0x01,   0x04, 0x0B, 0x00, 0x8C,         0xEE, 0xFF])
+    # base    = bytearray([0x00, 0x55, 0x05, 0x01,   0x04, 0x0B, 0x00, 0x8C,         0xEE, 0xFF])
 
     # CONTROLS ---------------------------------------------------------------------------
     # отправка - beep и отработка и вклчюение вентилятора
@@ -202,7 +309,7 @@ class Test1_Dl24Hid:
     def test1__explore_cmds_order(self):
         with AtorchDl24Hid() as dev:
             cmds = dict(
-                base=Cmds_Dl24Hid.base,
+                # base=Cmds_Dl24Hid.base,
 
                 turnOFF1=Cmds_Dl24Hid.turnOFF,
                 turnOFF2=Cmds_Dl24Hid.turnOFF,
