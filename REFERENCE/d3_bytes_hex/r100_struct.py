@@ -164,6 +164,7 @@ def test__struct_object_reuse():
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# АДРЕСНОЕ И ИЗЬЯТИЕ / ЗАПИСЬ!!!
 def test__pack_into__unpack_from():
     # buf = bytes(bytearray(10))    # WONT WORK!!!  TypeError: argument must be read-write bytes-like object, not bytes
     buf = bytearray(5)
@@ -199,7 +200,6 @@ def test__parse2__namedtuple():
     assert result.gradelevel == 8
 
 
-
 # ======================================================================================================================
 # 1. byteorder
 # ============================================================
@@ -215,7 +215,7 @@ def test__byteorder(fmt, values, expected_bytes):
 
 
 def test__byteorder_mesh():
-    # byteorder - нельзя смешивать! это признак плохого дизайна!!!
+    # byteorder - нельзя смешивать в одном пакете! - это признак плохого дизайна!!!
 
     # 1=PACK -------------------------
     # b (1 байт) в big-endian, l (4 байта) в little-endian
@@ -230,12 +230,7 @@ def test__byteorder_mesh():
     l_val, = struct.unpack('<l', result[1:])
     print(hex(b_val), hex(l_val))  # 0x12 0x12345678
 
-
-
-
-
-
-
+    # НО лучше использовать pack_into__unpack_from!!! это прям чистая работа!!!
 
 
 # ======================================================================================================================
@@ -256,6 +251,7 @@ def test__P_only_native():
 
     with pytest.raises(struct.error):
         struct.calcsize("=P")
+
 
 def test_0x_at_end_for_alignment():
     # В native режиме можно "добить" структуру до нужного выравнивания
