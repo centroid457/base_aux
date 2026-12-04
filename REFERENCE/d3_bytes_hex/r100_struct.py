@@ -7,6 +7,12 @@ from base_aux.base_lambdas.m1_lambda import *
 
 
 # ======================================================================================================================
+# представлегние чисел
+0b10101010
+0xFF0011
+
+
+# ======================================================================================================================
 @pytest.mark.parametrize(
     "fmt, expected_size, value, expected_pack, expected_unpack",
     [
@@ -57,10 +63,16 @@ from base_aux.base_lambdas.m1_lambda import *
         (">d", 8, (1.5,), b"\x3f\xf8\x00\x00\x00\x00\x00\x00", None),
 
         # 5=STR -------------------------
+        # 0=ВСЕ СТРОКОВОЕ - это не ASCII а именно прямой RAW BYTES!!!
+        (">c", 1, (b"\x01",), b"\x01", None),  # символ не ASCII а именно BYTES!!! нет валидации!!!
+        (">3s", 3, (b"\x01",), b"\x01\x00\x00", (b"\x01\x00\x00",)),  # NONE ASCII - без валидации!!!
+
+        # 1=CHAR single
         (">c", 1, (b"A",), b"A", None),
         (">3c", 3, (b"a", b"b", b"c"), b"abc", None),  # три отдельных байта-символа
         ("<3c", 3, (b"a", b"b", b"c"), b"abc", None),   # LE - не имеет значения! потому что это независимые байты!
 
+        # 2=STR any length
         (">3s", 3, (b"abc",), b"abc", None),  # одна строка длиной 3 байта
         ("<3s", 3, (b"abc",), b"abc", None),  # LE - для str не имеет значения!!!
 
@@ -71,7 +83,8 @@ from base_aux.base_lambdas.m1_lambda import *
         ("<3s", 3, (b"abcdef",), b"abc", (b"abc",)),  # LE - для str не имеет значения!! даже для обрезанных строк
 
         (">0s", 0, (b"",), b"", None),  # 0s — это одна пустая строка, а не "ноль символов"
-        # 'p' — Pascal string, первый байт = длина, число=количество полей!
+
+        # 3=Pascal string, первый байт = длина, число=количество полей!
         (">4p", 4, (b"abc",), b"\x03abc", None),
         (">4p", 4, (b"a",), b"\x01a\x00\x00", None),  # короткая дополняется
         (">4p", 4, (b"",), b"\x00\x00\x00\x00", None),  # Пустая строка - совпадает!!!
@@ -118,6 +131,27 @@ def test__exact_size_required():
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("fmt, size", [
+    (">e", 2),   # float16 (half precision)
+    (">f", 4),   # float32
+    (">d", 8),   # float64
+])
+def test__float_precision(fmt, size):
+    assert struct.calcsize(fmt) == size
+
+    packed = struct.pack(fmt, 3.14)
+    assert len(packed) == size
+
+    unpacked = struct.unpack(fmt, packed)[0]
+    assert isinstance(unpacked, float)
+    # float16 теряет точность сильнее
+    if fmt == ">e":
+        assert unpacked == pytest.approx(3.14, rel=1e-2)
+    else:
+        assert unpacked == pytest.approx(3.14, rel=1e-6)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # сохранение обьекта формата
 def test__struct_object_reuse():
     # Struct компилирует формат один раз — эффективнее при многократном использовании
@@ -139,8 +173,21 @@ def test__pack_into__unpack_from():
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-# РАСПАКОВКА = namedtuple + struct — читаемый результат
-def test__namedtuple():
+# РАСПАКОВКА
+def test__parse1__direct():
+    # Представим заголовок: magic (2s), version (B), flags (B), length (I)
+    raw = struct.pack(">2sBB I", b"PY", 3, 0b10101010, 1024)
+
+    assert raw == b"PY\x03\xaa\x00\x00\x04\x00"
+
+    magic, version, flags, length = struct.unpack(">2sBB I", raw)
+    assert magic == b"PY"
+    assert version == 3
+    assert flags == 0b10101010
+    assert length == 1024
+
+
+def test__parse2__namedtuple():
     Student = namedtuple("Student", "name serialnum school gradelevel")
     record = b"raymond   \x32\x12\x08\x01\x08"
 
@@ -150,6 +197,7 @@ def test__namedtuple():
     assert result.serialnum == 0x3212    # 12818
     assert result.school == 0x0801       # 2049
     assert result.gradelevel == 8
+
 
 
 # ======================================================================================================================
@@ -193,7 +241,7 @@ def test__byteorder_mesh():
 # ======================================================================================================================
 # ======================================================================================================================
 # ======================================================================================================================
-# ======================================================================================================================
+# неразобранное
 @pytest.mark.parametrize("fmt", ["n", "N"])
 def test__platform_dependent_size(fmt):
     # n / N доступны только в native size (по умолчанию или с '@')
@@ -218,53 +266,7 @@ def test_0x_at_end_for_alignment():
 
 
 # ============================================================
-# 4. НЕОЧЕВИДНОЕ: выравнивание и padding в native режиме
-# ============================================================
-@pytest.mark.skipif(sys.byteorder != "little", reason="пример для little-endian")
-def test_native_alignment_padding():
-    # '@' = native byte order + native size/alignment
-    # 'c' (1 байт) + 'i' (4 байта) → между ними 3 байта padding
-    packed = struct.pack("@ci", b"#", 0x12131415)
-    assert packed == b"#\x00\x00\x00\x15\x14\x13\x12"
-    assert len(packed) == 8
-    assert struct.calcsize("@ci") == 8
-
-
-
-
-
-
-
-
-
-# ============================================================
-# 12. СЛОЖНЕЕ: float — стандартные размеры
-# ============================================================
-
-@pytest.mark.parametrize("fmt, size", [
-    (">f", 4),   # float32
-    (">d", 8),   # float64
-    (">e", 2),   # float16 (half precision)
-])
-def test_float_sizes(fmt, size):
-    assert struct.calcsize(fmt) == size
-
-    packed = struct.pack(fmt, 3.14)
-    assert len(packed) == size
-
-    unpacked = struct.unpack(fmt, packed)[0]
-    assert isinstance(unpacked, float)
-    # float16 теряет точность сильнее
-    if fmt == ">e":
-        assert unpacked == pytest.approx(3.14, rel=1e-2)
-    else:
-        assert unpacked == pytest.approx(3.14, rel=1e-6)
-
-
-# ============================================================
 # 13. НЕОЧЕВИДНОЕ: '=' vs '@' — одинаковый byte order, разный размер
-# ============================================================
-
 def test_equals_vs_at():
     # '@' = native size/alignment, '=' = standard size, native byte order
     # На 64-bit Linux 'l' в native может быть 8 байт, в standard — 4
@@ -278,17 +280,15 @@ def test_equals_vs_at():
 
 
 # ============================================================
-# 14. ПРАКТИКА: разбор простого бинарного заголовка
-# ============================================================
+# 4. НЕОЧЕВИДНОЕ: выравнивание и padding в native режиме
+@pytest.mark.skipif(sys.byteorder != "little", reason="пример для little-endian")
+def test_native_alignment_padding():
+    # '@' = native byte order + native size/alignment
+    # 'c' (1 байт) + 'i' (4 байта) → между ними 3 байта padding
+    packed = struct.pack("@ci", b"#", 0x12131415)
+    assert packed == b"#\x00\x00\x00\x15\x14\x13\x12"
+    assert len(packed) == 8
+    assert struct.calcsize("@ci") == 8
 
-def test_parse_binary_header():
-    # Представим заголовок: magic (2s), version (B), flags (B), length (I)
-    raw = struct.pack(">2sBB I", b"PY", 3, 0b10101010, 1024)
 
-    assert raw == b"PY\x03\xaa\x00\x00\x04\x00"
-
-    magic, version, flags, length = struct.unpack(">2sBB I", raw)
-    assert magic == b"PY"
-    assert version == 3
-    assert flags == 0b10101010
-    assert length == 1024
+# ======================================================================================================================
