@@ -16,17 +16,44 @@ class Cmds_Dl24Hid:
     WEB версия программы - просто открой страницу этого сервера и управляй своим устройством
     https://crimson-grass-5279.binman-cloudflare.workers.dev/dl24
 
-все пакеты zero-padded to 64
-    Host→device: <id> 55 05 <reg> <cmd> <args…> EE FF
-    Device→host: <id> AA 05 <reg> <cmd> <payload…> EE FF
+==========================================================================================
+LAYOUTS (zero-padded to 64)
+    REQUEST: <id> 55 05 <reg> <cmd> <args…> EE FF
+    RESPONSE:<id> AA 05 <reg> <cmd> <payload…> EE FF
 
-<id>  - ВСЕГДА ОБЯЗАТЕЛЬНО!!! и=00 возможно можно любой НО без него не работает!!!
-REG - всегда 01!!!! этого достаточно! но поведение непонятно при отправке других значений!!!
+------------------------------------------------------------------------------------------
+ID=00  - ВСЕГДА ОБЯЗАТЕЛЬНО!!! и=00 возможно можно любой НО без него не работает!!!
+------------------------------------------------------------------------------------------
+REG=01 - всегда 01!!!! этого достаточно! но поведение непонятно при отправке других значений!!!
+------------------------------------------------------------------------------------------
+ARGS=может быть пропущен! контрольная сумма и длина не проверяется!
+------------------------------------------------------------------------------------------
+CMD=
+    1=SET VALUE
+    0x21 set setpoint (BE float, unit follows mode), установка значения
+    0x29 (discharge cutoff V),
+    защита
+    0x2C (over-current), OCP
+    0x2D (over-power), OPP
+    0x2E (over-temp ext),Запись OTP внешнего датчика
+    0x2F (over-temp MOS).Запись OTP MOS
 
-There are two telemetry blocks with different encodings:
-    cmd 0x03 = settings/limits, fields are big-endian floats (setpoints, OCP/OPP/OTP limits, etc.)
-    cmd 0x05 = live measurements, fields are little-endian integers (the actual V/I/W/temps/accumulators) = 4bytesLE
+    2=SET MODE
+    0x25 load on/off (01/00),
 
+    3=MODE BY CMD
+    0x47/48/49/4A = set mode CC/CV/CR/CP mode,
+
+    4=SMTH ELSE
+    0x45 back,
+    0x46 settings, plus the settings writers
+
+    5=There are two telemetry blocks with different encodings:
+    0x03 = settings/limits, fields are big-endian floats (setpoints, OCP/OPP/OTP limits, etc.)
+    0x05 = live measurements, fields are little-endian integers (the actual V/I/W/temps/accumulators) = 4bytesLE
+
+------------------------------------------------------------------------------------------
+cmd0x05=RESPONSE MEASUREMENTS
 live fields (all ÷1000 unless noted):
     field	    offset	scaling
     voltage	    o8	    ÷1000 (V)
@@ -40,19 +67,10 @@ live fields (all ÷1000 unless noted):
     fan RPM	    o44	    ÷1000
     ext-probe present flag	tail byte 60	0x20 = absent ("Wait.."), 0x00 = present
 
-Commands (reg 0x01):
-    0x21 set setpoint (BE float, unit follows mode), установка значения
-    0x25 load on/off (01/00),
-    0x47/48/49/4A = set mode CC/CV/CR/CP mode,
-    0x45 back,
-    0x46 settings, plus the settings writers
-    0x29 (discharge cutoff V),
-    защита
-    0x2C (over-current), OCP
-    0x2D (over-power), OPP
-    0x2E (over-temp ext),Запись OTP внешнего датчика
-    0x2F (over-temp MOS).Запись OTP MOS
 
+
+
+==========================================================================================
 A few quirks worth knowing:
     1. The CV "battery mode" safety warning cannot be cleared over USB — the vendor app sends nothing when you bypass it; it's device-local only.
     2. The "Mini discharge Amp" setting (menu 17) accepts a USB write but the firmware silently ignores it — settable on the front panel only.
