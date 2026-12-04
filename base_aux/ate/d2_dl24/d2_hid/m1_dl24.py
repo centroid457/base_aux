@@ -17,10 +17,11 @@ class Cmds_Dl24Hid:
     https://crimson-grass-5279.binman-cloudflare.workers.dev/dl24
 
 все пакеты zero-padded to 64
-    Host→device: 55 05 <reg> <cmd> <args…> EE FF
-    Device→host: AA 05 <reg> <cmd> <payload…> EE FF
+    Host→device: <id> 55 05 <reg> <cmd> <args…> EE FF
+    Device→host: <id> AA 05 <reg> <cmd> <payload…> EE FF
 
-REG - всегда 01!!!!
+<id>  - ВСЕГДА ОБЯЗАТЕЛЬНО!!! и=00 возможно можно любой НО без него не работает!!!
+REG - всегда 01!!!! этого достаточно! но поведение непонятно при отправке других значений!!!
 
 There are two telemetry blocks with different encodings:
     cmd 0x03 = settings/limits, fields are big-endian floats (setpoints, OCP/OPP/OTP limits, etc.)
@@ -65,31 +66,40 @@ Bluetooth
     (V/I + a temperature, no fan RPM / probe flag / split accumulators).
     Voltage = bytes[4:7]÷10, current = bytes[7:10]÷1000, confirmed.
     """
-    # ВСЕ РАЗМЕМЫ ОБРЕЗАЕТ САМ hid.Device
+    base    = bytearray([0x00, 0x55, 0x05, 0x01,   0x04, 0x0B, 0x00, 0x8C,         0xEE, 0xFF])
 
-    # почемуто байт один перенесен в последующие нули!!!
-    base    = bytearray([0x55, 0x05, 0x01,   0x04, 0x0B, 0x00, 0x8C,         0xEE, 0xFF])
-    # ничего не происходит! видимо это просто шаблон!
-    request_meas = bytearray([0x55, 0x05, 0x01,  0x05, 0x00, 0x00, 0x00,        0xEE, 0xFF])     # запрос измерений
-    request_sets = bytearray([0x55, 0x05, 0x01,  0x03, 0x00, 0x00, 0x00,        0xEE, 0xFF])     # запрос измерений
-
-    # request0 = bytearray([0x55, 0x05, 0x01,  0x05, 0x00, 0x00, 0x00,        0xEE, 0xFF])     # запрос измерений
-    # request1 = bytearray([0x55, 0x05, 0x01,  0x05, 0x0B, 0x00, 0x8C,        0xEE, 0xFF])     # запрос измерений
-    # request2 = bytearray([0x55, 0x05, 0x02,  0x05, 0x0B, 0x00, 0x8C,        0xEE, 0xFF])     # 1-10!!! непонятные запросы!
-
-    setUnit = bytearray([0x55, 0x05, 0x01,  0x21, 0x3F, 0x80, 0x00, 0x00,   0xEE, 0xFF])
-
+    # CONTROLS ---------------------------------------------------------------------------
     # отправка - beep и отработка и вклчюение вентилятора
     # повторная отправка - только beep!
-    turnOFF = bytearray([0x55, 0x05, 0x01,  0x25, 0x00, 0x00, 0x00, 0x00,   0xEE, 0xFF])
-    turnON  = bytearray([0x55, 0x05, 0x01,  0x25, 0x01, 0x00, 0x00, 0x00,   0xEE, 0xFF])
+    turnOFF = bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x00,   0xEE, 0xFF])
+    turnON  = bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x01,   0xEE, 0xFF])
 
     # после каждой смены режима - устройство ухожит в OFF! +требуется включать заново turnON!!!
     # но если повторить смену - сброса не будет!!!
-    modeCC  = bytearray([0x55, 0x05, 0x01,  0x47,    0xEE, 0xFF])
-    modeCV  = bytearray([0x55, 0x05, 0x01,  0x48,    0xEE, 0xFF])     # OK но появляется какоето предупреждение на экране!!!
-    modeCR  = bytearray([0x55, 0x05, 0x01,  0x49,    0xEE, 0xFF])
-    modeCP  = bytearray([0x55, 0x05, 0x01,  0x4A,    0xEE, 0xFF])
+    modeCC  = bytearray([0x00, 0x55, 0x05, 0x01,  0x47,    0xEE, 0xFF])
+    modeCV  = bytearray([0x00, 0x55, 0x05, 0x01,  0x48,    0xEE, 0xFF])     # OK но появляется какоето предупреждение на экране!!! которое программно не убрать! только кнопкой!
+    modeCR  = bytearray([0x00, 0x55, 0x05, 0x01,  0x49,    0xEE, 0xFF])
+    modeCP  = bytearray([0x00, 0x55, 0x05, 0x01,  0x4A,    0xEE, 0xFF])
+
+    # REAUESTS ---------------------------------------------------------------------------
+    request_meas = bytearray([0x00, 0x55, 0x05, 0x01,  0x05,    0xEE, 0xFF])     # запрос измерений
+    """
+    _write TRY [00:55:05:01:05:EE:FF]
+    _write OK result=65
+    _read TRY length=64/timeout=2000
+    _read [AA:05:01:05:00:00:00:00:6C:14:00:00:00:00:00:00:00:00:00:00:77:96:98:00:07:43:06:00:8C:D1:46:01:60:6D:00:00:AD:C0:00:00:C7:70:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
+    """
+
+    request_sets = bytearray([0x00, 0x55, 0x05, 0x01,  0x03,    0xEE, 0xFF])     # запрос настроек
+    """
+    _write TRY [00:55:05:01:03:EE:FF]
+    _write OK result=65
+    _read TRY length=64/timeout=2000
+    _read [AA:05:01:03:3F:80:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:40:40:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:02:66:66:66:66:66:66:66:EE:FF]
+    """
+
+    # SETUP ---------------------------------------------------------------------------
+    setUnit = bytearray([0x00, 0x55, 0x05, 0x01,  0x21, 0x3F, 0x80, 0x00, 0x00,   0xEE, 0xFF])
 
 
 # ======================================================================================================================
@@ -216,9 +226,22 @@ class Test1_Dl24Hid:
                 dev.query(request)
                 time.sleep(0.1)
 
-    def test3__query_meas(self):
+    def test3__query_meas_sets(self):
+        """
+        _write TRY [00:55:05:01:03:EE:FF]
+        _write OK result=65
+        _read TRY length=64/timeout=2000
+        _read [AA:05:01:03:3F:80:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:40:40:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:02:66:66:66:66:66:66:66:EE:FF]
+
+        _write TRY [00:55:05:01:05:EE:FF]
+        _write OK result=65
+        _read TRY length=64/timeout=2000
+        _read [AA:05:01:05:00:00:00:00:6C:14:00:00:00:00:00:00:00:00:00:00:77:96:98:00:07:43:06:00:8C:D1:46:01:60:6D:00:00:AD:C0:00:00:C7:70:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
+        PASSED
+        """
         with AtorchDl24Hid() as dev:
             assert dev.query(Cmds_Dl24Hid.request_sets)
+            assert dev.query(Cmds_Dl24Hid.request_meas)
 
 
 # ======================================================================================================================
