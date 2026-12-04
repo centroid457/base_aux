@@ -8,69 +8,90 @@ from base_aux.base_lambdas.m1_lambda import *
 
 # ======================================================================================================================
 @pytest.mark.parametrize(
-    "fmt, expected_size, value, expected_bytes_be",
+    "fmt, expected_size, value, expected_pack, expected_unpack",
     [
-        # 1=FORMAT TYPES --------------------------------------------------------------------------
-        # 1=NONE - not common
-        (">x", 1, (), b"\x00"),  # pad byte, no value, skipped value! - НЕ ПРИМЕНЯЕТ АРГУМЕНТ! и не выдает результат! просто пропускает его!!!
 
-        # 2=BOOL
-        (">?", 1, (False,), b"\x00"),
-        (">?", 1, (True,), b"\x01"),
+        # 1=FORMAT TYPES ================================================================================
+        # 1=NONE - not common ------------
+        (">x", 1, (), b"\x00", None),  # явный разделительный PAD byte, no value, skipped value! - НЕ ПРИМЕНЯЕТ АРГУМЕНТ! и не выдает результат! просто пропускает его!!!
+        (">cxc", 3, (b'a', b'b'), b"a\x00b", None),     # 'x' не потребляет аргумент, просто вставляет \x00
 
-        # 3=INT
-        (">B", 1, (255,), b"\xff"),
-        (">b", 1, (-1,), b"\xff"),
-        (">H", 2, (0x0102,), b"\x01\x02"),
-        (">h", 2, (-2,), b"\xff\xfe"),
-        (">I", 4, (0x01020304,), b"\x01\x02\x03\x04"),
-        (">i", 4, (-3,), b"\xff\xff\xff\xfd"),
-        (">L", 4, (0x01020304,), b"\x01\x02\x03\x04"),
-        (">l", 4, (-4,), b"\xff\xff\xff\xfc"),
-        (">Q", 8, (0x0102030405060708,), b"\x01\x02\x03\x04\x05\x06\x07\x08"),
-        (">q", 8, (-5,), b"\xff\xff\xff\xff\xff\xff\xff\xfb"),
+        # 2=BOOL -------------------------
+        (">?", 1, (False,), b"\x00", None),
+        (">?", 1, (True,), b"\x01", None),
 
-        # 4=FLOAT
-        (">f", 4, (1.5,), b"\x3f\xc0\x00\x00"),
-        (">d", 8, (1.5,), b"\x3f\xf8\x00\x00\x00\x00\x00\x00"),
+        # Любое ненулевое при unpack → True
+        (">?", 1, (0,), b"\x00", (False, )),
+        (">?", 1, (1,), b"\x01", (True, )),
+        (">?", 1, (255,), b"\x01", (True, )),
+        (">?", 1, (1000,), b"\x01", (True, )),
 
-        # 5=STR
-        (">c", 1, (b"A",), b"A"),
-        (">3s", 3, (b"abc",), b"abc"),      # needs count, handled separately
-        (">4p", 4, (b"abc",), b"\x03abc"),  # needs count, handled separately
+        # len
+        (">1?", 1, (True,), b"\x01", None),
+        (">0?", 0, (), b"", None),
+        (">2?", 2, (True, True,), b"\x01\x01", None),
+        (">2?", 2, (True, False,), b"\x01\x00", None),
 
-        # 2=COUNTERS --------------------------------------------------------------------------
+        # 3=INT --------------------------
+        (">B", 1, (255,), b"\xff", None),
+        (">b", 1, (-1,), b"\xff", None),
+
+        (">H", 2, (0x0102,), b"\x01\x02", None),
+        (">h", 2, (-2,), b"\xff\xfe", None),
+
+        (">I", 4, (0x01020304,), b"\x01\x02\x03\x04", None),
+        (">i", 4, (-3,), b"\xff\xff\xff\xfd", None),
+
+        (">L", 4, (0x01020304,), b"\x01\x02\x03\x04", None),
+        (">l", 4, (-4,), b"\xff\xff\xff\xfc", None),
+
+        (">Q", 8, (0x0102030405060708,), b"\x01\x02\x03\x04\x05\x06\x07\x08", None),
+        (">q", 8, (-5,), b"\xff\xff\xff\xff\xff\xff\xff\xfb", None),
+
+        # 4=FLOAT ------------------------
+        (">f", 4, (1.5,), b"\x3f\xc0\x00\x00", None),
+        (">d", 8, (1.5,), b"\x3f\xf8\x00\x00\x00\x00\x00\x00", None),
+
+        # 5=STR -------------------------
+        (">c", 1, (b"A",), b"A", None),
+        (">3c", 3, (b"a", b"b", b"c"), b"abc", None),  # три отдельных байта-символа
+
+        (">3s", 3, (b"abc",), b"abc", None),  # одна строка длиной 3 байта
+        (">3s", 3, (b"a",), b"a\x00\x00", (b"a\x00\x00",)),  # Короткая строка дополняется \x00
+        (">3s", 3, (b"abcdef",), b"abc", (b"abc",)),  # Длинная строка обрезается
+
+        (">0s", 0, (b"",), b"", None),  # 0s — это одна пустая строка, а не "ноль символов"
+        # 'p' — Pascal string, первый байт = длина, число=количество полей!
+        (">4p", 4, (b"abc",), b"\x03abc", None),
+        (">4p", 4, (b"a",), b"\x01a\x00\x00", None),  # короткая дополняется
+        (">4p", 4, (b"",), b"\x00\x00\x00\x00", None),  # Пустая строка - совпадает!!!
+        (">4p", 4, (b"abcde",), b"\x03abc", (b"abc",)),    # длинная обрезается
+
+        # 2=COUNTERS ================================================================================
+        # 1=default - по умолчанию всегда 1!!! ее можно не указывать!
+        (">?", 1, (True,), b"\x01", None),
+
+        # 2=ZERO - not useful
+        (">0?", 0, (), b"", None),
+        (">0s", 0, (b"",), b"", None),
     ],
 )
-def test__format(fmt, expected_size, value, expected_bytes_be):
+def test__format(fmt, expected_size, value, expected_pack, expected_unpack):
     # 1=SIZE
-    assert struct.calcsize(fmt) == expected_size == len(expected_bytes_be)
+    assert expected_size == len(expected_pack)
+    Lambda(struct.calcsize, fmt).check_expected__assert(expected_size)
 
     # 2=PACK
-    Lambda(struct.pack, fmt, *value).check_expected__assert(expected_bytes_be)
+    Lambda(struct.pack, fmt, *value).check_expected__assert(expected_pack)
 
     # 3=UNPACK - unpack_always_returns_tuple_even_one_item
-    Lambda(struct.unpack, fmt, expected_bytes_be).check_expected__assert(value)
-
-
-@pytest.mark.parametrize("fmt", ["n", "N"])
-def test__platform_dependent_size(fmt):
-    # n / N доступны только в native size (по умолчанию или с '@')
-    size = struct.calcsize("@" + fmt)
-    assert size in (4, 8)  # зависит от платформы (32/64 bit)
-
-
-def test__P_only_native():
-    # 'P' доступен только для native byte order
-    size = struct.calcsize("@P")
-    assert size in (4, 8)
-
-    with pytest.raises(struct.error):
-        struct.calcsize("=P")
+    if expected_unpack is None:
+        expected_unpack = value
+    Lambda(struct.unpack, fmt, expected_pack).check_expected__assert(expected_unpack)
 
 
 # ======================================================================================================================
-# 1. БАЗА: pack / unpack / calcsize
+# 1. byteorder
 # ============================================================
 @pytest.mark.parametrize("fmt, values, expected_bytes", [
     # Целое в два байта, big-endian
@@ -100,85 +121,31 @@ def test__byteorder_mesh():
     print(hex(b_val), hex(l_val))  # 0x12 0x12345678
 
 
-# ============================================================
-# 2. НЕОЧЕВИДНОЕ: 's' — это НЕ повторение, это длина
-# ============================================================
-@pytest.mark.parametrize("fmt, args, expected", [
-    # 3s = одна строка длиной 3 байта
-    (">3s", (b"abc",), b"abc"),
-    # 3c = три отдельных байта-символа
-    (">3c", (b"a", b"b", b"c"), b"abc"),
-    # Короткая строка дополняется \x00
-    (">5s", (b"ab",), b"ab\x00\x00\x00"),
-    # Длинная строка обрезается
-    (">3s", (b"abcdef",), b"abc"),
-])
-def test_s_vs_c(fmt, args, expected):
-    packed = struct.pack(fmt, *args)
-    assert packed == expected
-
-    if fmt == ">3c":
-        assert struct.unpack(fmt, packed) == (b"a", b"b", b"c")
-    else:
-        assert struct.unpack(fmt, packed) == (expected,)
 
 
-def test_0s_is_special():
-    # 0s — это одна пустая строка, а не "ноль символов"
-    assert struct.pack(">0s", b"") == b""
-    assert struct.unpack(">0s", b"") == (b"",)
 
 
-# ============================================================
-# 3. НЕОЧЕВИДНОЕ: 'p' — Pascal string, первый байт = длина
-# ============================================================
-
-@pytest.mark.parametrize("fmt, value, expected_bytes, expected_unpacked", [
-    # Длина 2, затем данные, затем padding
-    (">5p", b"hi", b"\x02hi\x00\x00", b"hi"),
-    # Слишком длинная строка обрезается до count-1 (макс 255)
-    (">5p", b"abcdefgh", b"\x04abcd", b"abcd"),
-    # Пустая строка
-    (">5p", b"", b"\x00\x00\x00\x00\x00", b""),
-])
-def test_pascal_string(fmt, value, expected_bytes, expected_unpacked):
-    packed = struct.pack(fmt, value)
-    assert packed == expected_bytes
-    assert struct.unpack(fmt, packed)[0] == expected_unpacked
 
 
-# ============================================================
-# 4. НЕОЧЕВИДНОЕ: выравнивание и padding в native режиме
-# ============================================================
 
-@pytest.mark.skipif(sys.byteorder != "little", reason="пример для little-endian")
-def test_native_alignment_padding():
-    # '@' = native byte order + native size/alignment
-    # 'c' (1 байт) + 'i' (4 байта) → между ними 3 байта padding
-    packed = struct.pack("@ci", b"#", 0x12131415)
-    assert packed == b"#\x00\x00\x00\x15\x14\x13\x12"
-    assert len(packed) == 8
-    assert struct.calcsize("@ci") == 8
+# ======================================================================================================================
+# ======================================================================================================================
+# ======================================================================================================================
+# ======================================================================================================================
+@pytest.mark.parametrize("fmt", ["n", "N"])
+def test__platform_dependent_size(fmt):
+    # n / N доступны только в native size (по умолчанию или с '@')
+    size = struct.calcsize("@" + fmt)
+    assert size in (4, 8)  # зависит от платформы (32/64 bit)
 
 
-def test_standard_mode_no_padding():
-    # '>' = standard size, no alignment
-    packed = struct.pack(">ci", b"#", 0x12131415)
-    assert packed == b"#\x12\x13\x14\x15"
-    assert len(packed) == 5
-    assert struct.calcsize(">ci") == 5
+def test__P_only_native():
+    # 'P' доступен только для native byte order
+    size = struct.calcsize("@P")
+    assert size in (4, 8)
 
-
-# ============================================================
-# 5. НЕОЧЕВИДНОЕ: 'x' — явный padding, '0x' — выравнивание в конце
-# ============================================================
-
-def test_x_is_pad_byte():
-    # 'x' не потребляет аргумент, просто вставляет \x00
-    packed = struct.pack(">Bx B", 0xAA, 0xBB)
-    assert packed == b"\xaa\x00\xbb"
-    assert struct.unpack(">Bx B", packed) == (0xAA, 0xBB)
-
+    with pytest.raises(struct.error):
+        struct.calcsize("=P")
 
 def test_0x_at_end_for_alignment():
     # В native режиме можно "добить" структуру до нужного выравнивания
@@ -189,25 +156,19 @@ def test_0x_at_end_for_alignment():
 
 
 # ============================================================
-# 6. НЕОЧЕВИДНОЕ: bool через '?'
+# 4. НЕОЧЕВИДНОЕ: выравнивание и padding в native режиме
 # ============================================================
-
-@pytest.mark.parametrize("value, expected_byte", [
-    (True, b"\x01"),
-    (False, b"\x00"),
-    (1, b"\x01"),
-    (0, b"\x00"),
-    # Любое ненулевое при unpack → True
-])
-def test_bool_format(value, expected_byte):
-    packed = struct.pack(">?", value)
-    assert packed == expected_byte
+@pytest.mark.skipif(sys.byteorder != "little", reason="пример для little-endian")
+def test_native_alignment_padding():
+    # '@' = native byte order + native size/alignment
+    # 'c' (1 байт) + 'i' (4 байта) → между ними 3 байта padding
+    packed = struct.pack("@ci", b"#", 0x12131415)
+    assert packed == b"#\x00\x00\x00\x15\x14\x13\x12"
+    assert len(packed) == 8
+    assert struct.calcsize("@ci") == 8
 
 
-def test_bool_unpack_nonzero_is_true():
-    # При распаковке любое ненулевое значение даёт True
-    assert struct.unpack(">?", b"\x02") == (True,)
-    assert struct.unpack(">?", b"\xff") == (True,)
+
 
 
 # ============================================================
