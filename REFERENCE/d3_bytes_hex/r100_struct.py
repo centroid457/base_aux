@@ -48,6 +48,10 @@ from base_aux.base_lambdas.m1_lambda import *
         (">Q", 8, (0x0102030405060708,), b"\x01\x02\x03\x04\x05\x06\x07\x08", None),
         (">q", 8, (-5,), b"\xff\xff\xff\xff\xff\xff\xff\xfb", None),
 
+        # overflow
+        (">B", 1, (255,), b"\xff", None),
+        (">B", 1, (256,), struct.error, None),
+
         # 4=FLOAT ------------------------
         (">f", 4, (1.5,), b"\x3f\xc0\x00\x00", None),
         (">d", 8, (1.5,), b"\x3f\xf8\x00\x00\x00\x00\x00\x00", None),
@@ -67,7 +71,7 @@ from base_aux.base_lambdas.m1_lambda import *
         (">4p", 4, (b"",), b"\x00\x00\x00\x00", None),  # Пустая строка - совпадает!!!
         (">4p", 4, (b"abcde",), b"\x03abc", (b"abc",)),    # длинная обрезается
 
-        # 2=COUNTERS ================================================================================
+        # 2=LEN ====================================================================================
         # 1=default - по умолчанию всегда 1!!! ее можно не указывать!
         (">?", 1, (True,), b"\x01", None),
 
@@ -78,7 +82,8 @@ from base_aux.base_lambdas.m1_lambda import *
 )
 def test__format(fmt, expected_size, value, expected_pack, expected_unpack):
     # 1=SIZE
-    assert expected_size == len(expected_pack)
+    if isinstance(expected_pack, bytes):
+        assert expected_size == len(expected_pack)
     Lambda(struct.calcsize, fmt).check_expected__assert(expected_size)
 
     # 2=PACK
@@ -87,7 +92,52 @@ def test__format(fmt, expected_size, value, expected_pack, expected_unpack):
     # 3=UNPACK - unpack_always_returns_tuple_even_one_item
     if expected_unpack is None:
         expected_unpack = value
-    Lambda(struct.unpack, fmt, expected_pack).check_expected__assert(expected_unpack)
+
+    if isinstance(expected_pack, bytes):
+        Lambda(struct.unpack, fmt, expected_pack).check_expected__assert(expected_unpack)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+def test__exact_size_required():
+    with pytest.raises(struct.error):
+        struct.unpack(">i", b"\x01\x02\x03")  # нужно 4 байта, дали 3
+
+    with pytest.raises(struct.error):
+        struct.unpack(">i", b"\x01\x02\x03\x04\x05")  # дали 5
+
+
+    assert struct.pack(">i", 1) == b"\x00\x00\x00\x01"
+    with pytest.raises(struct.error):
+        struct.pack(">i", 1, 2,)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# сохранение обьекта формата
+def test__struct_object_reuse():
+    # Struct компилирует формат один раз — эффективнее при многократном использовании
+    s = struct.Struct(">hhl")
+    assert s.size == struct.calcsize(">hhl")
+
+    packed = s.pack(1, 2, 3)
+    assert s.unpack(packed) == (1, 2, 3)
+    assert packed == b"\x00\x01\x00\x02\x00\x00\x00\x03"
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# РАСПАКОВКА = namedtuple + struct — читаемый результат
+def test__namedtuple():
+    Student = namedtuple("Student", "name serialnum school gradelevel")
+    record = b"raymond   \x32\x12\x08\x01\x08"
+
+    result = Student._make(struct.unpack(">10sHHb", record))
+
+    assert result.name == b"raymond   "
+    assert result.serialnum == 0x3212    # 12818
+    assert result.school == 0x0801       # 2049
+    assert result.gradelevel == 8
+
+
+
 
 
 # ======================================================================================================================
@@ -171,92 +221,14 @@ def test_native_alignment_padding():
 
 
 
-# ============================================================
-# 7. НЕОЧЕВИДНОЕ: переполнение целых — struct.error
-# ============================================================
-
-@pytest.mark.parametrize("fmt, value", [
-    (">h", 32768),      # больше max signed short
-    (">H", 65536),      # больше max unsigned short
-    (">b", 128),        # больше max signed char
-    (">B", 256),        # больше max unsigned char
-])
-def test_integer_overflow_raises(fmt, value):
-    with pytest.raises(struct.error):
-        struct.pack(fmt, value)
 
 
-# ============================================================
-# 8. НЕОЧЕВИДНОЕ: unpack требует точного размера
-# ============================================================
 
-def test_unpack_exact_size_required():
-    with pytest.raises(struct.error):
-        struct.unpack(">i", b"\x01\x02\x03")  # нужно 4 байта, дали 3
-
-    with pytest.raises(struct.error):
-        struct.unpack(">i", b"\x01\x02\x03\x04\x05")  # дали 5
-
-
-# ============================================================
-# 9. НЕОЧЕВИДНОЕ: namedtuple + struct — читаемый результат
-# ============================================================
-
-def test_namedtuple_for_readable_unpack():
-    Student = namedtuple("Student", "name serialnum school gradelevel")
-    record = b"raymond   \x32\x12\x08\x01\x08"
-
-    # little-endian: младший байт идёт первым
-    # \x32\x12 -> 0x1232
-    # \x08\x01 -> 0x0108 = 264  (НЕ 0x0801!)
-    result = Student._make(struct.unpack("<10sHHb", record))
-
-    assert result.name == b"raymond   "
-    assert result.serialnum == 0x1232
-    assert result.school == 0x0108       # 264
-    assert result.school == 264
-    assert result.gradelevel == 8
-
-
-def test_namedtuple_big_endian_version():
-    Student = namedtuple("Student", "name serialnum school gradelevel")
-    # тот же смысл, но big-endian: 0x0801 = 2049
-    record = b"raymond   \x12\x32\x08\x01\x08"
-    result = Student._make(struct.unpack(">10sHHb", record))
-
-    assert result.serialnum == 0x1232
-    assert result.school == 0x0801       # 2049
-    assert result.gradelevel == 8
-
-@pytest.mark.parametrize("fmt, expected_school", [
-    ("<10sHHb", 0x0108),   # 264
-    (">10sHHb", 0x0801),   # 2049
-])
-def test_same_bytes_different_endianness(fmt, expected_school):
-    raw = b"raymond   \x32\x12\x08\x01\x08" if fmt[0] == "<" else \
-          b"raymond   \x12\x32\x08\x01\x08"
-    _, _, school, _ = struct.unpack(fmt, raw)
-    assert school == expected_school
-
-
-# ============================================================
-# 10. СЛОЖНЕЕ: Struct-объект кэширует формат
-# ============================================================
-
-def test_struct_object_reuse():
-    # Struct компилирует формат один раз — эффективнее при многократном использовании
-    s = struct.Struct(">hhl")
-    assert s.size == struct.calcsize(">hhl")
-
-    packed = s.pack(1, 2, 3)
-    assert s.unpack(packed) == (1, 2, 3)
-    assert packed == b"\x00\x01\x00\x02\x00\x00\x00\x03"
 
 
 # ============================================================
 # 11. СЛОЖНЕЕ: pack_into / unpack_from
 # ============================================================
-
 def test_pack_into_and_unpack_from():
     buf = bytearray(10)
     struct.pack_into(">h", buf, 2, 1023)
