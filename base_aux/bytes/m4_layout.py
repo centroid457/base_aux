@@ -1,3 +1,9 @@
+"""
+FIXME: DEPRECATE!!!
+it creates before investigating STRUCT!!!
+"""
+
+
 from base_aux.bytes.m3_fieldspec import *
 
 
