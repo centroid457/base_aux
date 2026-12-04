@@ -59,10 +59,16 @@ from base_aux.base_lambdas.m1_lambda import *
         # 5=STR -------------------------
         (">c", 1, (b"A",), b"A", None),
         (">3c", 3, (b"a", b"b", b"c"), b"abc", None),  # три отдельных байта-символа
+        ("<3c", 3, (b"a", b"b", b"c"), b"abc", None),   # LE - не имеет значения! потому что это независимые байты!
 
         (">3s", 3, (b"abc",), b"abc", None),  # одна строка длиной 3 байта
+        ("<3s", 3, (b"abc",), b"abc", None),  # LE - для str не имеет значения!!!
+
         (">3s", 3, (b"a",), b"a\x00\x00", (b"a\x00\x00",)),  # Короткая строка дополняется \x00
+        ("<3s", 3, (b"a",), b"a\x00\x00", (b"a\x00\x00",)),  # LE - для str не имеет значения!! даже для дополненных строк!
+
         (">3s", 3, (b"abcdef",), b"abc", (b"abc",)),  # Длинная строка обрезается
+        ("<3s", 3, (b"abcdef",), b"abc", (b"abc",)),  # LE - для str не имеет значения!! даже для обрезанных строк
 
         (">0s", 0, (b"",), b"", None),  # 0s — это одна пустая строка, а не "ноль символов"
         # 'p' — Pascal string, первый байт = длина, число=количество полей!
@@ -124,6 +130,15 @@ def test__struct_object_reuse():
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+def test__pack_into__unpack_from():
+    # buf = bytes(bytearray(10))    # WONT WORK!!!  TypeError: argument must be read-write bytes-like object, not bytes
+    buf = bytearray(5)
+    struct.pack_into(">h", buf, 2, 1023)
+    assert buf == b"\x00\x00\x03\xff\x00"
+    assert struct.unpack_from(">h", buf, 2) == (1023,)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # РАСПАКОВКА = namedtuple + struct — читаемый результат
 def test__namedtuple():
     Student = namedtuple("Student", "name serialnum school gradelevel")
@@ -137,17 +152,14 @@ def test__namedtuple():
     assert result.gradelevel == 8
 
 
-
-
-
 # ======================================================================================================================
 # 1. byteorder
 # ============================================================
 @pytest.mark.parametrize("fmt, values, expected_bytes", [
     # Целое в два байта, big-endian
-    (">h", (255,), b"\x00\xff"),
+    (">h", (0xFF,), b"\x00\xff"),
     # То же значение, little-endian — байты перевёрнуты
-    ("<h", (255,), b"\xff\x00"),
+    ("<h", (0xFF,), b"\xff\x00"),
 ])
 def test__byteorder(fmt, values, expected_bytes):
     assert struct.pack(fmt, *values) == expected_bytes
@@ -223,17 +235,6 @@ def test_native_alignment_padding():
 
 
 
-
-
-
-# ============================================================
-# 11. СЛОЖНЕЕ: pack_into / unpack_from
-# ============================================================
-def test_pack_into_and_unpack_from():
-    buf = bytearray(10)
-    struct.pack_into(">h", buf, 2, 1023)
-    assert buf == b"\x00\x00\x03\xff\x00\x00\x00\x00\x00\x00"
-    assert struct.unpack_from(">h", buf, 2) == (1023,)
 
 
 # ============================================================
