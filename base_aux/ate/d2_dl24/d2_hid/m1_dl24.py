@@ -20,6 +20,8 @@ class Cmds_Dl24Hid:
     Host→device: 55 05 <reg> <cmd> <args…> EE FF
     Device→host: AA 05 <reg> <cmd> <payload…> EE FF
 
+REG - всегда 01!!!!
+
 There are two telemetry blocks with different encodings:
     cmd 0x03 = settings/limits, fields are big-endian floats (setpoints, OCP/OPP/OTP limits, etc.)
     cmd 0x05 = live measurements, fields are little-endian integers (the actual V/I/W/temps/accumulators) = 4bytesLE
@@ -68,8 +70,12 @@ Bluetooth
     # почемуто байт один перенесен в последующие нули!!!
     base    = bytearray([0x55, 0x05, 0x01,   0x04, 0x0B, 0x00, 0x8C,         0xEE, 0xFF])
     # ничего не происходит! видимо это просто шаблон!
-    request1 = bytearray([0x55, 0x05, 0x01,  0x05, 0x0B, 0x00, 0x8C,        0xEE, 0xFF])     # запрос измерений
-    request2 = bytearray([0x55, 0x05, 0x02,  0x05, 0x0B, 0x00, 0x8C,        0xEE, 0xFF])     # 1-10!!! непонятные запросы!
+    request_meas = bytearray([0x55, 0x05, 0x01,  0x05, 0x00, 0x00, 0x00,        0xEE, 0xFF])     # запрос измерений
+    request_sets = bytearray([0x55, 0x05, 0x01,  0x03, 0x00, 0x00, 0x00,        0xEE, 0xFF])     # запрос измерений
+
+    # request0 = bytearray([0x55, 0x05, 0x01,  0x05, 0x00, 0x00, 0x00,        0xEE, 0xFF])     # запрос измерений
+    # request1 = bytearray([0x55, 0x05, 0x01,  0x05, 0x0B, 0x00, 0x8C,        0xEE, 0xFF])     # запрос измерений
+    # request2 = bytearray([0x55, 0x05, 0x02,  0x05, 0x0B, 0x00, 0x8C,        0xEE, 0xFF])     # 1-10!!! непонятные запросы!
 
     setUnit = bytearray([0x55, 0x05, 0x01,  0x21, 0x3F, 0x80, 0x00, 0x00,   0xEE, 0xFF])
 
@@ -80,10 +86,10 @@ Bluetooth
 
     # после каждой смены режима - устройство ухожит в OFF! +требуется включать заново turnON!!!
     # но если повторить смену - сброса не будет!!!
-    modeCC  = bytearray([0x55, 0x05, 0x01,  0x47, 0x00, 0x00, 0x00, 0x00,   0xEE, 0xFF])
-    modeCV  = bytearray([0x55, 0x05, 0x01,  0x48, 0x00, 0x00, 0x00, 0x00,   0xEE, 0xFF])     # OK но появляется какоето предупреждение на экране!!!
-    modeCR  = bytearray([0x55, 0x05, 0x01,  0x49, 0x00, 0x00, 0x00, 0x00,   0xEE, 0xFF])
-    modeCP  = bytearray([0x55, 0x05, 0x01,  0x4A, 0x00, 0x00, 0x00, 0x00,   0xEE, 0xFF])
+    modeCC  = bytearray([0x55, 0x05, 0x01,  0x47,    0xEE, 0xFF])
+    modeCV  = bytearray([0x55, 0x05, 0x01,  0x48,    0xEE, 0xFF])     # OK но появляется какоето предупреждение на экране!!!
+    modeCR  = bytearray([0x55, 0x05, 0x01,  0x49,    0xEE, 0xFF])
+    modeCP  = bytearray([0x55, 0x05, 0x01,  0x4A,    0xEE, 0xFF])
 
 
 # ======================================================================================================================
@@ -203,12 +209,16 @@ class Test1_Dl24Hid:
 
     def test2__query(self):
         with AtorchDl24Hid() as dev:
-            for index in range(1, 11):
+            for index in range(1, 15):
                 print(f"{index}...")
-                request = bytearray(Cmds_Dl24Hid.request1)
+                request = bytearray(Cmds_Dl24Hid.request_meas)
                 request[3] = index
                 dev.query(request)
-                time.sleep(0.3)
+                time.sleep(0.1)
+
+    def test3__query_meas(self):
+        with AtorchDl24Hid() as dev:
+            assert dev.query(Cmds_Dl24Hid.request_sets)
 
 
 # ======================================================================================================================
