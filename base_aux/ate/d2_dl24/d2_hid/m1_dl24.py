@@ -188,7 +188,6 @@ Bluetooth
 
             # _read [AA:05:01:05:00:00:00:00:80:14:00:00:00:00:00:00:00:00:00:00:77:96:98:00:3B:46:06:00:8C:49:49:01:60:6D:00:00:9D:C0:00:00:E1:75:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
 
-
             start='2s',           # o0..o1   b'\xAA\x05'
             reg='B',              # o2       1
             cmd='B',              # o3       0x05
@@ -230,7 +229,7 @@ Bluetooth
             # 		start:[aa:05]
             # 	reg:[1]
             # 	cmd:[3]
-            # 	main_value:[1.0]          +изменяемое значение - зависит от РЕЖИМА!!!
+            # 	main_value:[1.0]
             # 	NOcutoff_voltage:[1.0]
             # 	ocp:[0.9940667152404785]
             # 	opp:[0.9758670926094055]
@@ -284,25 +283,51 @@ Bluetooth
             # lang=1/3=CN/EN    0=CN-A 1=CN-B (оба варианта дают 1!!!) 3=EN-A 3=EN-B (оба дают 3!!!)
             # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:01:0A:00:01:66:66:66:66:66:66:66:EE:FF]
 
+            ## ЕСЛИ TAIL6666 - НЕ такой - ТО ЭТО ЛОЖНЫЙ НЕКОРРЕКТНЫЙ ПАКЕТ!!!
+            # _read [AA:05:01:05:00:00:00:00:7B:14:00:00:00:00:00:00:00:00:00:00:E0:13:00:00:E6:46:06:00:38:CD:49:01:00:7D:00:00:9C:C0:00:00:F6:7C:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
+            # 	start:[aa:05]
+            # 	reg:[1]
+            # 	cmd:[5]
+            # 	main_value:[0.0]
+            # 	calibrate_temp_ext_C:[7.684599350631545e+35]
+            # 	calibrate_ref_V:[0.0]
+            # 	calibrate_ref_A:[0.0]
+            # 	cutoff_volt_down_V:[-4.236986529430163e+19]
+            # 	cutoff_volt_up_V:[-2.33784811018158e+23]
+            # 	cutoff_amp_c_A:[9.78875978034921e-05]
+            # 	full_amp_A:[1.1479437019748901e-38]
+            # 	opp_W:[-1.2705494208814505e-21]
+            # 	otp_ext_C:[-1.2777918050300552e+33]
+            # 	otp_mos_C:[0.0]
+            # 	modeCVRP:[0]
+            # 	lang:[0]
+            # 	brightness_display:[0]
+            # 	brightness_standby:[0]
+            # 	time_standby_enter:[0]
+            # 	time_discharge_h:[0]
+            # 	time_discharge_m:[0]
+            # 	tail6666:[00:00:00:00:00:20:00]
+            # 	stop:[ee:ff]
+
             start='2s',             # o0..o1  b'\xAA\x05'
             reg='B',                # o2      1
             cmd='B',                # o3      0x03
 
-            main_value='f',         # o4      BE float, setpoint (UNIT FOLLOWS MODE)
+            main_value='f',         # o4      BE float, setpoint (UNIT FOLLOWS MODE) +изменяемое значение - зависит от РЕЖИМА!!!
 
             calibrate_temp_ext_C='f',   # o8
             calibrate_ref_V='f',        # o12
             calibrate_ref_A='f',        # o16
 
-            cutoff_volt_d_V='f',    # o20
-            cutoff_volt_c_V='f',    # o24
+            cutoff_volt_low_V='f',  # o20   # ОТКЛЮЧЕННИЕ OFF если снизится ниже!!! МОЖНО! изменить через PC!!!
+            ovp_V='f',              # o24 нельзя изменить через PC!!!
 
-            cutoff_amp_c_A='f',     # o28     ≈0.05 в дампе
-            full_amp_A='f',         # o32     =25.0
+            cutoff_amp_low_A='f',     # o28     нельзя изменить через PC!!!
+            ocp_A='f',              # o32     =25.0
             opp_W='f',              # o36     =185.0
             otp_ext_C='f',          # o40     =75.0
-            otp_mos_C='f',          # o44     =100.0
-            modeCVRP='B',           # o48    0=CC 1=CV 2=CR 3=CP
+            otp_mos_C='f',          # o44   =100.0
+            modeCVRP='B',           # o48   0=CC 1=CV 2=CR 3=CP
             lang='B',               # o49   1=CN/3EN
 
             brightness_display='B', # o50   [1-9]
