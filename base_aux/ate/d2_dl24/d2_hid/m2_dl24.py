@@ -2,7 +2,7 @@ import time
 
 import hid
 
-from base_aux.ate.d2_dl24.d2_hid.m1_protocol import Cmds_Dl24Hid
+from base_aux.ate.d2_dl24.d2_hid.m1_protocol import *
 from base_aux.bytes.m0_typing import TYPING__BYTES_DRAFT
 
 
@@ -85,7 +85,7 @@ class AtorchDl24Hid:
 
     def query_meas(self) -> dict:
         response = self.query(Cmds_Dl24Hid.request_meas)
-        result = Cmds_Dl24Hid.layout_response__meas.parse__to_dict(response)
+        result = Layouts_Dl24Hid.response__meas.parse__to_dict(response)
         for name, value in result.items():
             if isinstance(value, bytes):
                 value = value.hex(':')
@@ -94,7 +94,7 @@ class AtorchDl24Hid:
 
     def query_setts(self) -> dict:
         response = self.query(Cmds_Dl24Hid.request_setts)
-        result = Cmds_Dl24Hid.layout_response__settings.parse__to_dict(response)
+        result = Layouts_Dl24Hid.response__settings.parse__to_dict(response)
         for name, value in result.items():
             if isinstance(value, bytes):
                 value = value.hex(':')

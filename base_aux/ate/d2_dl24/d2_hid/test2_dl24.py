@@ -17,21 +17,21 @@ class Test1_Dl24Hid:
                 turnON1=Cmds_Dl24Hid.turnON,
                 turnON2=Cmds_Dl24Hid.turnON,
 
-                modeCC1=Cmds_Dl24Hid.set_modeCC,
-                modeCC2=Cmds_Dl24Hid.set_modeCC,
+                modeCC1=Cmds_Dl24Hid.modeCC,
+                modeCC2=Cmds_Dl24Hid.modeCC,
                 turnON3=Cmds_Dl24Hid.turnON,
 
-                modeCV=Cmds_Dl24Hid.set_modeCV,
+                modeCV=Cmds_Dl24Hid.modeCV,
                 turnON4=Cmds_Dl24Hid.turnON,
 
-                modeCR=Cmds_Dl24Hid.set_modeCR,
+                modeCR=Cmds_Dl24Hid.modeCR,
                 turnON5=Cmds_Dl24Hid.turnON,
 
-                modeCP=Cmds_Dl24Hid.set_modeCP,
+                modeCP=Cmds_Dl24Hid.modeCP,
                 turnON6=Cmds_Dl24Hid.turnON,
 
                 # return def --------
-                modeCC3=Cmds_Dl24Hid.set_modeCC,
+                modeCC3=Cmds_Dl24Hid.modeCC,
                 turnOFF=Cmds_Dl24Hid.turnOFF,
             )
 

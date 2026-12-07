@@ -2,7 +2,7 @@ from base_aux.ate.d2_dl24.d2_hid.m0_byte_layout import *
 
 
 # ======================================================================================================================
-class Cmds_Dl24Hid:
+class Layouts_Dl24Hid:
     """
     ПРОТОКОЛ реверс инжиниринга
     https://www.eevblog.com/forum/projects/reverse-engineering-the-atorch-dl24-(newer-usb-variant)-protocol-and-board-notes/msg6295226/?topicseen#msg6295226#1
@@ -82,7 +82,7 @@ Bluetooth
     Voltage = bytes[4:7]÷10, current = bytes[7:10]÷1000, confirmed.
     """
     # NEW_STYLE -----------------------------
-    layout_request = BytePkgLayout(
+    request = BytePkgLayout(
         dict(
             id='B',
             start='2s',
@@ -98,7 +98,7 @@ Bluetooth
         ),
         bigendian=False)   # little-endian!
 
-    layout_response__meas = BytePkgLayout(
+    response__meas = BytePkgLayout(
         dict(
             # _write TRY [00:55:05:01:05:00:00:00:00:EE:FF]
             # _write OK result=65
@@ -213,7 +213,7 @@ Bluetooth
         ),
         bigendian=False)   # measurements — little-endian!
 
-    layout_response__settings = BytePkgLayout(
+    response__settings = BytePkgLayout(
         dict(
             # _read [AA:05:01:03:3F:80:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:40:40:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:02:66:66:66:66:66:66:66:EE:FF]
             # 		start:[aa:05]
@@ -337,21 +337,24 @@ Bluetooth
         ),
         bigendian=True)
 
+
+# ======================================================================================================================
+class Cmds_Dl24Hid:
     # CONTROLS ---------------------------------------------------------------------------
     # отправка - beep и отработка и вклчюение вентилятора
     # повторная отправка - только beep!
-    turnOFF = layout_request.build(cmd=0x25, arg=0)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x00,   0xEE, 0xFF])
-    turnON  = layout_request.build(cmd=0x25, arg=1)    # bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x01,   0xEE, 0xFF])
+    turnOFF = Layouts_Dl24Hid.request.build(cmd=0x25, arg=0)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x00,   0xEE, 0xFF])
+    turnON  = Layouts_Dl24Hid.request.build(cmd=0x25, arg=1)    # bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x01,   0xEE, 0xFF])
 
     # после каждой смены режима - устройство ухожит в OFF! +требуется включать заново turnON!!!
     # но если повторить смену - сброса не будет!!!
-    set_modeCC = layout_request.build(cmd=0x47)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x47,    0xEE, 0xFF])
-    set_modeCV = layout_request.build(cmd=0x48)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x48,    0xEE, 0xFF])     # OK но появляется какоето предупреждение на экране!!! которое программно не убрать! только кнопкой!
-    set_modeCR = layout_request.build(cmd=0x49)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x49,    0xEE, 0xFF])
-    set_modeCP = layout_request.build(cmd=0x4A)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x4A,    0xEE, 0xFF])
+    modeCC = Layouts_Dl24Hid.request.build(cmd=0x47)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x47,    0xEE, 0xFF])
+    modeCV = Layouts_Dl24Hid.request.build(cmd=0x48)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x48,    0xEE, 0xFF])     # OK но появляется какоето предупреждение на экране!!! которое программно не убрать! только кнопкой!
+    modeCR = Layouts_Dl24Hid.request.build(cmd=0x49)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x49,    0xEE, 0xFF])
+    modeCP = Layouts_Dl24Hid.request.build(cmd=0x4A)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x4A,    0xEE, 0xFF])
 
     # REAUESTS ---------------------------------------------------------------------------
-    request_meas = layout_request.build(cmd=0x05)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x05,    0xEE, 0xFF])     # запрос измерений
+    request_meas = Layouts_Dl24Hid.request.build(cmd=0x05)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x05,    0xEE, 0xFF])     # запрос измерений
     """
     _write TRY [00:55:05:01:05:EE:FF]
     _write OK result=65
@@ -359,7 +362,7 @@ Bluetooth
     _read [AA:05:01:05:00:00:00:00:6C:14:00:00:00:00:00:00:00:00:00:00:77:96:98:00:07:43:06:00:8C:D1:46:01:60:6D:00:00:AD:C0:00:00:C7:70:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
     """
 
-    request_setts = layout_request.build(cmd=0x03)   # bbytearray([0x00, 0x55, 0x05, 0x01,  0x03,    0xEE, 0xFF])     # запрос настроек
+    request_setts = Layouts_Dl24Hid.request.build(cmd=0x03)   # bbytearray([0x00, 0x55, 0x05, 0x01,  0x03,    0xEE, 0xFF])     # запрос настроек
     """
     _write TRY [00:55:05:01:03:EE:FF]
     _write OK result=65
