@@ -226,32 +226,50 @@ Bluetooth
     layout_response__settings = BytePkgLayout(
         dict(
             # _read [AA:05:01:03:3F:80:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:40:40:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:02:66:66:66:66:66:66:66:EE:FF]
-            # 	start:b'\xaa\x05'
-            # 	reg:1
-            # 	cmd:3
-            # 	setpoint:1.0
-            # 	cutoff_voltage:1.0
-            # 	ocp:0.9940667152404785
-            # 	opp:0.9758670926094055
-            # 	otp_ext:3.0
-            # 	otp_mos:36.0
-            # 	unk28:0.05000000074505806
-            # 	unk32:25.0
-            # 	unk36:185.0
-            # 	unk40:75.0
-            # 	unk44:100.0
-            # 	unk_tail:b'\x00\x03\t\x03<\x00\x02fffffff'
-            # 	stop:b'\xee\xff'
+            # 		start:[aa:05]
+            # 	reg:[1]
+            # 	cmd:[3]
+            # 	main_value:[1.0]          +изменяемое значение - зависит от РЕЖИМА!!!
+            # 	NOcutoff_voltage:[1.0]
+            # 	ocp:[0.9940667152404785]
+            # 	opp:[0.9758670926094055]
+            # 	cutoff_voltage:[13.0]
+            # 	otp_mos:[36.0]
+            # 	unk28:[0.05000000074505806]
+            # 	unk32:[25.0]
+            # 	unk36:[185.0]
+            # 	unk40:[75.0]
+            # 	unk44:[100.0]
+            # 	unk_tail:[00:03:09:03:3c:01:02:66:66:66:66:66:66:66]
+            # 	stop:[ee:ff]
+
+            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:0B:66:66:66:66:66:66:66:EE:FF]
+            # 	start:[aa:05]
+            # 	reg:[1]
+            # 	cmd:[3]
+            # 	main_value:[2.0]
+            # 	NOcutoff_voltage:[1.0]
+            # 	ocp:[0.9940667152404785]
+            # 	opp:[0.9758670926094055]
+            # 	cutoff_voltage:[13.0]
+            # 	otp_mos:[36.0]
+            # 	unk28:[0.05000000074505806]
+            # 	unk32:[25.0]
+            # 	unk36:[185.0]
+            # 	unk40:[75.0]
+            # 	unk44:[100.0]
+            # 	unk_tail:[00:03:09:03:3c:00:0b:66:66:66:66:66:66:66]
+            # 	stop:[ee:ff]
 
             start='2s',            # o0..o1  b'\xAA\x05'
             reg='B',               # o2      1
             cmd='B',               # o3      0x03
 
-            setpoint='f',          # o4      BE float, setpoint (unit follows mode)
-            cutoff_voltage='f',    # o8      BE float, discharge cutoff V
+            main_value='f',          # o4      BE float, setpoint (UNIT FOLLOWS MODE) -
+            NOcutoff_voltage='f',    # o8      BE float, discharge cutoff V
             ocp='f',               # o12     BE float, over-current
             opp='f',               # o16     BE float, over-power
-            otp_ext='f',           # o20     BE float, over-temp ext probe
+            cutoff_voltage='f',    # o20     BE float, over-temp ext probe
             otp_mos='f',           # o24     BE float, over-temp MOS
 
             unk28='f',             # o28     ≈0.05 в дампе
