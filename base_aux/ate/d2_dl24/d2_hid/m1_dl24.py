@@ -1,11 +1,14 @@
 from typing import *
 import pytest
 
+import json
 import time
 import hid
 
 from base_aux.bytes.m0_typing import TYPING__BYTES_DRAFT
 from base_aux.base_lambdas.m1_lambda import *
+
+from base_aux.ate.d2_dl24.d2_hid.m0_byte_layout import *
 
 
 # ======================================================================================================================
@@ -50,15 +53,16 @@ CMD=
     0x46 settings, plus the settings writers
 
     5=TELEMETRY
-    0x03 = settings/limits, fields are big-endian floats (setpoints, OCP/OPP/OTP limits, etc.)
-    0x05 = live measurements, fields are little-endian integers (the actual V/I/W/temps/accumulators) = 4bytesLE
+    0x03 = request settings/limits
+    0x05 = request live measurements
 
 ------------------------------------------------------------------------------------------
-cmd0x05=RESPONSE MEASUREMENTS
+RESPONSES
 There are two telemetry blocks with different encodings:
     0x03 = settings/limits, fields are big-endian floats (setpoints, OCP/OPP/OTP limits, etc.)
     0x05 = live measurements, fields are little-endian integers (the actual V/I/W/temps/accumulators) = 4bytesLE
 
+cmd0x05=RESPONSE MEASUREMENTS
 live fields (all ÷1000 unless noted):
     field	    offset	scaling
     voltage	    o8	    ÷1000 (V)
@@ -89,23 +93,104 @@ Bluetooth
     (V/I + a temperature, no fan RPM / probe flag / split accumulators).
     Voltage = bytes[4:7]÷10, current = bytes[7:10]÷1000, confirmed.
     """
-    # base    = bytearray([0x00, 0x55, 0x05, 0x01,   0x04, 0x0B, 0x00, 0x8C,         0xEE, 0xFF])
+    # NEW_STYLE -----------------------------
+    layout_request = BytePkgLayout(
+        dict(
+            id='B',
+            start='2s',
+            reg='B',
+            cmd='B',
+            arg='I',
+            stop='2s',
+        ), dict(
+            id=0,
+            start=b'\x55\x05',
+            reg=1,
+            cmd=0,
+            arg=0,
+            stop=b'\xEE\xFF',
+        ))
+
+    layout_response__meas = BytePkgLayout(
+        dict(
+            start='2s',           # o0..o1   b'\xAA\x05'
+            reg='B',              # o2       1
+            cmd='B',              # o3       0x05
+            _pad='I',             # o4..o7   всегда 0
+
+            voltage_mV='I',       # o8       LE, ÷1000 -> V
+            current_mA='I',       # o12      LE, ÷1000 -> A
+            power_mW='I',         # o16      LE, ÷1000 -> W
+            resistance_mOhm='I',  # o20      LE, mΩ; 9999991 = no load
+            energy_mWh='I',       # o24      LE, ÷1000 -> Wh
+            capacity_mAh='I',     # o28      LE, ÷1000 -> mAh
+
+            unk32='I',            # o32
+            ext_temp_mC='I',      # o36      LE, ÷1000 -> °C (внешний щуп)
+            mos_temp_mC='I',      # o40      LE, ÷1000 -> °C (MOS)
+            fan_rpm='I',          # o44      LE (в дампе 0; деление уточнить)
+
+            unk48='I',            # o48
+            unk52='I',            # o52
+            unk56='I',            # o56
+
+            probe_flag='B',       # o60      0x20 = щуп отсутствует, 0x00 = есть
+            _tail='B',            # o61
+            stop='2s',            # o62..o63 b'\xEE\xFF'
+        ), dict(
+            start=b'\xAA\x05',
+            reg=1,
+            cmd=0x05,
+            # ...
+            stop=b'\xEE\xFF',
+        ),
+        bigendian=False)   # measurements — little-endian!
+
+    layout_response__settings = BytePkgLayout(
+        dict(
+            start='2s',            # o0..o1  b'\xAA\x05'
+            reg='B',               # o2      1
+            cmd='B',               # o3      0x03
+
+            setpoint='f',          # o4      BE float, setpoint (unit follows mode)
+            cutoff_voltage='f',    # o8      BE float, discharge cutoff V
+            ocp='f',               # o12     BE float, over-current
+            opp='f',               # o16     BE float, over-power
+            otp_ext='f',           # o20     BE float, over-temp ext probe
+            otp_mos='f',           # o24     BE float, over-temp MOS
+
+            unk28='f',             # o28     ≈0.05 в дампе
+            unk32='f',             # o32     =25.0
+            unk36='f',             # o36     =185.0
+            unk40='f',             # o40     =75.0
+            unk44='f',             # o44     =100.0
+
+            unk_tail='14s',        # o48..o61 — неразобранный хвост
+            stop='2s',             # o62..o63 b'\xEE\xFF'
+        ), dict(
+            start=b'\xAA\x05',
+            reg=1,
+            cmd=0x03,
+            # ...
+            stop=b'\xEE\xFF',
+        ),
+        bigendian=True)
 
     # CONTROLS ---------------------------------------------------------------------------
     # отправка - beep и отработка и вклчюение вентилятора
     # повторная отправка - только beep!
-    turnOFF = bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x00,   0xEE, 0xFF])
-    turnON  = bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x01,   0xEE, 0xFF])
+    turnOFF = layout_request.build(cmd=0x25, arg=0)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x00,   0xEE, 0xFF])
+    turnON  = layout_request.build(cmd=0x25, arg=1)    # bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x01,   0xEE, 0xFF])
 
     # после каждой смены режима - устройство ухожит в OFF! +требуется включать заново turnON!!!
     # но если повторить смену - сброса не будет!!!
-    modeCC  = bytearray([0x00, 0x55, 0x05, 0x01,  0x47,    0xEE, 0xFF])
-    modeCV  = bytearray([0x00, 0x55, 0x05, 0x01,  0x48,    0xEE, 0xFF])     # OK но появляется какоето предупреждение на экране!!! которое программно не убрать! только кнопкой!
-    modeCR  = bytearray([0x00, 0x55, 0x05, 0x01,  0x49,    0xEE, 0xFF])
-    modeCP  = bytearray([0x00, 0x55, 0x05, 0x01,  0x4A,    0xEE, 0xFF])
+    set_modeCC = layout_request.build(cmd=0x47)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x47,    0xEE, 0xFF])
+    set_modeCV = layout_request.build(cmd=0x48)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x48,    0xEE, 0xFF])     # OK но появляется какоето предупреждение на экране!!! которое программно не убрать! только кнопкой!
+    set_modeCR = layout_request.build(cmd=0x49)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x49,    0xEE, 0xFF])
+    set_modeCP = layout_request.build(cmd=0x4A)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x4A,    0xEE, 0xFF])
 
     # REAUESTS ---------------------------------------------------------------------------
-    request_meas = bytearray([0x00, 0x55, 0x05, 0x01,  0x05,    0xEE, 0xFF])     # запрос измерений
+    request_meas = layout_request.build(cmd=0x05)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x05,    0xEE, 0xFF])     # запрос измерений
     """
     _write TRY [00:55:05:01:05:EE:FF]
     _write OK result=65
@@ -113,7 +198,7 @@ Bluetooth
     _read [AA:05:01:05:00:00:00:00:6C:14:00:00:00:00:00:00:00:00:00:00:77:96:98:00:07:43:06:00:8C:D1:46:01:60:6D:00:00:AD:C0:00:00:C7:70:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
     """
 
-    request_sets = bytearray([0x00, 0x55, 0x05, 0x01,  0x03,    0xEE, 0xFF])     # запрос настроек
+    request_setts = layout_request.build(cmd=0x03)   # bbytearray([0x00, 0x55, 0x05, 0x01,  0x03,    0xEE, 0xFF])     # запрос настроек
     """
     _write TRY [00:55:05:01:03:EE:FF]
     _write OK result=65
@@ -122,7 +207,7 @@ Bluetooth
     """
 
     # SETUP ---------------------------------------------------------------------------
-    setUnit = bytearray([0x00, 0x55, 0x05, 0x01,  0x21, 0x3F, 0x80, 0x00, 0x00,   0xEE, 0xFF])
+    # setUnit = bytearray([0x00, 0x55, 0x05, 0x01,  0x21, 0x3F, 0x80, 0x00, 0x00,   0xEE, 0xFF])
 
 
 # ======================================================================================================================
@@ -201,6 +286,20 @@ class AtorchDl24Hid:
 
             time.sleep(_retry_timeout)
 
+    def query_meas(self) -> dict:
+        response = self.query(Cmds_Dl24Hid.request_meas)
+        result = Cmds_Dl24Hid.layout_response__meas.parse__to_dict(response)
+        for name, value in result.items():
+            print(f"\t{name}:{value}")
+        return result
+
+    def query_setts(self) -> dict:
+        response = self.query(Cmds_Dl24Hid.request_setts)
+        result = Cmds_Dl24Hid.layout_response__settings.parse__to_dict(response)
+        for name, value in result.items():
+            print(f"\t{name}:{value}")
+        return result
+
 
 # ======================================================================================================================
 class Test1_Dl24Hid:
@@ -215,21 +314,21 @@ class Test1_Dl24Hid:
                 turnON1=Cmds_Dl24Hid.turnON,
                 turnON2=Cmds_Dl24Hid.turnON,
 
-                modeCC1=Cmds_Dl24Hid.modeCC,
-                modeCC2=Cmds_Dl24Hid.modeCC,
+                modeCC1=Cmds_Dl24Hid.set_modeCC,
+                modeCC2=Cmds_Dl24Hid.set_modeCC,
                 turnON3=Cmds_Dl24Hid.turnON,
 
-                modeCV=Cmds_Dl24Hid.modeCV,
+                modeCV=Cmds_Dl24Hid.set_modeCV,
                 turnON4=Cmds_Dl24Hid.turnON,
 
-                modeCR=Cmds_Dl24Hid.modeCR,
+                modeCR=Cmds_Dl24Hid.set_modeCR,
                 turnON5=Cmds_Dl24Hid.turnON,
 
-                modeCP=Cmds_Dl24Hid.modeCP,
+                modeCP=Cmds_Dl24Hid.set_modeCP,
                 turnON6=Cmds_Dl24Hid.turnON,
 
                 # return def --------
-                modeCC3=Cmds_Dl24Hid.modeCC,
+                modeCC3=Cmds_Dl24Hid.set_modeCC,
                 turnOFF=Cmds_Dl24Hid.turnOFF,
             )
 
@@ -249,7 +348,7 @@ class Test1_Dl24Hid:
                 dev.query(request)
                 time.sleep(0.1)
 
-    def test3__query_meas_sets(self):
+    def test3__query__meas_setts(self):
         """
         _write TRY [00:55:05:01:03:EE:FF]
         _write OK result=65
@@ -263,7 +362,7 @@ class Test1_Dl24Hid:
         PASSED
         """
         with AtorchDl24Hid() as dev:
-            assert dev.query(Cmds_Dl24Hid.request_sets)
+            assert dev.query(Cmds_Dl24Hid.request_setts)
             assert dev.query(Cmds_Dl24Hid.request_meas)
 
 
