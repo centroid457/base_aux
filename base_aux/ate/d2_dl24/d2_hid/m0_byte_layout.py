@@ -128,26 +128,48 @@ class Test0_BytePckgLayout():
         Lambda(BytePkgLayout.count_unpack_fields, fmt).check_expected__assert(expected)
 
     @pytest.mark.parametrize("names_fmt, defaults, init_exception", [
+        (dict(n1='B'), None, None),
         (dict(n1='B'), dict(n1=1), None),
         (dict(n1='B', n2='B'), dict(n2=1), None),
 
         # raises
+        (dict(n1='B'), 1, Exception),
         (dict(n1='B'), dict(n1=1000), Exception),
         (dict(n1='B'), dict(n111=1), Exception),
+
+        # bytes
+        (dict(n1='B'), b"\x00", None),
+        (dict(n1='B'), b"\x00\x00", Exception),
+        (dict(n1='B'), dict(n1=b"\x00"), Exception),    # потому что значение INT!!!
+        (dict(n1='B'), dict(n1=1), None),
+        (dict(n1='s'), dict(n1=b"\x00"), None),     # здесь чистый raw! поэтому нет ошибки!!!
+        (dict(n1='s'), dict(n1=b"\x00\x00"), None), # валидация проходит потому что обрезается значение!
+
     ])
     def test_0__init(self, names_fmt, defaults, init_exception):
-        if init_exception is not None:
-            with pytest.raises(init_exception):
-                obj = BytePkgLayout(names_fmt, defaults)
+        Lambda(BytePkgLayout, names_fmt, defaults).check_expected__assert(BytePkgLayout if init_exception is None else init_exception)
 
     @pytest.mark.parametrize("names_fmt, defaults, values, expected", [
+        # len1
         (dict(n1='B'), dict(), dict(), b'\x00'),
         (dict(n1='B'), dict(), dict(n1=1), b'\x01'),
         (dict(n1='B'), dict(n1=1), dict(), b'\x01'),
         (dict(n1='B'), dict(n1=1), dict(n1=2), b'\x02'),
+
+        (dict(n1='B'), dict(n1=1), dict(n1=1000), Exception),
         (dict(n1='B'), dict(n1=1), dict(n1111=2), Exception),
+
+        # len2
+        (dict(n1='B', n2='B'), dict(), dict(), b'\x00\x00'),
+        (dict(n1='B', n2='B'), dict(n1=1), dict(n2=2), b'\x01\x02'),
+
+        (dict(n1='B', n2='B'), b'\x01\x01', dict(n2=2), b'\x01\x02'),
+        (dict(n1='B', n2='B'), b'\x01\x01', dict(), b'\x01\x01'),
+
+        (dict(n1='s'), dict(n1=b"\x00\x00"), dict(), b'\x00'),
+        (dict(n1='s'), dict(n1=b"\x00\x00"), dict(), b'\x00'),
     ])
-    def test_1__init__and_pack(self, names_fmt, defaults, values, expected):
+    def test_1__build(self, names_fmt, defaults, values, expected):
         obj = BytePkgLayout(names_fmt, defaults)
         Lambda(obj.build, **values).check_expected__assert(expected)
 
@@ -157,7 +179,7 @@ class Test0_BytePckgLayout():
         (dict(n1='B'), dict(n1=9), b'\x01', dict(n1=1)),
         (dict(n1='B'), dict(n1=9), b'\x02', dict(n1=2)),
     ])
-    def test_2__unpack__tuple_dict(self, names_fmt, defaults, source, expected):
+    def test_2__parse__tuple_dict(self, names_fmt, defaults, source, expected):
         obj = BytePkgLayout(names_fmt, defaults)
         Lambda(obj.parse__to_tuple, source).check_expected__assert(tuple(expected.values()))
         Lambda(obj.parse__to_dict, source).check_expected__assert(expected)
