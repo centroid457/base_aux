@@ -114,6 +114,82 @@ Bluetooth
 
     layout_response__meas = BytePkgLayout(
         dict(
+            # _write TRY [00:55:05:01:05:00:00:00:00:EE:FF]
+            # _write OK result=65
+            # _read TRY length=64/timeout=2000
+
+            # OFF
+            # _read [AA:05:01:05:00:00:00:00:7D:14:00:00:00:00:00:00:00:00:00:00:77:96:98:00:1F:43:06:00:9C:E3:46:01:18:79:00:00:A6:C0:00:00:E1:75:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
+            # ON
+            # _read [AA:05:01:05:00:00:00:00:E6:13:00:00:E7:03:00:00:E6:13:00:00:E6:13:00:00:28:43:06:00:F8:EA:46:01:00:7D:00:00:A2:C0:00:00:E1:75:00:00:C0:27:09:00:00:00:00:00:01:00:00:00:00:00:00:00:A0:00:EE:FF]
+
+            # 	start:b'\xaa\x05'
+            # 	reg:1
+            # 	cmd:5
+            # 	_pad:0                  +всегда 0
+            # 	voltage_mV:5245         +отображается 5,245v
+            # 	current_mA:999          +отображается 0.999A
+            # 	power_mW:5094           +отображается 5.09w
+            # 	resistance_mOhm:9999991 +отображается 9999.99ohm OFF
+            # 	resistance_mOhm:5094    +отображается 5.09ohm   ON
+            # 	energy_mWh:410399       +отображается ENE 410.399Wh
+            # 	capacity_mmAh:21423004  +отображается 214230mAh (004 даже не отображается!)
+            # 	temp_cpu_mC:31000       +только PC! и только целые числа!!! 29,0С 30,0С 31,0С 32,0С
+            # 	temp_ext_mC:49318       *вероятно OverHi
+            # 	temp_mos_mC:30177       +отображается 030,1C
+            # 	fan_mRPM:600000         +вообще не отображается!!! но в PC 600RPM
+            # 	unk48:0                 +всегда 0
+            # 	stateON:0               +ВЕРОЯТНО РЕЖИМ ON/OFF!!!
+            # 	unk56:0                 +всегда 0
+            # 	unk60:32                ***это точно не PROBE_FLAG!!! меняется в зависимости от ON/OFF
+            #                   скорее всего это битовое поле!!! НО не меняется от CC/CV/CR/
+            # 	_tail:0                 +всегда 0
+            # 	stop:b'\xee\xff'
+
+            # modeCC OFF
+            #   start:[aa:05]
+            # 	reg:[1]
+            # 	cmd:[5]
+            # 	_pad:[0]
+            # 	voltage_mV:[5241]
+            # 	current_mA:[0]
+            # 	power_mW:[0]
+            # 	resistance_mOhm:[9999991]
+            # 	energy_mWh:[410915]
+            # 	capacity_mmAh:[21525020]
+            # 	temp_cpu_mC:[28000]
+            # 	temp_ext_mC:[49307]
+            # 	temp_mos_mC:[30446]
+            # 	fan_mRPM:[0]
+            # 	unk48:[0]
+            # 	stateON:[0]
+            # 	unk56:[0]
+            # 	unk60:[20]      0010 0000
+            # 	_tail:[0]
+            # 	stop:[ee:ff]
+
+            # modeCC ON
+            #   start:[aa:05]
+            # 	reg:[1]
+            # 	cmd:[5]
+            # 	_pad:[0]
+            # 	voltage_mV:[5085]
+            # 	current_mA:[999]
+            # 	power_mW:[5086]
+            # 	resistance_mOhm:[5087]
+            # 	energy_mWh:[410943]
+            # 	capacity_mmAh:[21530520]
+            # 	temp_cpu_mC:[31000]
+            # 	temp_ext_mC:[49304]
+            # 	temp_mos_mC:[31256]
+            # 	fan_mRPM:[660000]
+            # 	unk48:[0]
+            # 	stateON:[1]
+            # 	unk56:[0]
+            # 	unk60:[a0]      1010 0000
+            # 	_tail:[0]
+            # 	stop:[ee:ff]
+
             start='2s',           # o0..o1   b'\xAA\x05'
             reg='B',              # o2       1
             cmd='B',              # o3       0x05
@@ -124,18 +200,18 @@ Bluetooth
             power_mW='I',         # o16      LE, ÷1000 -> W
             resistance_mOhm='I',  # o20      LE, mΩ; 9999991 = no load
             energy_mWh='I',       # o24      LE, ÷1000 -> Wh
-            capacity_mAh='I',     # o28      LE, ÷1000 -> mAh
+            capacity_mmAh='I',    # o28      LE, ÷1000^2 -> mAh
 
-            unk32='I',            # o32
-            ext_temp_mC='I',      # o36      LE, ÷1000 -> °C (внешний щуп)
-            mos_temp_mC='I',      # o40      LE, ÷1000 -> °C (MOS)
-            fan_rpm='I',          # o44      LE (в дампе 0; деление уточнить)
+            temp_cpu_mC='I',            # o32
+            temp_ext_mC='I',      # o36      LE, ÷1000 -> °C (внешний щуп)
+            temp_mos_mC='I',      # o40      LE, ÷1000 -> °C (MOS)
+            fan_mRPM='I',         # o44      LE (в дампе 0; деление уточнить)
 
             unk48='I',            # o48
-            unk52='I',            # o52
+            stateON='I',          # o52
             unk56='I',            # o56
 
-            probe_flag='B',       # o60      0x20 = щуп отсутствует, 0x00 = есть
+            unk60='s',            # o60      0x20 = щуп отсутствует, 0x00 = есть - ВРАНЬЕ!!! это не оно!!!
             _tail='B',            # o61
             stop='2s',            # o62..o63 b'\xEE\xFF'
         ), dict(
@@ -149,6 +225,24 @@ Bluetooth
 
     layout_response__settings = BytePkgLayout(
         dict(
+            # _read [AA:05:01:03:3F:80:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:40:40:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:02:66:66:66:66:66:66:66:EE:FF]
+            # 	start:b'\xaa\x05'
+            # 	reg:1
+            # 	cmd:3
+            # 	setpoint:1.0
+            # 	cutoff_voltage:1.0
+            # 	ocp:0.9940667152404785
+            # 	opp:0.9758670926094055
+            # 	otp_ext:3.0
+            # 	otp_mos:36.0
+            # 	unk28:0.05000000074505806
+            # 	unk32:25.0
+            # 	unk36:185.0
+            # 	unk40:75.0
+            # 	unk44:100.0
+            # 	unk_tail:b'\x00\x03\t\x03<\x00\x02fffffff'
+            # 	stop:b'\xee\xff'
+
             start='2s',            # o0..o1  b'\xAA\x05'
             reg='B',               # o2      1
             cmd='B',               # o3      0x03
@@ -250,7 +344,7 @@ class AtorchDl24Hid:
         if self._conn:
             self._conn.close()
 
-    # -----------------------------------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------------------------------------
     def _write(self, data: TYPING__BYTES_DRAFT, _post_delay: float | None = None) -> int:
         _post_delay = _post_delay or self.POST_WRITE_DELAY
 
@@ -277,6 +371,7 @@ class AtorchDl24Hid:
             print(f"_read [{result.hex(':').upper()}]")
         return result
 
+    # ------------------------------------------------------------------------------------------------------------------
     def query(self, data: TYPING__BYTES_DRAFT, _post_write_delay: float | None = None, _retry: int = 5, _retry_timeout: float = 1) -> bytes | None:
         for i in range(_retry):
             print()
@@ -291,14 +386,18 @@ class AtorchDl24Hid:
         response = self.query(Cmds_Dl24Hid.request_meas)
         result = Cmds_Dl24Hid.layout_response__meas.parse__to_dict(response)
         for name, value in result.items():
-            print(f"\t{name}:{value}")
+            if isinstance(value, bytes):
+                value = value.hex(':')
+            print(f"\t{name}:[{value}]")
         return result
 
     def query_setts(self) -> dict:
         response = self.query(Cmds_Dl24Hid.request_setts)
         result = Cmds_Dl24Hid.layout_response__settings.parse__to_dict(response)
         for name, value in result.items():
-            print(f"\t{name}:{value}")
+            if isinstance(value, bytes):
+                value = value.hex(':')
+            print(f"\t{name}:[{value}]")
         return result
 
 
@@ -349,7 +448,7 @@ class Test1_Dl24Hid:
                 dev.query(request)
                 time.sleep(0.1)
 
-    def test3__query__meas_setts(self):
+    def test3__query__meas_setts__direct(self):
         """
         _write TRY [00:55:05:01:03:EE:FF]
         _write OK result=65
@@ -365,6 +464,23 @@ class Test1_Dl24Hid:
         with AtorchDl24Hid() as dev:
             assert dev.query(Cmds_Dl24Hid.request_setts)
             assert dev.query(Cmds_Dl24Hid.request_meas)
+
+    def test4__query__meas_setts__parse(self):
+        """
+        _write TRY [00:55:05:01:03:EE:FF]
+        _write OK result=65
+        _read TRY length=64/timeout=2000
+        _read [AA:05:01:03:3F:80:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:40:40:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:02:66:66:66:66:66:66:66:EE:FF]
+
+        _write TRY [00:55:05:01:05:EE:FF]
+        _write OK result=65
+        _read TRY length=64/timeout=2000
+        _read [AA:05:01:05:00:00:00:00:6C:14:00:00:00:00:00:00:00:00:00:00:77:96:98:00:07:43:06:00:8C:D1:46:01:60:6D:00:00:AD:C0:00:00:C7:70:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
+        PASSED
+        """
+        with AtorchDl24Hid() as dev:
+            # assert dev.query_meas()
+            assert dev.query_setts()
 
 
 # ======================================================================================================================
