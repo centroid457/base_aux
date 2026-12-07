@@ -262,40 +262,53 @@ Bluetooth
             # 	unk_tail:[00:03:09:03:3c:00:02:66:66:66:66:66:66:66]
             # 	stop:[ee:ff]
 
-            # time_discharge=00 01
+            # standby_brightness=1 [1-9]
+            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:01:0B:00:01:66:66:66:66:66:66:66:EE:FF]
+            # standby_brightness=2                                                                                                                                            --
+            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:02:0B:00:01:66:66:66:66:66:66:66:EE:FF]
+
+            # time_standby=11 [10-60]
+            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:01:0B:00:01:66:66:66:66:66:66:66:EE:FF]
+            # time_standby=10                                                                                                                                                    --
+            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:02:0A:00:01:66:66:66:66:66:66:66:EE:FF]
+
+            # time_discharge=00 01 [0-255][0-255]
             # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:01:66:66:66:66:66:66:66:EE:FF]
-            # time discharge=00 100
+            # time discharge=00 100                                                                                                                                                 -----
             # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:64:66:66:66:66:66:66:66:EE:FF]
             # time discharge=01 00
             # 256 00 -> FF 00
             # 255 00 -> 00 00
 
-            # standby_brightness=1
-            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:01:0B:00:01:66:66:66:66:66:66:66:EE:FF]
+            # lang=1/3=CN/EN    0=CN-A 1=CN-B (оба варианта дают 1!!!) 3=EN-A 3=EN-B (оба дают 3!!!)
+            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:01:0A:00:01:66:66:66:66:66:66:66:EE:FF]
 
+            start='2s',             # o0..o1  b'\xAA\x05'
+            reg='B',                # o2      1
+            cmd='B',                # o3      0x03
 
-            start='2s',            # o0..o1  b'\xAA\x05'
-            reg='B',               # o2      1
-            cmd='B',               # o3      0x03
+            main_value='f',         # o4      BE float, setpoint (UNIT FOLLOWS MODE)
 
-            main_value='f',          # o4      BE float, setpoint (UNIT FOLLOWS MODE) -
-            NOcutoff_voltage='f',    # o8      BE float, discharge cutoff V
-            ocp='f',               # o12     BE float, over-current
-            opp='f',               # o16     BE float, over-power
-            cutoff_voltage='f',    # o20     BE float, over-temp ext probe
-            otp_mos='f',           # o24     BE float, over-temp MOS
+            calibrate_temp_ext_C='f',   # o8
+            calibrate_ref_V='f',        # o12
+            calibrate_ref_A='f',        # o16
 
-            unk28='f',             # o28     ≈0.05 в дампе
-            unk32='f',             # o32     =25.0
-            unk36='f',             # o36     =185.0
-            unk40='f',             # o40     =75.0
-            unk44='f',             # o44     =100.0
+            cutoff_volt_d_V='f',    # o20
+            cutoff_volt_c_V='f',    # o24
 
-            unk48='I',              # o48
+            cutoff_amp_c_A='f',     # o28     ≈0.05 в дампе
+            full_amp_A='f',         # o32     =25.0
+            opp_W='f',              # o36     =185.0
+            otp_ext_C='f',          # o40     =75.0
+            otp_mos_C='f',          # o44     =100.0
+            modeCVRP='B',           # o48    0=CC 1=CV 2=CR 3=CP
+            lang='B',               # o49   1=CN/3EN
 
-            time_standby='B',       # o52
-            time_discharge_h='B',   # o53
-            time_discharge_m='B',   # o55
+            brightness_display='B', # o50   [1-9]
+            brightness_standby='B', # o51   [1-9]
+            time_standby_enter='B', # o52   [10-60]
+            time_discharge_h='B',   # o53   [0-255]
+            time_discharge_m='B',   # o54   [0-255]
 
             tail6666='7s',          # o55..o61 — постоянный
             stop='2s',              # o62..o63 b'\xEE\xFF'
@@ -516,7 +529,7 @@ class Test1_Dl24Hid:
         PASSED
         """
         with AtorchDl24Hid() as dev:
-            # assert dev.query_meas()
+            assert dev.query_meas()
             assert dev.query_setts()
 
 
