@@ -46,6 +46,10 @@ class BytePkgLayout:
             Exception(f"initParams type! {source=}")
 
         defaults = dict.fromkeys(self.names_fmt, 0)
+        for name, fmt in self.names_fmt.items():
+            if fmt.endswith('s'):
+                defaults[name] = b''
+
         defaults.update(source_dict)
         self._defaults = defaults
 
@@ -145,6 +149,7 @@ class Test0_BytePckgLayout():
         (dict(n1='B'), dict(n1=1), None),
         (dict(n1='s'), dict(n1=b"\x00"), None),     # здесь чистый raw! поэтому нет ошибки!!!
         (dict(n1='s'), dict(n1=b"\x00\x00"), None), # валидация проходит потому что обрезается значение!
+        (dict(n1='s'), dict(n1=0), Exception),
 
     ])
     def test_0__init(self, names_fmt, defaults, init_exception):
