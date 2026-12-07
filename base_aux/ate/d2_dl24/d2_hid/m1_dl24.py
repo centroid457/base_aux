@@ -1,8 +1,6 @@
 from typing import *
-from types import SimpleNamespace
 import pytest
 
-import struct
 import time
 import hid
 

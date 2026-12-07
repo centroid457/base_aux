@@ -20,16 +20,36 @@ class BytePkgLayout:
     _bigendian: bool = True
 
     # ------------------------------------------------------------------------------------------------------------------
-    def __init__(self, names_fmt: dict[str, str], defaults: dict = None, bigendian: bool | None = None):
+    def __init__(self, names_fmt: dict[str, str], defaults: dict | bytes = None, bigendian: bool | None = None):
         self.names_fmt = names_fmt
-        self._defaults = defaults
 
+        # NOTE: place before _defaults!!!
         if bigendian is not None:
             self._bigendian = bigendian
 
-        self._validate_inits()
-        self._defaults_normolize()
+        self._defaults_normalise(defaults)
 
+        # FINALISE!
+        self._validate_inits()
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def _defaults_normalise(self, source: dict | bytes = None) -> None | NoReturn:
+        source_dict = None
+        if source is None:
+            source_dict = dict()
+        elif isinstance(source, dict):
+            source_dict = source
+        elif isinstance(source, bytes):
+            values = struct.unpack(self._fmt, source)
+            source_dict = dict(zip(self.names_fmt, values))
+        else:
+            Exception(f"initParsms type! {source=}")
+
+        defaults = dict.fromkeys(self.names_fmt, 0)
+        defaults.update(source_dict)
+        self._defaults = defaults
+
+    # ------------------------------------------------------------------------------------------------------------------
     @property
     def _fmt(self) -> str:
         result = ">" if self._bigendian else "<"
@@ -66,15 +86,14 @@ class BytePkgLayout:
 
         # 2=DEFAULTS
         self._validate_or_raise__names_with_original(self._defaults)
+        self._validate_or_raise__values_with_fmt(self._defaults)
 
     def _validate_or_raise__names_with_original(self, names: Iterable[str]) -> None | NoReturn:
         if not set(self.names_fmt).issuperset(set(names)):
             raise Exception(f"{self.names_fmt=} not upperset {names=}")
 
-    def _defaults_normolize(self) -> None | NoReturn:
-        defaults_fmt = dict.fromkeys(self.names_fmt, 0)
-        defaults_fmt.update(self._defaults)
-        self._defaults = defaults_fmt
+    def _validate_or_raise__values_with_fmt(self, source: dict[str, Any]) -> None | NoReturn:
+        struct.pack(self._fmt, *source.values())
 
     # ------------------------------------------------------------------------------------------------------------------
     def build(self, **kwargs) -> bytes | NoReturn:
@@ -105,25 +124,30 @@ class Test0_BytePckgLayout():
         (">4h", 4),
         (">2s3xI", 2),  # (2s - одно, 3x пропускаем, I - одно)
     ])
-    def test__0_count_unpack_fields(self, fmt, expected):
+    def test_00__count_unpack_fields(self, fmt, expected):
         Lambda(BytePkgLayout.count_unpack_fields, fmt).check_expected__assert(expected)
 
-    @pytest.mark.parametrize("names_fmt, defaults, init_exception, values, expected", [
-        (dict(n1='B'), dict(), None, dict(), b'\x00'),
-        (dict(n1='B'), dict(), None, dict(n1=1), b'\x01'),
-        (dict(n1='B'), dict(n1=1), None, dict(), b'\x01'),
-        (dict(n1='B'), dict(n1=1), None, dict(n1=2), b'\x02'),
-        (dict(n1='B'), dict(n1=1), None, dict(n1111=2), Exception),
+    @pytest.mark.parametrize("names_fmt, defaults, init_exception", [
+        (dict(n1='B'), dict(n1=1), None),
+        (dict(n1='B', n2='B'), dict(n2=1), None),
 
         # raises
-        (dict(n1='B'), dict(n111=1), Exception, dict(), b'\x00'),
+        (dict(n1='B'), dict(n1=1000), Exception),
+        (dict(n1='B'), dict(n111=1), Exception),
     ])
-    def test_1__init__and_pack(self, names_fmt, defaults, init_exception, values, expected):
+    def test_0__init(self, names_fmt, defaults, init_exception):
         if init_exception is not None:
             with pytest.raises(init_exception):
                 obj = BytePkgLayout(names_fmt, defaults)
-            return
 
+    @pytest.mark.parametrize("names_fmt, defaults, values, expected", [
+        (dict(n1='B'), dict(), dict(), b'\x00'),
+        (dict(n1='B'), dict(), dict(n1=1), b'\x01'),
+        (dict(n1='B'), dict(n1=1), dict(), b'\x01'),
+        (dict(n1='B'), dict(n1=1), dict(n1=2), b'\x02'),
+        (dict(n1='B'), dict(n1=1), dict(n1111=2), Exception),
+    ])
+    def test_1__init__and_pack(self, names_fmt, defaults, values, expected):
         obj = BytePkgLayout(names_fmt, defaults)
         Lambda(obj.build, **values).check_expected__assert(expected)
 
