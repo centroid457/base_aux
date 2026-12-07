@@ -109,7 +109,8 @@ Bluetooth
             cmd=0,
             arg=0,
             stop=b'\xEE\xFF',
-        ))
+        ),
+        bigendian=False)   # little-endian!
 
     layout_response__meas = BytePkgLayout(
         dict(
