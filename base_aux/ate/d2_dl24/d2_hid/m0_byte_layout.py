@@ -16,34 +16,34 @@ from base_aux.base_lambdas.m1_lambda import *
 class BytePkgLayout:
     # todo: add CRC??? as in BytePackageLayout from base_aux.dytes!
     names_fmt: dict[str, str]
-    _defaults: dict[str, Any | bytes | None]  # todo add direct bytes!
+    _defaults: dict[str, Any | bytes | None]
     _bigendian: bool = True
 
     # ------------------------------------------------------------------------------------------------------------------
-    def __init__(self, names_fmt: dict[str, str], defaults: dict | bytes = None, bigendian: bool | None = None):
+    def __init__(self, names_fmt: dict[str, str], defaults: dict | bytes = None, bigendian: bool | None = None) -> None | NoReturn:
         self.names_fmt = names_fmt
 
         # NOTE: place before _defaults!!!
         if bigendian is not None:
             self._bigendian = bigendian
 
-        self._defaults_normalise(defaults)
+        self._init_defaults(defaults)
 
         # FINALISE!
         self._validate_inits()
 
     # ------------------------------------------------------------------------------------------------------------------
-    def _defaults_normalise(self, source: dict | bytes = None) -> None | NoReturn:
+    def _init_defaults(self, source: dict | bytes | bytearray = None) -> None | NoReturn:
         source_dict = None
         if source is None:
             source_dict = dict()
         elif isinstance(source, dict):
             source_dict = source
-        elif isinstance(source, bytes):
-            values = struct.unpack(self._fmt, source)
+        elif isinstance(source, (bytes, bytearray)):
+            values = struct.unpack(self._fmt, bytes(source))
             source_dict = dict(zip(self.names_fmt, values))
         else:
-            Exception(f"initParsms type! {source=}")
+            Exception(f"initParams type! {source=}")
 
         defaults = dict.fromkeys(self.names_fmt, 0)
         defaults.update(source_dict)
@@ -104,10 +104,10 @@ class BytePkgLayout:
         return struct.pack(self._fmt, *defaults_copy.values())
 
     # ------------------------------------------------------------------------------------------------------------------
-    def parse__to_tuple(self, source: bytes) -> tuple[int | float | Any] | NoReturn:
+    def parse__to_tuple(self, source: bytes) -> tuple[int | float | bytes | Any] | NoReturn:
         return struct.unpack(self._fmt, source)
 
-    def parse__to_dict(self, source: bytes) -> dict[str, int | float | Any] | NoReturn:
+    def parse__to_dict(self, source: bytes) -> dict[str, int | float | bytes | Any] | NoReturn:
         values = self.parse__to_tuple(source)
         return dict(zip(self.names_fmt, values))
 
@@ -127,6 +127,7 @@ class Test0_BytePckgLayout():
     def test_00__count_unpack_fields(self, fmt, expected):
         Lambda(BytePkgLayout.count_unpack_fields, fmt).check_expected__assert(expected)
 
+    # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize("names_fmt, defaults, init_exception", [
         (dict(n1='B'), None, None),
         (dict(n1='B'), dict(n1=1), None),
@@ -149,6 +150,7 @@ class Test0_BytePckgLayout():
     def test_0__init(self, names_fmt, defaults, init_exception):
         Lambda(BytePkgLayout, names_fmt, defaults).check_expected__assert(BytePkgLayout if init_exception is None else init_exception)
 
+    # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize("names_fmt, defaults, values, expected", [
         # len1
         (dict(n1='B'), dict(), dict(), b'\x00'),
@@ -173,6 +175,7 @@ class Test0_BytePckgLayout():
         obj = BytePkgLayout(names_fmt, defaults)
         Lambda(obj.build, **values).check_expected__assert(expected)
 
+    # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize("names_fmt, defaults, source, expected", [
         (dict(n1='B'), dict(), b'\x00', dict(n1=0)),
         (dict(n1='B'), dict(), b'\x01', dict(n1=1)),
