@@ -83,8 +83,7 @@ class AtorchDl24Hid:
 
             time.sleep(_retry_timeout)
 
-    # ------------------------------------------------------------------------------------------------------------------
-    def send__cmd_arg(self, cmd: int, arg: int | float | bytes | Any | None = None, use_query: bool = None, **kwargs) -> None | bytes:
+    def _send__cmd_arg(self, cmd: int, arg: int | float | bytes | Any | None = None, use_query: bool = None, **kwargs) -> None | bytes:
         response = Layouts_Dl24Hid.request.build(cmd=cmd, arg=arg)
         if use_query:
             return self._query(response, **kwargs)
@@ -120,25 +119,25 @@ class AtorchDl24Hid:
         return result
 
     def set_target(self, value: float) -> None:
-        self.send__cmd_arg(cmd=CmdsInts_Dl24Hid.setTarget, arg=value)
+        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.setTarget, arg=value)
 
     def set_on(self) -> None:
-        self.send__cmd_arg(cmd=CmdsInts_Dl24Hid.setOnOff, arg=1)
+        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.setOnOff, arg=1)
 
     def set_off(self) -> None:
-        self.send__cmd_arg(cmd=CmdsInts_Dl24Hid.setOnOff, arg=0)
+        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.setOnOff, arg=0)
 
     def set_modeCC(self) -> None:
-        self.send__cmd_arg(cmd=CmdsInts_Dl24Hid.activateCC)
+        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.activateCC)
 
     def set_modeCV(self) -> None:
-        self.send__cmd_arg(cmd=CmdsInts_Dl24Hid.activateCV)
+        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.activateCV)
 
     def set_modeCR(self) -> None:
-        self.send__cmd_arg(cmd=CmdsInts_Dl24Hid.activateCR)
+        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.activateCR)
 
     def set_modeCP(self) -> None:
-        self.send__cmd_arg(cmd=CmdsInts_Dl24Hid.activateCP)
+        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.activateCP)
 
 
 # ======================================================================================================================
