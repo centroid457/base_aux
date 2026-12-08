@@ -92,10 +92,21 @@ class AtorchDl24Hid:
             self._write(response, **kwargs)
 
     # ------------------------------------------------------------------------------------------------------------------
-    def get_meas(self) -> dict:
+    def get_meas(self) -> dict | NoReturn:
         cmd, layout = CmdsSchema_Dl24Hid.getMeas
-        response = self._send__cmd_arg(cmd=cmd, layout=layout, use_query=True)
-        result = Layouts_Dl24Hid.response__meas.parse__to_dict(response)
+
+        while True:
+            response = self._send__cmd_arg(cmd=cmd, layout=layout, use_query=True)
+            if not response:
+                raise Exception(f"cant read response!")
+            result = Layouts_Dl24Hid.response__meas.parse__to_dict(response)
+
+            if result.get("cmd") != cmd:
+                print(f"INCORRECT answer wait {cmd=}")
+                continue
+            else:
+                break
+
         for name, value in result.items():
             if isinstance(value, bytes):
                 value = f"hex'{value.hex(':')}'"
@@ -109,12 +120,17 @@ class AtorchDl24Hid:
     def get_setts(self) -> dict:
         cmd, layout = CmdsSchema_Dl24Hid.getSetts
 
-        result = dict()
-        tail66x7 = None
-        while tail66x7 != b'\x66\x66\x66\x66\x66\x66\x66':
+        while True:
             response = self._send__cmd_arg(cmd=cmd, layout=layout, use_query=True)
+            if not response:
+                raise Exception(f"cant read response!")
             result = Layouts_Dl24Hid.response__settings.parse__to_dict(response)
-            tail66x7 = result['tail66x7']
+
+            if result.get("cmd") != cmd:
+                print(f"INCORRECT answer wait {cmd=}")
+                continue
+            else:
+                break
 
         for name, value in result.items():
             if isinstance(value, bytes):
