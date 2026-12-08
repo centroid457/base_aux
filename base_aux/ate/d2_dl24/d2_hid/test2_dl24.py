@@ -122,5 +122,37 @@ class Test1_Dl24Hid:
                 time.sleep(1)
                 assert dev.get_setts()
 
+    def test4__lang(self):
+        with AtorchDl24Hid() as dev:
+            for value in [1, 2, 3, 4]:
+                time.sleep(1)
+                dev.set__lang(value)
+                time.sleep(1)
+                assert dev.get_setts()
+
+    def test4__bright_dislay(self):
+        with AtorchDl24Hid() as dev:
+            for value in [1, 3, 6, 9]:
+                time.sleep(1)
+                dev.set__bright_display(value)
+                time.sleep(1)
+                assert dev.get_setts()
+
+    def test4__bright_standby(self):
+        with AtorchDl24Hid() as dev:
+            for value in [1, 3, 6, 9]:
+                time.sleep(1)
+                dev.set__bright_standby(value)
+                time.sleep(1)
+                assert dev.get_setts()
+
+    def test4__time_standby_enter(self):
+        with AtorchDl24Hid() as dev:
+            for value in [10, 60, 100]:
+                time.sleep(1)
+                dev.set__time_standby_enter(value)
+                time.sleep(1)
+                assert dev.get_setts()
+
 
 # ======================================================================================================================

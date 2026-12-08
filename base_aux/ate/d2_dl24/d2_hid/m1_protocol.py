@@ -125,28 +125,34 @@ class CmdsSchema_Dl24Hid:
     NOTE
     многим значениям ТРЕБУЕТСЯ ВРЕМЯ НА УСТАНОВКУ!!!
     """
-    getSetts = (0x03, Layouts_Dl24Hid.request_int8)
-    getMeas = (0x05, Layouts_Dl24Hid.request_int8)
+    getSetts =      (0x03, Layouts_Dl24Hid.request_int8)
+    getMeas =       (0x05, Layouts_Dl24Hid.request_int8)
 
-    setLang = (0x20, Layouts_Dl24Hid.request_int8)
-    setTarget = (0x21, Layouts_Dl24Hid.request_float64)
-    setOnOff = (0x25, Layouts_Dl24Hid.request_int8)
+    setLang =       (0x20, Layouts_Dl24Hid.request_int8)
+    setTarget =     (0x21, Layouts_Dl24Hid.request_float64)
+    setBrDisplay =  (0x22, Layouts_Dl24Hid.request_int8)
+    setBrStadby =   (0x23, Layouts_Dl24Hid.request_int8)
+    setTimeStadbyEnter = (0x24, Layouts_Dl24Hid.request_int8)
+    setOnOff =      (0x25, Layouts_Dl24Hid.request_int8)
 
-    setUvp = (0x29, Layouts_Dl24Hid.request_float64)
-    # setOvp = (0x2A, Layouts_Dl24Hid.request_float64)    # нельзя изменить!!!
-    # setUcp = (0x2B, Layouts_Dl24Hid.request_float64)    # нельзя изменить!!!
-    setOcp = (0x2C, Layouts_Dl24Hid.request_float64)
-    setOpp = (0x2D, Layouts_Dl24Hid.request_float64)
-    setOtpExt = (0x2E, Layouts_Dl24Hid.request_float64)
-    setOtpMos = (0x2F, Layouts_Dl24Hid.request_float64)
+    setUvp =        (0x29, Layouts_Dl24Hid.request_float64)
+    # setOvp =      (0x2A, Layouts_Dl24Hid.request_float64)    # нельзя изменить!!!
+    # setUcp =      (0x2B, Layouts_Dl24Hid.request_float64)    # нельзя изменить!!!
+    setOcp =        (0x2C, Layouts_Dl24Hid.request_float64)
+    setOpp =        (0x2D, Layouts_Dl24Hid.request_float64)
+    setOtpExt =     (0x2E, Layouts_Dl24Hid.request_float64)
+    setOtpMos =     (0x2F, Layouts_Dl24Hid.request_float64)
 
-    setTimeDischargeH = (0x31, Layouts_Dl24Hid.request_int8)
-    setTimeDischargeM = (0x31, Layouts_Dl24Hid.request_int8)
+    setTimeDischH = (0x31, Layouts_Dl24Hid.request_int8)
+    setTimeDischM = (0x31, Layouts_Dl24Hid.request_int8)
 
-    activateCC = (0x47, Layouts_Dl24Hid.request_int8)
-    activateCV = (0x48, Layouts_Dl24Hid.request_int8)
-    activateCR = (0x49, Layouts_Dl24Hid.request_int8)
-    activateCP = (0x4A, Layouts_Dl24Hid.request_int8)
+    restoreSetts =  (0x33, Layouts_Dl24Hid.request_int8)
+    clearData =     (0x34, Layouts_Dl24Hid.request_int8)
+
+    activateCC =    (0x47, Layouts_Dl24Hid.request_int8)
+    activateCV =    (0x48, Layouts_Dl24Hid.request_int8)
+    activateCR =    (0x49, Layouts_Dl24Hid.request_int8)
+    activateCP =    (0x4A, Layouts_Dl24Hid.request_int8)
 
 
 # ======================================================================================================================
