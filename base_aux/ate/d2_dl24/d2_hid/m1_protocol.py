@@ -3,85 +3,6 @@ from base_aux.ate.d2_dl24.d2_hid.m0_byte_layout import *
 
 # ======================================================================================================================
 class Layouts_Dl24Hid:
-    """
-    ПРОТОКОЛ реверс инжиниринга
-    https://www.eevblog.com/forum/projects/reverse-engineering-the-atorch-dl24-(newer-usb-variant)-protocol-and-board-notes/msg6295226/?topicseen#msg6295226#1
-
-    WEB версия программы - просто открой страницу этого сервера и управляй своим устройством
-    https://crimson-grass-5279.binman-cloudflare.workers.dev/dl24
-
-==========================================================================================
-LAYOUTS (zero-padded to 64)
-    REQUEST: <id> 55 05 <reg> <cmd> <args…> EE FF
-    RESPONSE:<id> AA 05 <reg> <cmd> <payload…> EE FF
-
-------------------------------------------------------------------------------------------
-ID=00  - ВСЕГДА ОБЯЗАТЕЛЬНО!!! и=00 возможно можно любой НО без него не работает!!!
-------------------------------------------------------------------------------------------
-REG=01 - всегда 01!!!! этого достаточно! но поведение непонятно при отправке других значений!!!
-------------------------------------------------------------------------------------------
-ARGS=может быть пропущен! контрольная сумма и длина не проверяется!
-------------------------------------------------------------------------------------------
-CMD=
-    1=SET VALUE
-    0x21 set setpoint/TARGET (BE float, unit follows mode), установка значения
-    0x29 (discharge cutoff V),
-    защита
-    0x2C (over-current), OCP
-    0x2D (over-power), OPP
-    0x2E (over-temp ext),Запись OTP внешнего датчика
-    0x2F (over-temp MOS).Запись OTP MOS
-
-    2=SET MODE
-    0x25 load on/off (01/00),
-
-    3=MODE BY CMD
-    0x47/48/49/4A = set mode CC/CV/CR/CP mode,
-
-    4=SMTH ELSE
-    0x45 back,
-    0x46 settings, plus the settings writers
-
-    5=TELEMETRY
-    0x03 = request settings/limits
-    0x05 = request live measurements
-
-------------------------------------------------------------------------------------------
-RESPONSES
-There are two telemetry blocks with different encodings:
-    0x03 = settings/limits, fields are big-endian floats (setpoints, OCP/OPP/OTP limits, etc.)
-    0x05 = live measurements, fields are little-endian integers (the actual V/I/W/temps/accumulators) = 4bytesLE
-
-cmd0x05=RESPONSE MEASUREMENTS
-live fields (all ÷1000 unless noted):
-    field	    offset	scaling
-    voltage	    o8	    ÷1000 (V)
-    current	    o12	    ÷1000 (A)
-    power	    o16	    ÷1000 (W)
-    resist(V/I)	o20	    мОм (mΩ); 9999991 = no load
-    energy	    o24	    ÷1000 (Wh)
-    capacity	o28	    ÷1000 (mAh)
-    extProbe temp o36	÷1000 (°C)
-    MOS temp	o40	    ÷1000 (°C)
-    fan RPM	    o44	    ÷1000
-    ext-probe present flag	tail byte 60	0x20 = absent ("Wait.."), 0x00 = present
-
-
-==========================================================================================
-A few quirks worth knowing:
-    1. The CV "battery mode" safety warning cannot be cleared over USB — the vendor app sends nothing when you bypass it; it's device-local only.
-    2. The "Mini discharge Amp" setting (menu 17) accepts a USB write but the firmware silently ignores it — settable on the front panel only.
-    3. Battery internal resistance shows on the LCD but isn't in the protocol (the PC app doesn't show it either) — appears to be a local estimate.
-
-Bluetooth
-    The new protocol is USB-only.
-    Over BLE, the device exposes the channels but they only echo;
-    real telemetry comes as the legacy FF 55 format on characteristic ffe1 (service ffe0), free-streaming.
-    So BLE works with the existing Atorch tools but gives a reduced dataset
-    (V/I + a temperature, no fan RPM / probe flag / split accumulators).
-    Voltage = bytes[4:7]÷10, current = bytes[7:10]÷1000, confirmed.
-    """
-    # NEW_STYLE -----------------------------
     request = BytePkgLayout(
         dict(
             id='B',
@@ -100,108 +21,32 @@ Bluetooth
 
     response__meas = BytePkgLayout(
         dict(
-            # _write TRY [00:55:05:01:05:00:00:00:00:EE:FF]
-            # _write OK result=65
-            # _read TRY length=64/timeout=2000
+            start='2s',             # o0    [b'\xAA\x05']
+            reg='B',                # o2    [1]
+            cmd='B',                # o3    [0x05]
+            _pad='I',               # o4    [0]всегда
 
-            # OFF
-            # _read [AA:05:01:05:00:00:00:00:7D:14:00:00:00:00:00:00:00:00:00:00:77:96:98:00:1F:43:06:00:9C:E3:46:01:18:79:00:00:A6:C0:00:00:E1:75:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
-            # ON
-            # _read [AA:05:01:05:00:00:00:00:E6:13:00:00:E7:03:00:00:E6:13:00:00:E6:13:00:00:28:43:06:00:F8:EA:46:01:00:7D:00:00:A2:C0:00:00:E1:75:00:00:C0:27:09:00:00:00:00:00:01:00:00:00:00:00:00:00:A0:00:EE:FF]
+            voltage_mV='I',         # o8    ÷1000 -> V  [0...5245...] отображается 5,245V
+            current_mA='I',         # o12   ÷1000 -> A  [0...999...] отображается 0,999A
+            power_mW='I',           # o16   ÷1000 -> W  [0...5094...] отображается 5,09W
+            resistance_mOhm='I',    # o20   [OFF=9999991 отобр 9999.99ohm, ON=5094 отобр 5.09ohm] (просто формула R=V/I)
 
-            # 	start:b'\xaa\x05'
-            # 	reg:1
-            # 	cmd:5
-            # 	_pad:0                  +всегда 0
-            # 	voltage_mV:5245         +отображается 5,245v
-            # 	current_mA:999          +отображается 0.999A
-            # 	power_mW:5094           +отображается 5.09w
-            # 	resistance_mOhm:9999991 +отображается 9999.99ohm OFF
-            # 	resistance_mOhm:5094    +отображается 5.09ohm   ON
-            # 	energy_mWh:410399       +отображается ENE 410.399Wh
-            # 	capacity_mmAh:21423004  +отображается 214230mAh (004 даже не отображается!)
-            # 	temp_cpu_mC:31000       +только PC! и только целые числа!!! 29,0С 30,0С 31,0С 32,0С
-            # 	temp_ext_mC:49318       *вероятно OverHi
-            # 	temp_mos_mC:30177       +отображается 030,1C
-            # 	fan_mRPM:600000         +вообще не отображается!!! но в PC 600RPM
-            # 	unk48:0                 +всегда 0
-            # 	stateON:0               +ВЕРОЯТНО РЕЖИМ ON/OFF!!!
-            # 	unk56:0                 +всегда 0
-            # 	unk60:32                ***это точно не PROBE_FLAG!!! меняется в зависимости от ON/OFF
-            #                   скорее всего это битовое поле!!! НО не меняется от CC/CV/CR/
-            # 	_tail:0                 +всегда 0
-            # 	stop:b'\xee\xff'
+            energy_mWh='I',         # o24   ÷1000 -> Wh [410399 +отобр ENE 410.399Wh]
+            capacity_mmAh='I',      # o28   ÷1000^2 -> mAh  [21423004  +отобр 214230mAh (004 даже не отображается!)]
 
-            # modeCC OFF
-            #   start:[aa:05]
-            # 	reg:[1]
-            # 	cmd:[5]
-            # 	_pad:[0]
-            # 	voltage_mV:[5241]
-            # 	current_mA:[0]
-            # 	power_mW:[0]
-            # 	resistance_mOhm:[9999991]
-            # 	energy_mWh:[410915]
-            # 	capacity_mmAh:[21525020]
-            # 	temp_cpu_mC:[28000]
-            # 	temp_ext_mC:[49307]
-            # 	temp_mos_mC:[30446]
-            # 	fan_mRPM:[0]
-            # 	unk48:[0]
-            # 	stateON:[0]
-            # 	unk56:[0]
-            # 	unk60:[20]      0010 0000
-            # 	_tail:[0]
-            # 	stop:[ee:ff]
+            temp_cpu_mC='I',        # o32
+            temp_ext_mC='I',        # o36   ÷1000 -> °C (внешний щуп)
+            temp_mos_mC='I',        # o40   ÷1000 -> °C (MOS)
 
-            # modeCC ON
-            #   start:[aa:05]
-            # 	reg:[1]
-            # 	cmd:[5]
-            # 	_pad:[0]
-            # 	voltage_mV:[5085]
-            # 	current_mA:[999]
-            # 	power_mW:[5086]
-            # 	resistance_mOhm:[5087]
-            # 	energy_mWh:[410943]
-            # 	capacity_mmAh:[21530520]
-            # 	temp_cpu_mC:[31000]
-            # 	temp_ext_mC:[49304]
-            # 	temp_mos_mC:[31256]
-            # 	fan_mRPM:[660000]
-            # 	unk48:[0]
-            # 	stateON:[1]
-            # 	unk56:[0]
-            # 	unk60:[a0]      1010 0000
-            # 	_tail:[0]
-            # 	stop:[ee:ff]
+            fan_mRPM='I',           # o44
 
-            # _read [AA:05:01:05:00:00:00:00:80:14:00:00:00:00:00:00:00:00:00:00:77:96:98:00:3B:46:06:00:8C:49:49:01:60:6D:00:00:9D:C0:00:00:E1:75:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
+            unk48='I',              # o48   [0]всегда
+            onoff='I',              # o52   [0=OFF, 1=ON]
+            unk56='I',              # o56   [0]всегда
 
-            start='2s',           # o0..o1   b'\xAA\x05'
-            reg='B',              # o2       1
-            cmd='B',              # o3       0x05
-            _pad='I',             # o4..o7   всегда 0
-
-            voltage_mV='I',       # o8       LE, ÷1000 -> V
-            current_mA='I',       # o12      LE, ÷1000 -> A
-            power_mW='I',         # o16      LE, ÷1000 -> W
-            resistance_mOhm='I',  # o20      LE, mΩ; 9999991 = no load
-            energy_mWh='I',       # o24      LE, ÷1000 -> Wh
-            capacity_mmAh='I',    # o28      LE, ÷1000^2 -> mAh
-
-            temp_cpu_mC='I',            # o32
-            temp_ext_mC='I',      # o36      LE, ÷1000 -> °C (внешний щуп)
-            temp_mos_mC='I',      # o40      LE, ÷1000 -> °C (MOS)
-            fan_mRPM='I',         # o44      LE (в дампе 0; деление уточнить)
-
-            unk48='I',            # o48
-            stateON='I',          # o52
-            unk56='I',            # o56
-
-            unk60='s',            # o60      0x20 = щуп отсутствует, 0x00 = есть - ВРАНЬЕ!!! это не оно!!!
-            _tail='B',            # o61
-            stop='2s',            # o62..o63 b'\xEE\xFF'
+            unk60='s',              # o60   [OFF=0x20=0b00100000, ON=0xA0=10100000 /реально!] PROBE_FLAG 0x20=щуп отсутствует/0x00=щуп есть ---> ВРАНЬЕ!!! это не оно!!!
+            _tail='B',              # o61   [0]всегда
+            stop='2s',              # o62   b'\xEE\xFF'
         ), dict(
             start=b'\xAA\x05',
             reg=1,
@@ -215,119 +60,36 @@ Bluetooth
 
     response__settings = BytePkgLayout(
         dict(
-            # _read [AA:05:01:03:3F:80:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:40:40:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:02:66:66:66:66:66:66:66:EE:FF]
-            # 		start:[aa:05]
-            # 	reg:[1]
-            # 	cmd:[3]
-            # 	target:[1.0]
-            # 	NOcutoff_voltage:[1.0]
-            # 	ocp:[0.9940667152404785]
-            # 	opp:[0.9758670926094055]
-            # 	cutoff_voltage:[13.0]
-            # 	otp_mos:[36.0]
-            # 	unk28:[0.05000000074505806]
-            # 	unk32:[25.0]
-            # 	unk36:[185.0]
-            # 	unk40:[75.0]
-            # 	unk44:[100.0]
-            # 	unk_tail:[00:03:09:03:3c:01:02:66:66:66:66:66:66:66]
-            # 	stop:[ee:ff]
+            start='2s',             # o0    b'\xAA\x05'
+            reg='B',                # o2    1
+            cmd='B',                # o3    0x03
 
-            # time discharge=00 02
-            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:02:66:66:66:66:66:66:66:EE:FF]
-            # 	start:[aa:05]
-            # 	reg:[1]
-            # 	cmd:[3]
-            # 	target:[2.0]
-            # 	NOcutoff_voltage:[1.0]
-            # 	ocp:[0.9940667152404785]
-            # 	opp:[0.9758670926094055]
-            # 	cutoff_voltage:[13.0]
-            # 	otp_mos:[36.0]
-            # 	unk28:[0.05000000074505806]
-            # 	unk32:[25.0]
-            # 	unk36:[185.0]
-            # 	unk40:[75.0]
-            # 	unk44:[100.0]
-            # 	unk_tail:[00:03:09:03:3c:00:02:66:66:66:66:66:66:66]
-            # 	stop:[ee:ff]
-
-            # standby_brightness=1 [1-9]
-            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:01:0B:00:01:66:66:66:66:66:66:66:EE:FF]
-            # standby_brightness=2                                                                                                                                            --
-            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:02:0B:00:01:66:66:66:66:66:66:66:EE:FF]
-
-            # time_standby=11 [10-60]
-            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:01:0B:00:01:66:66:66:66:66:66:66:EE:FF]
-            # time_standby=10                                                                                                                                                    --
-            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:02:0A:00:01:66:66:66:66:66:66:66:EE:FF]
-
-            # time_discharge=00 01 [0-255][0-255]
-            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:01:66:66:66:66:66:66:66:EE:FF]
-            # time discharge=00 100                                                                                                                                                 -----
-            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:64:66:66:66:66:66:66:66:EE:FF]
-            # time discharge=01 00
-            # 256 00 -> FF 00
-            # 255 00 -> 00 00
-
-            # lang=1/3=CN/EN    0=CN-A 1=CN-B (оба варианта дают 1!!!) 3=EN-A 3=EN-B (оба дают 3!!!)
-            # _read [AA:05:01:03:40:00:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:41:50:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:01:0A:00:01:66:66:66:66:66:66:66:EE:FF]
-
-            ## ЕСЛИ TAIL6666 - НЕ такой - ТО ЭТО ЛОЖНЫЙ НЕКОРРЕКТНЫЙ ПАКЕТ!!!
-            # _read [AA:05:01:05:00:00:00:00:7B:14:00:00:00:00:00:00:00:00:00:00:E0:13:00:00:E6:46:06:00:38:CD:49:01:00:7D:00:00:9C:C0:00:00:F6:7C:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
-            # 	start:[aa:05]
-            # 	reg:[1]
-            # 	cmd:[5]
-            # 	target:[0.0]
-            # 	calibrate_temp_ext_C:[7.684599350631545e+35]
-            # 	calibrate_ref_V:[0.0]
-            # 	calibrate_ref_A:[0.0]
-            # 	cutoff_volt_down_V:[-4.236986529430163e+19]
-            # 	cutoff_volt_up_V:[-2.33784811018158e+23]
-            # 	cutoff_amp_c_A:[9.78875978034921e-05]
-            # 	full_amp_A:[1.1479437019748901e-38]
-            # 	opp_W:[-1.2705494208814505e-21]
-            # 	otp_ext_C:[-1.2777918050300552e+33]
-            # 	otp_mos_C:[0.0]
-            # 	modeCVRP:[0]
-            # 	lang:[0]
-            # 	brightness_display:[0]
-            # 	brightness_standby:[0]
-            # 	time_standby_enter:[0]
-            # 	time_discharge_h:[0]
-            # 	time_discharge_m:[0]
-            # 	tail6666:[00:00:00:00:00:20:00]
-            # 	stop:[ee:ff]
-
-            start='2s',             # o0..o1  b'\xAA\x05'
-            reg='B',                # o2      1
-            cmd='B',                # o3      0x03
-
-            target='f',             # o4      BE float, setpoint (UNIT FOLLOWS MODE) +изменяемое значение - зависит от РЕЖИМА!!!
+            target='f',             # o4    BE float, setpoint (UNIT FOLLOWS MODE) +изменяемое значение - зависит от РЕЖИМА!!!
 
             calibrate_temp_ext_C='f',   # o8
             calibrate_ref_V='f',        # o12
             calibrate_ref_A='f',        # o16
 
-            cutoff_volt_low_V='f',  # o20   # ОТКЛЮЧЕННИЕ OFF если снизится ниже!!! МОЖНО! изменить через PC!!!
-            ovp_V='f',              # o24 нельзя изменить через PC!!!
+            uvp_V='f',              # o20   nameSoft(D_CutOff Volt) [001.0]std  можноМенять
+            ovp_V='f',              # o24   nameSoft(C_CutOff Volt) [36.0]std   нельзяМенятьPC!!!
+            ucp_A='f',              # o28   nameSoft(C_CutOff Amp)  [00.05]std  нельзяМенятьPC!!!
+            ocp_A='f',              # o32   nameSoft(FULL,I)        [25.0]std   можноМенять
+            opp_W='f',              # o36   nameSoft(OverPower)     [185.0]std  можноМенять
+            otp_ext_C='f',          # o40   nameSoft(Over Ext.Temp) [75.0]std   можноМенять
+            otp_mos_C='f',          # o44   nameSoft(Over TempMOS)  [100.0]std  можноМенять
 
-            cutoff_amp_low_A='f',     # o28     нельзя изменить через PC!!!
-            ocp_A='f',              # o32     =25.0
-            opp_W='f',              # o36     =185.0
-            otp_ext_C='f',          # o40     =75.0
-            otp_mos_C='f',          # o44   =100.0
-            modeCVRP='B',           # o48   0=CC 1=CV 2=CR 3=CP
-            lang='B',               # o49   1=CN/3EN
+            modeCVRP='B',           # o48   [0=CC,1=CV,2=CR,3=CP]строго
+            lang='B',               # o49   [1=CN,3=EN]строго
 
-            brightness_display='B', # o50   [1-9]
-            brightness_standby='B', # o51   [1-9]
-            time_standby_enter='B', # o52   [10-60]
-            time_discharge_h='B',   # o53   [0-255]
-            time_discharge_m='B',   # o54   [0-255]
+            brightness_display='B', # o50   [1-9]строго
+            brightness_standby='B', # o51   [1-9]строго
 
-            tail6666='7s',          # o55..o61 — постоянный
-            stop='2s',              # o62..o63 b'\xEE\xFF'
+            time_standby_enter='B', # o52   [10-60]строго
+            time_discharge_h='B',   # o53   [0-255]строго
+            time_discharge_m='B',   # o54   [0-255]строго
+
+            tail66x7='7s',          # o55   [66 66 66 66  66 66 66]строго
+            stop='2s',              # o62   b'\xEE\xFF'
         ), dict(
             start=b'\xAA\x05',
             reg=1,
