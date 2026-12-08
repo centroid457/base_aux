@@ -119,9 +119,7 @@ class AtorchDl24Hid:
             print(f"\t{name}:[{value}]")
         return result
 
-    def set_target(self, value: float) -> None:
-        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.setTarget, arg=value, layout=Layouts_Dl24Hid.request_float64)
-
+    # INTS/NONE
     def set_on(self) -> None:
         self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.setOnOff, arg=1)
 
@@ -139,6 +137,13 @@ class AtorchDl24Hid:
 
     def set_modeCP(self) -> None:
         self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.activateCP)
+
+    # FLOATS
+    def set_target(self, value: float) -> None:
+        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.setTarget, arg=value, layout=Layouts_Dl24Hid.request_float64)
+
+    def set_uvp(self, value: float) -> None:
+        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.setUvp, arg=value, layout=Layouts_Dl24Hid.request_float64)
 
 
 # ======================================================================================================================

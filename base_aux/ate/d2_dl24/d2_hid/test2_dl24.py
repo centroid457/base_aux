@@ -52,17 +52,34 @@ class Test1_Dl24Hid:
             # assert dev.send__cmd_arg(cmd=CmdsInts_Dl24Hid.getMeas, use_query=True)
             # assert dev.query_meas()
 
-    def test3__user_methods(self):
+    def test3__user_methods_1__on_off(self):
         with AtorchDl24Hid() as dev:
-            for _ in range(3):
+            for _ in range(2):
                 dev.set_on()
                 time.sleep(1)
                 dev.set_off()
                 time.sleep(1)
+            input(f"...")
 
+    def test3__user_methods_2__modes(self):
+        with AtorchDl24Hid() as dev:
+            dev.set_modeCC()
+            time.sleep(1)
+            dev.set_modeCV()
+            time.sleep(1)
+            dev.set_modeCR()
+            time.sleep(1)
+            dev.set_modeCP()
+
+            time.sleep(1)
+            dev.set_modeCC()
+
+    def test3__user_methods_3__floats(self):
+        with AtorchDl24Hid() as dev:
             for value in [1.1, 1.2, 1.3]:
                 time.sleep(1)
-                dev.set_target(value)
+                # dev.set_target(value)
+                dev.set_uvp(value)
 
 
 # ======================================================================================================================
