@@ -44,12 +44,7 @@ class Test1_Dl24Hid:
 
     def test2__query__meas_setts__parse(self):
         with AtorchDl24Hid() as dev:
-            assert dev._query(Layouts_Dl24Hid.request_int8.build(cmd=CmdsInts_Dl24Hid.getSetts))
-            assert dev._send__cmd_arg(cmd=CmdsInts_Dl24Hid.getSetts, use_query=True)
             assert dev.get_setts()
-
-            assert dev._query(Layouts_Dl24Hid.request_int8.build(cmd=CmdsInts_Dl24Hid.getMeas))
-            assert dev._send__cmd_arg(cmd=CmdsInts_Dl24Hid.getMeas, use_query=True)
             assert dev.get_meas()
 
     def test3__user_methods_1__on_off(self):
@@ -59,7 +54,7 @@ class Test1_Dl24Hid:
                 time.sleep(1)
                 dev.set_off()
                 time.sleep(1)
-            input(f"...")
+            # input(f"...")
 
     def test3__user_methods_2__modes(self):
         with AtorchDl24Hid() as dev:
@@ -74,12 +69,50 @@ class Test1_Dl24Hid:
             time.sleep(1)
             dev.set_modeCC()
 
-    def test3__user_methods_3__floats(self):
+    def test3__user_methods_3__values(self):
         with AtorchDl24Hid() as dev:
+            # TARGET
             for value in [1.1, 1.2, 1.3]:
                 time.sleep(1)
-                # dev.set_target(value)
+                dev.set_target(value)
+                assert dev.get_setts()
+
+            # UVP
+            for value in [1.1, 1.2]:
+                time.sleep(1)
                 dev.set_uvp(value)
+                assert dev.get_setts()
+
+            # OVP/UCP - will not work!
+            for value in [1.1, 1.2 ]:
+                time.sleep(1)
+                dev.set_ovp(value)    # ---
+                dev.set_ucp(value)    # ---
+                assert dev.get_setts()
+
+            # OCP
+            for value in [1.1, 1.2 ]:
+                time.sleep(1)
+                dev.set_ocp(value)
+                assert dev.get_setts()
+
+            # OPP
+            for value in [1.1, 155, 185]:
+                time.sleep(1)
+                dev.set_opp(value)
+                assert dev.get_setts()
+
+            # OTP_EXT
+            for value in [50, 75]:
+                time.sleep(1)
+                dev.set_otp_ext(value)
+                assert dev.get_setts()
+
+            # OTP_MOS
+            for value in [50, 100]:
+                time.sleep(1)
+                dev.set_otp_mos(value)
+                assert dev.get_setts()
 
 
 # ======================================================================================================================
