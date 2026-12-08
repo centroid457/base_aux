@@ -83,11 +83,17 @@ class BytePkgLayout:
 
         # 2=DEFAULTS
         self._validate_or_raise__names_with_original(self._defaults)
+        self._validate_or_raise__names_nt_appropriate()
         self._validate_or_raise__values_with_fmt(self._defaults)
 
     def _validate_or_raise__names_with_original(self, names: Iterable[str]) -> None | NoReturn:
         if not set(self.names_fmt).issuperset(set(names)):
             raise Exception(f"{self.names_fmt=} not upperset {names=}")
+
+    def _validate_or_raise__names_nt_appropriate(self) -> None | NoReturn:
+        for name in self.names_fmt:
+            if name.startswith("_"):
+                raise Exception(f"{name=} cant use in namedtuple! {self.names_fmt=}")
 
     def _validate_or_raise__values_with_fmt(self, source: dict[str, Any]) -> None | NoReturn:
         struct.pack(self._fmt, *source.values())

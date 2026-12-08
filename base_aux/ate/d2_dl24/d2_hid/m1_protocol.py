@@ -24,7 +24,7 @@ class Layouts_Dl24Hid:
             start='2s',             # o0    [b'\xAA\x05']
             reg='B',                # o2    [1]
             cmd='B',                # o3    [0x05]
-            _pad='I',               # o4    [0]всегда
+            pad0='I',               # o4    [0]всегда
 
             voltage_mV='I',         # o8    ÷1000 -> V  [0...5245...] отображается 5,245V
             current_mA='I',         # o12   ÷1000 -> A  [0...999...] отображается 0,999A
@@ -45,15 +45,15 @@ class Layouts_Dl24Hid:
             unk56='I',              # o56   [0]всегда
 
             unk60='s',              # o60   [OFF=0x20=0b00100000, ON=0xA0=10100000 /реально!] PROBE_FLAG 0x20=щуп отсутствует/0x00=щуп есть ---> ВРАНЬЕ!!! это не оно!!!
-            _tail='B',              # o61   [0]всегда
+            tail0='B',              # o61   [0]всегда
             stop='2s',              # o62   b'\xEE\xFF'
         ), dict(
             start=b'\xAA\x05',
             reg=1,
             cmd=0x05,
-            _pad=0,
+            pad0=0,
             # ...
-            _tail=0,
+            tail0=0,
             stop=b'\xEE\xFF',
         ),
         bigendian=False)   # measurements — little-endian!

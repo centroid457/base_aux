@@ -88,8 +88,12 @@ class AtorchDl24Hid:
         result = Layouts_Dl24Hid.response__meas.parse__to_dict(response)
         for name, value in result.items():
             if isinstance(value, bytes):
-                value = value.hex(':')
+                value = f"hex'{value.hex(':')}'"
             print(f"\t{name}:[{value}]")
+
+        # result = Layouts_Dl24Hid.response__meas.parse__to_namedtuple(response)
+        # print(f"{result=}")
+
         return result
 
     def query_setts(self) -> dict:
@@ -97,7 +101,7 @@ class AtorchDl24Hid:
         result = Layouts_Dl24Hid.response__settings.parse__to_dict(response)
         for name, value in result.items():
             if isinstance(value, bytes):
-                value = value.hex(':')
+                value = f"hex'{value.hex(':')}'"
             print(f"\t{name}:[{value}]")
         return result
 
