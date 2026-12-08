@@ -10,6 +10,9 @@ class Layouts_Dl24Hid:
             reg='B',
             cmd='B',
             arg='B',
+            pad='B',
+            pad2='B',
+            arg2='B',
             stop='2s',
         ), dict(
             id=0,
@@ -125,6 +128,7 @@ class CmdsSchema_Dl24Hid:
     getSetts = (0x03, Layouts_Dl24Hid.request_int8)
     getMeas = (0x05, Layouts_Dl24Hid.request_int8)
 
+    setLang = (0x20, Layouts_Dl24Hid.request_int8)
     setTarget = (0x21, Layouts_Dl24Hid.request_float64)
     setOnOff = (0x25, Layouts_Dl24Hid.request_int8)
 
@@ -135,6 +139,9 @@ class CmdsSchema_Dl24Hid:
     setOpp = (0x2D, Layouts_Dl24Hid.request_float64)
     setOtpExt = (0x2E, Layouts_Dl24Hid.request_float64)
     setOtpMos = (0x2F, Layouts_Dl24Hid.request_float64)
+
+    setTimeDischargeH = (0x31, Layouts_Dl24Hid.request_int8)
+    setTimeDischargeM = (0x31, Layouts_Dl24Hid.request_int8)
 
     activateCC = (0x47, Layouts_Dl24Hid.request_int8)
     activateCV = (0x48, Layouts_Dl24Hid.request_int8)

@@ -114,5 +114,13 @@ class Test1_Dl24Hid:
                 dev.set_otp_mos(value)
                 assert dev.get_setts()
 
+    def test4__time_disch(self):
+        with AtorchDl24Hid() as dev:
+            for value in [1, 8, 50]:
+                time.sleep(1)
+                dev.set_time_disch_m(value)
+                time.sleep(1)
+                assert dev.get_setts()
+
 
 # ======================================================================================================================

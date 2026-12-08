@@ -83,9 +83,10 @@ class AtorchDl24Hid:
             time.sleep(_retry_timeout)
 
     # ==================================================================================================================
-    def _send__cmd_arg(self, cmd: int, arg: int | float | bytes | Any | None = None, layout: BytePkgLayout = None, use_query: bool = None, **kwargs) -> None | bytes:
+    def _send__cmd_arg(self, cmd: int, cmd_kwargs: dict[str, int | float | bytes | Any] | None = None, layout: BytePkgLayout = None, use_query: bool = None, **kwargs) -> None | bytes:
         layout = layout or Layouts_Dl24Hid.request_int8
-        response = layout.build(cmd=cmd, arg=arg)
+        cmd_kwargs = cmd_kwargs or dict()
+        response = layout.build(cmd=cmd, **cmd_kwargs)
         if use_query:
             return self._query(response, **kwargs)
         else:
@@ -141,11 +142,11 @@ class AtorchDl24Hid:
     # INTS/NONE
     def set_on(self) -> None:
         cmd, layout = CmdsSchema_Dl24Hid.setOnOff
-        self._send__cmd_arg(cmd=cmd, arg=1, layout=layout)
+        self._send__cmd_arg(cmd=cmd, cmd_kwargs=dict(arg=1), layout=layout)
 
     def set_off(self) -> None:
         cmd, layout = CmdsSchema_Dl24Hid.setOnOff
-        self._send__cmd_arg(cmd=cmd, arg=0, layout=layout)
+        self._send__cmd_arg(cmd=cmd, cmd_kwargs=dict(arg=0), layout=layout)
 
     def set_modeCC(self) -> None:
         cmd, layout = CmdsSchema_Dl24Hid.activateCC
@@ -166,19 +167,19 @@ class AtorchDl24Hid:
     # FLOATS
     def set_target(self, value: float) -> None:
         cmd, layout = CmdsSchema_Dl24Hid.setTarget
-        self._send__cmd_arg(cmd=cmd, layout=layout, arg=value)
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
 
     def set_uvp(self, value: float) -> None:
         cmd, layout = CmdsSchema_Dl24Hid.setUvp
-        self._send__cmd_arg(cmd=cmd, layout=layout, arg=value)
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
 
     # def set_ovp(self, value: float) -> None:
     #     cmd, layout = CmdsSchema_Dl24Hid.setOvp
-    #     self._send__cmd_arg(cmd=cmd, layout=layout, arg=value)
+    #     self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
 
     # def set_ucp(self, value: float) -> None:
     #     cmd, layout = CmdsSchema_Dl24Hid.setUcp
-    #     self._send__cmd_arg(cmd=cmd, layout=layout, arg=value)
+    #     self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
 
     def set_ocp(self, value: float) -> None:
         """
@@ -186,28 +187,42 @@ class AtorchDl24Hid:
         не с первого раза устанавливается! - ИЛИ СКОРЕЕ ВСЕГО НУЖНО ЖДАТЬ ПАУЗУ ПОСЛЕ УСТАНОВКИ ПЕРД СЧИТЫВАНИЕМ!!!
         """
         cmd, layout = CmdsSchema_Dl24Hid.setOcp
-        self._send__cmd_arg(cmd=cmd, layout=layout, arg=value)
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
 
     def set_opp(self, value: float) -> None:
         """
         [1.1, 1.2, 155] - все отработают!!!
         """
         cmd, layout = CmdsSchema_Dl24Hid.setOpp
-        self._send__cmd_arg(cmd=cmd, layout=layout, arg=value)
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
 
     def set_otp_ext(self, value: float) -> None:
         """
         [50, 75,] - все отработают!!!
         """
         cmd, layout = CmdsSchema_Dl24Hid.setOtpExt
-        self._send__cmd_arg(cmd=cmd, layout=layout, arg=value)
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
 
     def set_otp_mos(self, value: float) -> None:
         """
         [50, 100] - все отработают!!!
         """
         cmd, layout = CmdsSchema_Dl24Hid.setOtpMos
-        self._send__cmd_arg(cmd=cmd, layout=layout, arg=value)
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+
+    def set_time_disch_h(self, value: int) -> None:
+        """
+        [50, 100] - все отработают!!!
+        """
+        cmd, layout = CmdsSchema_Dl24Hid.setTimeDischargeH
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value, arg2=1))
+
+    def set_time_disch_m(self, value: int) -> None:
+        """
+        [50, 100] - все отработают!!!
+        """
+        cmd, layout = CmdsSchema_Dl24Hid.setTimeDischargeM
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value, arg2=2))
 
 
 # ======================================================================================================================
