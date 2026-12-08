@@ -83,6 +83,15 @@ class AtorchDl24Hid:
 
             time.sleep(_retry_timeout)
 
+    # ------------------------------------------------------------------------------------------------------------------
+    def send__cmd_arg(self, cmd: int, arg: int | float | bytes | Any | None = None, use_query: bool = None, **kwargs) -> None | bytes:
+        response = Layouts_Dl24Hid.request.build(cmd=cmd, arg=arg)
+        if use_query:
+            return self.query(response, **kwargs)
+        else:
+            self._write(response, **kwargs)
+
+    # ------------------------------------------------------------------------------------------------------------------
     def query_meas(self) -> dict:
         response = self.query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getMeas))
         result = Layouts_Dl24Hid.response__meas.parse__to_dict(response)
@@ -97,21 +106,18 @@ class AtorchDl24Hid:
         return result
 
     def query_setts(self) -> dict:
-        response = self.query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getSetts))
-        result = Layouts_Dl24Hid.response__settings.parse__to_dict(response)
+        result = dict()
+        tail66x7 = None
+        while tail66x7 != b'\x66\x66\x66\x66\x66\x66\x66':
+            response = self.query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getSetts))
+            result = Layouts_Dl24Hid.response__settings.parse__to_dict(response)
+            tail66x7 = result['tail66x7']
+
         for name, value in result.items():
             if isinstance(value, bytes):
                 value = f"hex'{value.hex(':')}'"
             print(f"\t{name}:[{value}]")
         return result
-
-    # ------------------------------------------------------------------------------------------------------------------
-    def send__cmd_arg(self, cmd: int, arg: int | float | bytes | Any | None = None, use_query: bool = None, **kwargs) -> None | bytes:
-        response = Layouts_Dl24Hid.request.build(cmd=cmd, arg=arg)
-        if use_query:
-            return self.query(response, **kwargs)
-        else:
-            self._write(response, **kwargs)
 
 
 # ======================================================================================================================

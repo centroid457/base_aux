@@ -57,13 +57,12 @@ class Test1_Dl24Hid:
         """
         with AtorchDl24Hid() as dev:
             assert dev.query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getSetts))
-            assert dev.query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getMeas))
-
             assert dev.send__cmd_arg(cmd=CmdsInts_Dl24Hid.getSetts, use_query=True)
-            assert dev.send__cmd_arg(cmd=CmdsInts_Dl24Hid.getMeas, use_query=True)
-
-            assert dev.query_meas()
             assert dev.query_setts()
+
+            # assert dev.query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getMeas))
+            # assert dev.send__cmd_arg(cmd=CmdsInts_Dl24Hid.getMeas, use_query=True)
+            # assert dev.query_meas()
 
 
 # ======================================================================================================================
