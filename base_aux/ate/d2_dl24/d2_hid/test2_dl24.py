@@ -44,18 +44,25 @@ class Test1_Dl24Hid:
 
     def test2__query__meas_setts__parse(self):
         with AtorchDl24Hid() as dev:
-            assert dev._query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getSetts))
+            assert dev._query(Layouts_Dl24Hid.request_int8.build(cmd=CmdsInts_Dl24Hid.getSetts))
             assert dev._send__cmd_arg(cmd=CmdsInts_Dl24Hid.getSetts, use_query=True)
             assert dev.get_setts()
 
-            # assert dev.query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getMeas))
+            # assert dev.query(Layouts_Dl24Hid.request_int8.build(cmd=CmdsInts_Dl24Hid.getMeas))
             # assert dev.send__cmd_arg(cmd=CmdsInts_Dl24Hid.getMeas, use_query=True)
             # assert dev.query_meas()
 
-    def test3(self):
+    def test3__user_methods(self):
         with AtorchDl24Hid() as dev:
-            dev._send__cmd_arg(1100)
+            for _ in range(3):
+                dev.set_on()
+                time.sleep(1)
+                dev.set_off()
+                time.sleep(1)
 
+            for value in [1.1, 1.2, 1.3]:
+                time.sleep(1)
+                dev.set_target(value)
 
 
 # ======================================================================================================================

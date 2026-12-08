@@ -83,8 +83,9 @@ class AtorchDl24Hid:
 
             time.sleep(_retry_timeout)
 
-    def _send__cmd_arg(self, cmd: int, arg: int | float | bytes | Any | None = None, use_query: bool = None, **kwargs) -> None | bytes:
-        response = Layouts_Dl24Hid.request.build(cmd=cmd, arg=arg)
+    def _send__cmd_arg(self, cmd: int, arg: int | float | bytes | Any | None = None, layout: BytePkgLayout = None, use_query: bool = None, **kwargs) -> None | bytes:
+        layout = layout or Layouts_Dl24Hid.request_int8
+        response = layout.build(cmd=cmd, arg=arg)
         if use_query:
             return self._query(response, **kwargs)
         else:
@@ -92,7 +93,7 @@ class AtorchDl24Hid:
 
     # ==================================================================================================================
     def get_meas(self) -> dict:
-        response = self._query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getMeas))
+        response = self._query(Layouts_Dl24Hid.request_int8.build(cmd=CmdsInts_Dl24Hid.getMeas))
         result = Layouts_Dl24Hid.response__meas.parse__to_dict(response)
         for name, value in result.items():
             if isinstance(value, bytes):
@@ -108,7 +109,7 @@ class AtorchDl24Hid:
         result = dict()
         tail66x7 = None
         while tail66x7 != b'\x66\x66\x66\x66\x66\x66\x66':
-            response = self._query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getSetts))
+            response = self._query(Layouts_Dl24Hid.request_int8.build(cmd=CmdsInts_Dl24Hid.getSetts))
             result = Layouts_Dl24Hid.response__settings.parse__to_dict(response)
             tail66x7 = result['tail66x7']
 
@@ -119,7 +120,7 @@ class AtorchDl24Hid:
         return result
 
     def set_target(self, value: float) -> None:
-        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.setTarget, arg=value)
+        self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.setTarget, arg=value, layout=Layouts_Dl24Hid.request_float64)
 
     def set_on(self) -> None:
         self._send__cmd_arg(cmd=CmdsInts_Dl24Hid.setOnOff, arg=1)

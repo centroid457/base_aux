@@ -3,13 +3,14 @@ from base_aux.ate.d2_dl24.d2_hid.m0_byte_layout import *
 
 # ======================================================================================================================
 class Layouts_Dl24Hid:
-    request = BytePkgLayout(
+    request_int8 = BytePkgLayout(
         dict(
             id='B',
             start='2s',
             reg='B',
             cmd='B',
-            arg='I',
+            arg='B',
+            pad0='3s',
             stop='2s',
         ), dict(
             id=0,
@@ -17,7 +18,23 @@ class Layouts_Dl24Hid:
             reg=1,
             stop=b'\xEE\xFF',
         ),
-        bigendian=False)   # little-endian!
+        bigendian=True)
+
+    request_float64 = BytePkgLayout(
+        dict(
+            id='B',
+            start='2s',
+            reg='B',
+            cmd='B',
+            arg='f',
+            stop='2s',
+        ), dict(
+            id=0,
+            start=b'\x55\x05',
+            reg=1,
+            stop=b'\xEE\xFF',
+        ),
+        bigendian=True)
 
     response__meas = BytePkgLayout(
         dict(
