@@ -70,7 +70,7 @@ class Layouts_Dl24Hid:
             calibrate_ref_V='f',        # o12
             calibrate_ref_A='f',        # o16
 
-            uvp_V='f',              # o20   nameSoft(D_CutOff Volt) [001.0]std  можноМенять
+            uvp_V='f',              # o20   nameSoft(D_CutOff Volt) [001.0]std  можноМенять D=Discharge?
             ovp_V='f',              # o24   nameSoft(C_CutOff Volt) [36.0]std   нельзяМенятьPC!!!
             ucp_A='f',              # o28   nameSoft(C_CutOff Amp)  [00.05]std  нельзяМенятьPC!!!
             ocp_A='f',              # o32   nameSoft(FULL,I)        [25.0]std   можноМенять
@@ -101,36 +101,25 @@ class Layouts_Dl24Hid:
 
 
 # ======================================================================================================================
-class Cmds_Dl24Hid:
-    # CONTROLS ---------------------------------------------------------------------------
-    # отправка - beep и отработка и вклчюение вентилятора
-    # повторная отправка - только beep!
-    turnOFF = Layouts_Dl24Hid.request.build(cmd=0x25, arg=0)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x00,   0xEE, 0xFF])
-    turnON  = Layouts_Dl24Hid.request.build(cmd=0x25, arg=1)    # bytearray([0x00, 0x55, 0x05, 0x01,  0x25, 0x01,   0xEE, 0xFF])
+class CmdsInts_Dl24Hid:
+    getSetts = 0x03
+    getMeas = 0x05
 
-    # после каждой смены режима - устройство ухожит в OFF! +требуется включать заново turnON!!!
-    # но если повторить смену - сброса не будет!!!
-    modeCC = Layouts_Dl24Hid.request.build(cmd=0x47)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x47,    0xEE, 0xFF])
-    modeCV = Layouts_Dl24Hid.request.build(cmd=0x48)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x48,    0xEE, 0xFF])     # OK но появляется какоето предупреждение на экране!!! которое программно не убрать! только кнопкой!
-    modeCR = Layouts_Dl24Hid.request.build(cmd=0x49)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x49,    0xEE, 0xFF])
-    modeCP = Layouts_Dl24Hid.request.build(cmd=0x4A)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x4A,    0xEE, 0xFF])
+    setTarget = 0x21
+    setOnOff = 0x25     # arg 0/1
 
-    # REAUESTS ---------------------------------------------------------------------------
-    request_meas = Layouts_Dl24Hid.request.build(cmd=0x05)   # bytearray([0x00, 0x55, 0x05, 0x01,  0x05,    0xEE, 0xFF])     # запрос измерений
-    """
-    _write TRY [00:55:05:01:05:EE:FF]
-    _write OK result=65
-    _read TRY length=64/timeout=2000
-    _read [AA:05:01:05:00:00:00:00:6C:14:00:00:00:00:00:00:00:00:00:00:77:96:98:00:07:43:06:00:8C:D1:46:01:60:6D:00:00:AD:C0:00:00:C7:70:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:20:00:EE:FF]
-    """
+    setUvp = 0x29
+    setOvp = 0x2A   # ?
+    setUcp = 0x2B   # ?
+    setOcp = 0x2C
+    setOpp = 0x2D
+    setOtpExt = 0x2E
+    setOtpMos = 0x2F
 
-    request_setts = Layouts_Dl24Hid.request.build(cmd=0x03)   # bbytearray([0x00, 0x55, 0x05, 0x01,  0x03,    0xEE, 0xFF])     # запрос настроек
-    """
-    _write TRY [00:55:05:01:03:EE:FF]
-    _write OK result=65
-    _read TRY length=64/timeout=2000
-    _read [AA:05:01:03:3F:80:00:00:3F:80:00:00:3F:7E:7B:28:3F:79:D2:6D:40:40:00:00:42:10:00:00:3D:4C:CC:CD:41:C8:00:00:43:39:00:00:42:96:00:00:42:C8:00:00:00:03:09:03:3C:00:02:66:66:66:66:66:66:66:EE:FF]
-    """
+    activateCC = 0x47
+    activateCV = 0x48
+    activateCR = 0x49
+    activateCP = 0x4A
 
 
 # ======================================================================================================================

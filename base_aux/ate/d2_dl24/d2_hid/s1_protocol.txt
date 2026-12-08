@@ -35,6 +35,7 @@ CMD=
     1=SET VALUE
     0x21 set setpoint/TARGET (BE float, unit follows mode), установка значения
     0x29 (discharge cutoff V),
+
     защита
     0x2C (over-current), OCP
     0x2D (over-power), OPP

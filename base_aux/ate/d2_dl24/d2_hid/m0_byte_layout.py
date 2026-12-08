@@ -103,7 +103,11 @@ class BytePkgLayout:
         self._validate_or_raise__names_with_original(kwargs)
 
         defaults_copy = dict(self._defaults)
-        defaults_copy.update(kwargs)
+
+        for name, value in kwargs.items():
+            if value is not None:
+                defaults_copy[name] = value
+
         return struct.pack(self._fmt, *defaults_copy.values())
 
     # ------------------------------------------------------------------------------------------------------------------
