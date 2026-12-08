@@ -20,28 +20,28 @@ class AtorchDl24Hid:
 
     # -----------------------------------------------------------------------------------------------------------------
     def __enter__(self):
-        self.connect()
+        self._connect()
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        self.disconnect()
+        self._disconnect()
 
     # -----------------------------------------------------------------------------------------------------------------
-    def connect(self) -> bool:
+    def _connect(self) -> bool:
         try:
-            print(f"connect TRY")
+            print(f"_connect TRY")
             self._conn = hid.Device(vid=self.VID, pid=self.PID)
-            print(f"connect SUCCESS")
+            print(f"_connect SUCCESS")
             print(f'{self._conn.manufacturer=}')
             print(f'{self._conn.product=}')
             print(f'{self._conn.serial=}')
             return True
         except Exception as exc:
-            print(f"connect FAIL {exc!r}")
+            print(f"_connect FAIL {exc!r}")
 
         return False
 
-    def disconnect(self) -> None:
+    def _disconnect(self) -> None:
         if self._conn:
             self._conn.close()
 
@@ -73,7 +73,7 @@ class AtorchDl24Hid:
         return result
 
     # ------------------------------------------------------------------------------------------------------------------
-    def query(self, data: TYPING__BYTES_DRAFT, _post_write_delay: float | None = None, _retry: int = 5, _retry_timeout: float = 1) -> bytes | None:
+    def _query(self, data: TYPING__BYTES_DRAFT, _post_write_delay: float | None = None, _retry: int = 5, _retry_timeout: float = 1) -> bytes | None:
         for i in range(_retry):
             print()
             if self._write(data, _post_write_delay):
@@ -87,13 +87,13 @@ class AtorchDl24Hid:
     def send__cmd_arg(self, cmd: int, arg: int | float | bytes | Any | None = None, use_query: bool = None, **kwargs) -> None | bytes:
         response = Layouts_Dl24Hid.request.build(cmd=cmd, arg=arg)
         if use_query:
-            return self.query(response, **kwargs)
+            return self._query(response, **kwargs)
         else:
             self._write(response, **kwargs)
 
-    # ------------------------------------------------------------------------------------------------------------------
-    def query_meas(self) -> dict:
-        response = self.query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getMeas))
+    # ==================================================================================================================
+    def get_meas(self) -> dict:
+        response = self._query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getMeas))
         result = Layouts_Dl24Hid.response__meas.parse__to_dict(response)
         for name, value in result.items():
             if isinstance(value, bytes):
@@ -105,11 +105,11 @@ class AtorchDl24Hid:
 
         return result
 
-    def query_setts(self) -> dict:
+    def get_setts(self) -> dict:
         result = dict()
         tail66x7 = None
         while tail66x7 != b'\x66\x66\x66\x66\x66\x66\x66':
-            response = self.query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getSetts))
+            response = self._query(Layouts_Dl24Hid.request.build(cmd=CmdsInts_Dl24Hid.getSetts))
             result = Layouts_Dl24Hid.response__settings.parse__to_dict(response)
             tail66x7 = result['tail66x7']
 
