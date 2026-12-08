@@ -211,18 +211,48 @@ class AtorchDl24Hid:
         self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
 
     def set_time_disch_h(self, value: int) -> None:
-        """
-        [50, 100] - все отработают!!!
-        """
-        cmd, layout = CmdsSchema_Dl24Hid.setTimeDischargeH
+        cmd, layout = CmdsSchema_Dl24Hid.setTimeDischH
         self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value, arg2=1))
 
     def set_time_disch_m(self, value: int) -> None:
-        """
-        [50, 100] - все отработают!!!
-        """
-        cmd, layout = CmdsSchema_Dl24Hid.setTimeDischargeM
+        cmd, layout = CmdsSchema_Dl24Hid.setTimeDischM
         self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value, arg2=2))
+
+    def set__lang(self, value: int) -> None:
+        """
+        [1, 2, 3, 4]
+        """
+        cmd, layout = CmdsSchema_Dl24Hid.setLang
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+
+    def set__bright_display(self, value: int) -> None:
+        """
+        [1-9]
+        """
+        cmd, layout = CmdsSchema_Dl24Hid.setBrDisplay
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg2=value))
+
+    def set__bright_standby(self, value: int) -> None:
+        """
+        [1-9]
+        """
+        cmd, layout = CmdsSchema_Dl24Hid.setBrStadby
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg2=value))
+
+    def set__time_standby_enter(self, value: int) -> None:
+        """
+        [10-60]
+        """
+        cmd, layout = CmdsSchema_Dl24Hid.setTimeStadbyEnter
+        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg2=value))
+
+    def send__data_clear(self) -> None:
+        cmd, layout = CmdsSchema_Dl24Hid.clearData
+        self._send__cmd_arg(cmd=cmd, layout=layout)
+
+    def send__restore_settings(self) -> None:
+        cmd, layout = CmdsSchema_Dl24Hid.restoreSetts
+        self._send__cmd_arg(cmd=cmd, layout=layout)
 
 
 # ======================================================================================================================

@@ -1,3 +1,7 @@
+"""
+СОЗДАВАЛАСЬ для работы на старой версии! НЕ HID!!!
+строго для serial!!!
+"""
 import time
 from datetime import datetime
 import json
