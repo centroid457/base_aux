@@ -10,7 +10,6 @@ class Layouts_Dl24Hid:
             reg='B',
             cmd='B',
             arg='B',
-            pad0='3s',
             stop='2s',
         ), dict(
             id=0,

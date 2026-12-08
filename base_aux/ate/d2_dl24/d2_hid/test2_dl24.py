@@ -48,9 +48,9 @@ class Test1_Dl24Hid:
             assert dev._send__cmd_arg(cmd=CmdsInts_Dl24Hid.getSetts, use_query=True)
             assert dev.get_setts()
 
-            # assert dev.query(Layouts_Dl24Hid.request_int8.build(cmd=CmdsInts_Dl24Hid.getMeas))
-            # assert dev.send__cmd_arg(cmd=CmdsInts_Dl24Hid.getMeas, use_query=True)
-            # assert dev.query_meas()
+            assert dev._query(Layouts_Dl24Hid.request_int8.build(cmd=CmdsInts_Dl24Hid.getMeas))
+            assert dev._send__cmd_arg(cmd=CmdsInts_Dl24Hid.getMeas, use_query=True)
+            assert dev.get_meas()
 
     def test3__user_methods_1__on_off(self):
         with AtorchDl24Hid() as dev:
