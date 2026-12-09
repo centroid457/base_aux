@@ -139,6 +139,7 @@ class AtorchDl24Hid:
             print(f"\t{name}:[{value}]")
         return result
 
+    # ------------------------------------------------------------------------------------------------------------------
     # INTS/NONE
     def set_on(self) -> None:
         cmd, layout = CmdsSchema_Dl24Hid.setOnOff

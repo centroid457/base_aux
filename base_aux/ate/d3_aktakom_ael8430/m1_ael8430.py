@@ -2,6 +2,8 @@ import time
 import serial
 import pytest
 
+from base_aux.ate.d3_aktakom_ael8430.m0_protocol import ProtocolScpi_Ael83xx
+
 
 # ======================================================================================================================
 class AktakomAel8340_Serial:
@@ -26,22 +28,37 @@ class AktakomAel8340_Serial:
 
     # -----------------------------------------------------------------------------------------------------------------
     def _connect(self) -> bool:
+        result = False
         try:
             print(f"_connect TRY")
             self._conn = serial.Serial(self._address, baudrate=self.BAUDRATE, timeout=2)
             print(f"_connect SUCCESS")
+
+            if not self._validate_connection():
+                raise Exception(f"_connection NOT VALIDATED")
+
             # print(f'{self._conn.manufacturer=}')
             # print(f'{self._conn.product=}')
             # print(f'{self._conn.serial=}')
-            return True
+
+            result = True
         except Exception as exc:
             print(f"_connect FAIL {exc!r}")
 
-        return False
+        if result:
+            pass
+        return result
 
     def _disconnect(self) -> None:
         if self._conn:
             self._conn.close()
+
+    def _validate_connection(self) -> bool:
+        pass
+        # TODO: FINISH
+        # TODO: FINISH
+        # TODO: FINISH
+        # TODO: FINISH
 
     # ------------------------------------------------------------------------------------------------------------------
     def _write(self, data: str, _post_delay: float | None = None) -> int:
@@ -55,7 +72,6 @@ class AktakomAel8340_Serial:
 
             print(f"_write TRY [{data_bytes.hex(':').upper()}]")
             result = self._conn.write(data_bytes)
-
             print(f"_write OK {result=}")
             time.sleep(_post_delay)
             return result
@@ -70,9 +86,9 @@ class AktakomAel8340_Serial:
 
         try:
             result_bytes = self._conn.readline()
-            print(f"_read bytes [{result_bytes}]")
+            print(f"_read bytes[{result_bytes}]")
             result = result_bytes.decode().strip()
-            print(f"_read str [{result}]")
+            print(f"_read str[{result}]")
         except Exception as exc:
             print(f"_write FAIL {exc!r}")
 
@@ -91,8 +107,6 @@ class AktakomAel8340_Serial:
         # TODO: FINISH
         # TODO: FINISH
         # TODO: FINISH
-
-
 
     def query(self, data: str, _post_write_delay: float | None = None, _retry: int = 5, _retry_timeout: float = 1) -> str | None:
         for i in range(_retry):
