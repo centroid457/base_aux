@@ -54,11 +54,9 @@ class AktakomAel8340_Serial:
             self._conn.close()
 
     def _validate_connection(self) -> bool:
-        pass
-        # TODO: FINISH
-        # TODO: FINISH
-        # TODO: FINISH
-        # TODO: FINISH
+        idn = self.query(ProtocolScpi_Ael83xx.IDN)
+        if idn and "Array,3754A" in idn:
+            
 
     # ==================================================================================================================
     def _write(self, data: str, _post_delay: float | None = None) -> int:
