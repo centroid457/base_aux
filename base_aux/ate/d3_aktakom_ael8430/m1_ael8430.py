@@ -9,33 +9,40 @@ from base_aux.aux_eq.m4_eq_valid3_derivatives import *
 # ======================================================================================================================
 class AktakomAel8340_Serial:
     IDN_EQ: Base_EqValid = EqValid_ContainStrIc("Array,3754A")
-    idn: str | None = None
-
-    _conn: serial.Serial
-    _address: str
-
     EOL: bytes = b"\r\n"
     BAUDRATE: int = 9600
 
     POST_WRITE_DELAY: float = 0.05
 
+    _conn: serial.Serial
+    _address: str
+    idn: str | None = None
+
     def __init__(self, address: str):
         self._address = address
 
     # ==================================================================================================================
-    def __enter__(self):
-        self._connect()
-        return self
+    def __enter__(self) -> Self | None:
+        if self._connect():
+            return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self._disconnect()
 
     # -----------------------------------------------------------------------------------------------------------------
+    def check_connected(self) -> bool:
+        try:
+            return self._conn.is_open
+        except Exception as exc:
+            print(f"check_connected FAIL {exc!r}")
+            return False
+
     def _connect(self) -> bool:
         try:
             print(f"_connect TRY")
             self._conn = serial.Serial(self._address, baudrate=self.BAUDRATE, timeout=2)
             print(f"_connect SUCCESS")
+            self._conn.open()
 
             if not self._validate_connection():
                 raise Exception(f"_connection NOT VALIDATED")
@@ -124,52 +131,52 @@ class AktakomAel8340_Serial:
 
 
 # ======================================================================================================================
-def test1__show_base():
-    with AktakomAel8340_Serial("COM3") as dev:
-        # 1. Инициализация
-        dev.write_w_validation("*RST")
-        dev.write_w_validation("*CLS")
-        print(dev.query("*IDN?"))
+class Test0_Examples:
+    def test1__show_common(self):
+        with AktakomAel8340_Serial("COM3") as dev:
+            # 1. Инициализация
+            dev.write_w_validation("*RST")
+            dev.write_w_validation("*CLS")
+            print(dev.query("*IDN?"))
 
-        # 2. Режим стабилизации тока (CC), 2 А
-        dev.write_w_validation("SOUR:MODE CURR")
-        dev.write_w_validation("CURR:LIM 5.0")
-        dev.write_w_validation("CURR:LEV 2.0")
-        dev.write_w_validation("CURR:SLEW:POS 1.0")
-        dev.write_w_validation("CURR:SLEW:NEG 1.0")
+            # 2. Режим стабилизации тока (CC), 2 А
+            dev.write_w_validation("SOUR:MODE CURR")
+            dev.write_w_validation("CURR:LIM 5.0")
+            dev.write_w_validation("CURR:LEV 2.0")
+            dev.write_w_validation("CURR:SLEW:POS 1.0")
+            dev.write_w_validation("CURR:SLEW:NEG 1.0")
 
-        # 3. Защита по току 4.5 А, задержка 10 мс
-        dev.write_w_validation("CURR:PROT:LEV 4.5")
-        dev.write_w_validation("CURR:PROT:DEL 0.01")
-        dev.write_w_validation("CURR:PROT:STAT ON")
+            # 3. Защита по току 4.5 А, задержка 10 мс
+            dev.write_w_validation("CURR:PROT:LEV 4.5")
+            dev.write_w_validation("CURR:PROT:DEL 0.01")
+            dev.write_w_validation("CURR:PROT:STAT ON")
 
-        # 4. Включить нагрузку
-        dev.write_w_validation("INP ON")
-        time.sleep(0.2)
+            # 4. Включить нагрузку
+            dev.write_w_validation("INP ON")
+            time.sleep(0.2)
 
-        # 5. Измерения
-        print("I =", dev.query("MEAS:CURR?"), "A")
-        print("V =", dev.query("MEAS:VOLT?"), "V")
-        print("P =", dev.query("MEAS:POW?"),  "W")
+            # 5. Измерения
+            print("I =", dev.query("MEAS:CURR?"), "A")
+            print("V =", dev.query("MEAS:VOLT?"), "V")
+            print("P =", dev.query("MEAS:POW?"),  "W")
 
-        # 6. Выключить
-        dev.write_w_validation("INP OFF")
-        print(dev.query("SYST:ERR?"))
+            # 6. Выключить
+            dev.write_w_validation("INP OFF")
+            print(dev.query("SYST:ERR?"))
 
-
-# ======================================================================================================================
-def test2__show_trigger():
-    with AktakomAel8340_Serial("COM3") as dev:
-        # пример использования триггера
-        dev.write_w_validation("SOUR:MODE CURR")
-        dev.write_w_validation("CURR:LEV 1.0")          # базовый 1 А
-        dev.write_w_validation("CURR:LEV:TRIG 5.0")     # триггерный 5 А   (CURR_TRIG)
-        dev.write_w_validation("CURR:TLEV 0.001")       # держать 1 мс    (CURR_TLEV)
-        dev.write_w_validation("TRIG:SOUR IMM")         # источник — программный
-        dev.write_w_validation("TRIG:DEL 0")            # без задержки
-        dev.write_w_validation("INP ON")                # нагрузка на базовом 1 А
-        time.sleep(0.1)
-        dev.write_w_validation("TRIG:IMM")              # ВЫСТРЕЛ: 1 А → 5 А на 1 мс → 1 А
+    # ==================================================================================================================
+    def test2__show_trigger(self):
+        with AktakomAel8340_Serial("COM3") as dev:
+            # пример использования триггера
+            dev.write_w_validation("SOUR:MODE CURR")
+            dev.write_w_validation("CURR:LEV 1.0")          # базовый 1 А
+            dev.write_w_validation("CURR:LEV:TRIG 5.0")     # триггерный 5 А   (CURR_TRIG)
+            dev.write_w_validation("CURR:TLEV 0.001")       # держать 1 мс    (CURR_TLEV)
+            dev.write_w_validation("TRIG:SOUR IMM")         # источник — программный
+            dev.write_w_validation("TRIG:DEL 0")            # без задержки
+            dev.write_w_validation("INP ON")                # нагрузка на базовом 1 А
+            time.sleep(0.1)
+            dev.write_w_validation("TRIG:IMM")              # ВЫСТРЕЛ: 1 А → 5 А на 1 мс → 1 А
 
 
 # ======================================================================================================================
