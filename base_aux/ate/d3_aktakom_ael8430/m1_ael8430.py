@@ -3,10 +3,14 @@ import serial
 import pytest
 
 from base_aux.ate.d3_aktakom_ael8430.m0_protocol import ProtocolScpi_Ael83xx
+from base_aux.aux_eq.m4_eq_valid3_derivatives import *
 
 
 # ======================================================================================================================
 class AktakomAel8340_Serial:
+    IDN_EQ: Base_EqValid = EqValid_ContainStrIc("Array,3754A")
+    idn: str | None = None
+
     _conn: serial.Serial
     _address: str
 
@@ -28,7 +32,6 @@ class AktakomAel8340_Serial:
 
     # -----------------------------------------------------------------------------------------------------------------
     def _connect(self) -> bool:
-        result = False
         try:
             print(f"_connect TRY")
             self._conn = serial.Serial(self._address, baudrate=self.BAUDRATE, timeout=2)
@@ -37,26 +40,25 @@ class AktakomAel8340_Serial:
             if not self._validate_connection():
                 raise Exception(f"_connection NOT VALIDATED")
 
-            # print(f'{self._conn.manufacturer=}')
-            # print(f'{self._conn.product=}')
-            # print(f'{self._conn.serial=}')
-
-            result = True
+            return True
         except Exception as exc:
             print(f"_connect FAIL {exc!r}")
 
-        if result:
-            pass
-        return result
+        return False
 
     def _disconnect(self) -> None:
+        self.idn = None
         if self._conn:
             self._conn.close()
 
     def _validate_connection(self) -> bool:
         idn = self.query(ProtocolScpi_Ael83xx.IDN)
-        if idn and "Array,3754A" in idn:
-            
+        if idn and self.IDN_EQ == idn:
+            print(f"_validate_connection OK [{idn=}]")
+            self.idn = idn
+            return True
+
+        return False
 
     # ==================================================================================================================
     def _write(self, data: str, _post_delay: float | None = None) -> int:
