@@ -18,7 +18,7 @@ class AktakomAel8340_Serial:
     def __init__(self, address: str):
         self._address = address
 
-    # -----------------------------------------------------------------------------------------------------------------
+    # ==================================================================================================================
     def __enter__(self):
         self._connect()
         return self
@@ -60,7 +60,7 @@ class AktakomAel8340_Serial:
         # TODO: FINISH
         # TODO: FINISH
 
-    # ------------------------------------------------------------------------------------------------------------------
+    # ==================================================================================================================
     def _write(self, data: str, _post_delay: float | None = None) -> int:
         if not data:
             return True
@@ -95,20 +95,24 @@ class AktakomAel8340_Serial:
         return result
 
     # ------------------------------------------------------------------------------------------------------------------
-    def send_cmd(self, data: str, _post_write_delay: float | None = None, _retry: int = 5, _retry_timeout: float = 1) -> bool:
-        pass
-        # TODO: FINISH
-        # TODO: FINISH
-        # TODO: FINISH
-        # TODO: FINISH
-        # TODO: FINISH
-        # TODO: FINISH
-        # TODO: FINISH
-        # TODO: FINISH
-        # TODO: FINISH
-        # TODO: FINISH
+    def _check__last_cmd__success(self, timeout: int = 2000) -> bool | None:
+        if not self._write(ProtocolScpi_Ael83xx.ERR):
+            return
 
-    def query(self, data: str, _post_write_delay: float | None = None, _retry: int = 5, _retry_timeout: float = 1) -> str | None:
+        response = self._read(timeout)
+        return response == '+0,"No error"'
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def write_w_validation(self, data: str, _post_write_delay: float | None = None, _retry: int = 3, _retry_timeout: float = 1) -> bool | None:
+        for i in range(_retry):
+            print()
+            if self._write(data, _post_write_delay):
+                if self._check__last_cmd__success():
+                    return True
+
+            time.sleep(_retry_timeout)
+
+    def query(self, data: str, _post_write_delay: float | None = None, _retry: int = 3, _retry_timeout: float = 1) -> str | None:
         for i in range(_retry):
             print()
             if self._write(data, _post_write_delay):
@@ -123,24 +127,24 @@ class AktakomAel8340_Serial:
 def test1__show_base():
     with AktakomAel8340_Serial("COM3") as dev:
         # 1. Инициализация
-        dev.send_cmd("*RST")
-        dev.send_cmd("*CLS")
+        dev.write_w_validation("*RST")
+        dev.write_w_validation("*CLS")
         print(dev.query("*IDN?"))
 
         # 2. Режим стабилизации тока (CC), 2 А
-        dev.send_cmd("SOUR:MODE CURR")
-        dev.send_cmd("CURR:LIM 5.0")
-        dev.send_cmd("CURR:LEV 2.0")
-        dev.send_cmd("CURR:SLEW:POS 1.0")
-        dev.send_cmd("CURR:SLEW:NEG 1.0")
+        dev.write_w_validation("SOUR:MODE CURR")
+        dev.write_w_validation("CURR:LIM 5.0")
+        dev.write_w_validation("CURR:LEV 2.0")
+        dev.write_w_validation("CURR:SLEW:POS 1.0")
+        dev.write_w_validation("CURR:SLEW:NEG 1.0")
 
         # 3. Защита по току 4.5 А, задержка 10 мс
-        dev.send_cmd("CURR:PROT:LEV 4.5")
-        dev.send_cmd("CURR:PROT:DEL 0.01")
-        dev.send_cmd("CURR:PROT:STAT ON")
+        dev.write_w_validation("CURR:PROT:LEV 4.5")
+        dev.write_w_validation("CURR:PROT:DEL 0.01")
+        dev.write_w_validation("CURR:PROT:STAT ON")
 
         # 4. Включить нагрузку
-        dev.send_cmd("INP ON")
+        dev.write_w_validation("INP ON")
         time.sleep(0.2)
 
         # 5. Измерения
@@ -149,7 +153,7 @@ def test1__show_base():
         print("P =", dev.query("MEAS:POW?"),  "W")
 
         # 6. Выключить
-        dev.send_cmd("INP OFF")
+        dev.write_w_validation("INP OFF")
         print(dev.query("SYST:ERR?"))
 
 
@@ -157,15 +161,15 @@ def test1__show_base():
 def test2__show_trigger():
     with AktakomAel8340_Serial("COM3") as dev:
         # пример использования триггера
-        dev.send_cmd("SOUR:MODE CURR")
-        dev.send_cmd("CURR:LEV 1.0")          # базовый 1 А
-        dev.send_cmd("CURR:LEV:TRIG 5.0")     # триггерный 5 А   (CURR_TRIG)
-        dev.send_cmd("CURR:TLEV 0.001")       # держать 1 мс    (CURR_TLEV)
-        dev.send_cmd("TRIG:SOUR IMM")         # источник — программный
-        dev.send_cmd("TRIG:DEL 0")            # без задержки
-        dev.send_cmd("INP ON")                # нагрузка на базовом 1 А
+        dev.write_w_validation("SOUR:MODE CURR")
+        dev.write_w_validation("CURR:LEV 1.0")          # базовый 1 А
+        dev.write_w_validation("CURR:LEV:TRIG 5.0")     # триггерный 5 А   (CURR_TRIG)
+        dev.write_w_validation("CURR:TLEV 0.001")       # держать 1 мс    (CURR_TLEV)
+        dev.write_w_validation("TRIG:SOUR IMM")         # источник — программный
+        dev.write_w_validation("TRIG:DEL 0")            # без задержки
+        dev.write_w_validation("INP ON")                # нагрузка на базовом 1 А
         time.sleep(0.1)
-        dev.send_cmd("TRIG:IMM")              # ВЫСТРЕЛ: 1 А → 5 А на 1 мс → 1 А
+        dev.write_w_validation("TRIG:IMM")              # ВЫСТРЕЛ: 1 А → 5 А на 1 мс → 1 А
 
 
 # ======================================================================================================================
