@@ -59,7 +59,7 @@ class AktakomAel8340_Serial:
             self._conn.close()
 
     def _validate_connection(self) -> bool:
-        idn = self.query(ProtocolScpi_Ael83xx.IDN)
+        idn = self._query(ProtocolScpi_Ael83xx.IDN)
         if idn and self.IDN_EQ == idn:
             print(f"_validate_connection OK [{idn=}]")
             self.idn = idn
@@ -110,7 +110,7 @@ class AktakomAel8340_Serial:
         return response == '+0,"No error"'
 
     # ------------------------------------------------------------------------------------------------------------------
-    def write_w_validation(self, data: str, _post_write_delay: float | None = None, _retry: int = 3, _retry_timeout: float = 1) -> bool | None:
+    def _write_w_validation(self, data: str, _post_write_delay: float | None = None, _retry: int = 3, _retry_timeout: float = 1) -> bool | None:
         for i in range(_retry):
             print()
             if self._write(data, _post_write_delay):
@@ -119,17 +119,134 @@ class AktakomAel8340_Serial:
 
             time.sleep(_retry_timeout)
 
-    def query(self, data: str, _post_write_delay: float | None = None, _retry: int = 3, _retry_timeout: float = 1) -> str | None:
+    def _query(self, data: str, _post_write_delay: float | None = None, _retry: int = 3, _retry_timeout: float = 1, *, func_result: Callable[[str | None], Any | None] = None) -> str | None:
         for i in range(_retry):
             print()
             if self._write(data, _post_write_delay):
                 result = self._read()
-                if result:
-                    return result
+                if result is not None:
+                    if func_result:
+                        return func_result(result)
+                    else:
+                        return result
 
             time.sleep(_retry_timeout)
 
+    def _query_float(self, *args, **kwargs) -> str | None:
+        kwargs['func_result'] = float
+        return self._query(*args, **kwargs)
+
     # ==================================================================================================================
+    # USER METHs
+    def get_ids(self) -> dict[str, str]:
+        result = dict()
+        result['IDN'] = self._query(ProtocolScpi_Ael83xx.IDN)
+        result['VER_SCPI'] = self._query(ProtocolScpi_Ael83xx.VER_SCPI)
+        result['VER_HARD'] = self._query(ProtocolScpi_Ael83xx.VER_HARD)
+        return result
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def reset_defaults(self) -> bool:
+        return self._write_w_validation(ProtocolScpi_Ael83xx.RST)
+
+    def beep(self) -> bool:
+        return self._write_w_validation(ProtocolScpi_Ael83xx.BEEP)
+
+    def selftest(self) -> bool:
+        result = self._query(ProtocolScpi_Ael83xx.SELFTEST, func_result=int)
+        return result == 0
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def set_local(self) -> bool:
+        return self._write_w_validation(ProtocolScpi_Ael83xx.LOCAL)
+
+    def set_remote(self) -> bool:
+        return self._write_w_validation(ProtocolScpi_Ael83xx.REMOTE)
+
+    def set_rwlock(self) -> bool:
+        return self._write_w_validation(ProtocolScpi_Ael83xx.RWLOCK)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def ocp_setup(self, lev: float = None, delay: float = None, state: bool = None) -> bool:
+        result = True
+        if lev is not None:
+            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_LEV.format(lev))
+
+        if delay is not None:
+            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_DELAY.format(delay))
+
+        if state is not None:
+            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_STATE.format(state))
+
+        return result
+
+    def ocp_clear(self) -> bool:
+        return self._write_w_validation(ProtocolScpi_Ael83xx.OCP_CLR)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def on(self) -> bool:
+        return self._write_w_validation(ProtocolScpi_Ael83xx.INP_STATE.format(1))
+
+    def off(self) -> bool:
+        return self._write_w_validation(ProtocolScpi_Ael83xx.INP_STATE.format(0))
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def measure_a(self) -> float | None:
+        return self._query_float(ProtocolScpi_Ael83xx.MEAS_CURR)
+
+    def measure_v(self) -> float | None:
+        return self._query_float(ProtocolScpi_Ael83xx.MEAS_VOLT)
+
+    def measure_r(self) -> float | None:
+        return self._query_float(ProtocolScpi_Ael83xx.MEAS_RES)
+
+    def measure_p(self) -> float | None:
+        return self._query_float(ProtocolScpi_Ael83xx.MEAS_POW)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def mode_setup(self, mode: str, func: str = "STAT",  lim: float = None, lev: float = None, slewp: float = None, slewn: float = None,    trig: float = None, tlev: float = None) -> bool | NoReturn:
+        result = True
+
+        # MODE ---------------------------------------------
+        if mode not in ProtocolScpi_Ael83xx.MODE_VARIANTS:
+            raise Exception(f"{mode=}! {ProtocolScpi_Ael83xx.MODE_VARIANTS}")
+
+        if mode.startswith("CC"):
+            mode_system = 'CURR'
+        elif mode.startswith("CV"):
+            mode_system = 'VOLT'
+        elif mode.startswith("CR"):
+            mode_system = 'RES'
+        elif mode.startswith("CP"):
+            mode_system = 'POW'
+
+
+
+
+
+
+
+
+
+
+
+
+        if lev is not None:
+            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_LEV.format(lev))
+
+        if delay is not None:
+            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_DELAY.format(delay))
+
+        if state is not None:
+            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_STATE.format(state))
+
+        return result
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def trig_setup(self, source, delay, ) -> bool: ...
+    def trig_call(self) -> bool: ...
+
+    # ------------------------------------------------------------------------------------------------------------------
 
 
 # ======================================================================================================================
@@ -137,48 +254,48 @@ class Test0_Examples:
     def test1__show_common(self):
         with AktakomAel8340_Serial("COM3") as dev:
             # 1. Инициализация
-            dev.write_w_validation("*RST")
-            dev.write_w_validation("*CLS")
-            print(dev.query("*IDN?"))
+            dev._write_w_validation("*RST")
+            dev._write_w_validation("*CLS")
+            print(dev._query("*IDN?"))
 
             # 2. Режим стабилизации тока (CC), 2 А
-            dev.write_w_validation("SOUR:MODE CURR")
-            dev.write_w_validation("CURR:LIM 5.0")
-            dev.write_w_validation("CURR:LEV 2.0")
-            dev.write_w_validation("CURR:SLEW:POS 1.0")
-            dev.write_w_validation("CURR:SLEW:NEG 1.0")
+            dev._write_w_validation("SOUR:MODE CURR")
+            dev._write_w_validation("CURR:LIM 5.0")
+            dev._write_w_validation("CURR:LEV 2.0")
+            dev._write_w_validation("CURR:SLEW:POS 1.0")
+            dev._write_w_validation("CURR:SLEW:NEG 1.0")
 
             # 3. Защита по току 4.5 А, задержка 10 мс
-            dev.write_w_validation("CURR:PROT:LEV 4.5")
-            dev.write_w_validation("CURR:PROT:DEL 0.01")
-            dev.write_w_validation("CURR:PROT:STAT ON")
+            dev._write_w_validation("CURR:PROT:LEV 4.5")
+            dev._write_w_validation("CURR:PROT:DEL 0.01")
+            dev._write_w_validation("CURR:PROT:STAT ON")
 
             # 4. Включить нагрузку
-            dev.write_w_validation("INP ON")
+            dev._write_w_validation("INP ON")
             time.sleep(0.2)
 
             # 5. Измерения
-            print("I =", dev.query("MEAS:CURR?"), "A")
-            print("V =", dev.query("MEAS:VOLT?"), "V")
-            print("P =", dev.query("MEAS:POW?"),  "W")
+            print("I =", dev._query("MEAS:CURR?"), "A")
+            print("V =", dev._query("MEAS:VOLT?"), "V")
+            print("P =", dev._query("MEAS:POW?"), "W")
 
             # 6. Выключить
-            dev.write_w_validation("INP OFF")
-            print(dev.query("SYST:ERR?"))
+            dev._write_w_validation("INP OFF")
+            print(dev._query("SYST:ERR?"))
 
     # ==================================================================================================================
     def test2__show_trigger(self):
         with AktakomAel8340_Serial("COM3") as dev:
             # пример использования триггера
-            dev.write_w_validation("SOUR:MODE CURR")
-            dev.write_w_validation("CURR:LEV 1.0")          # базовый 1 А
-            dev.write_w_validation("CURR:LEV:TRIG 5.0")     # триггерный 5 А   (CURR_TRIG)
-            dev.write_w_validation("CURR:TLEV 0.001")       # держать 1 мс    (CURR_TLEV)
-            dev.write_w_validation("TRIG:SOUR IMM")         # источник — программный
-            dev.write_w_validation("TRIG:DEL 0")            # без задержки
-            dev.write_w_validation("INP ON")                # нагрузка на базовом 1 А
+            dev._write_w_validation("SOUR:MODE CURR")
+            dev._write_w_validation("CURR:LEV 1.0")          # базовый 1 А
+            dev._write_w_validation("CURR:LEV:TRIG 5.0")     # триггерный 5 А   (CURR_TRIG)
+            dev._write_w_validation("CURR:TLEV 0.001")       # держать 1 мс    (CURR_TLEV)
+            dev._write_w_validation("TRIG:SOUR IMM")         # источник — программный
+            dev._write_w_validation("TRIG:DEL 0")            # без задержки
+            dev._write_w_validation("INP ON")                # нагрузка на базовом 1 А
             time.sleep(0.1)
-            dev.write_w_validation("TRIG:IMM")              # ВЫСТРЕЛ: 1 А → 5 А на 1 мс → 1 А
+            dev._write_w_validation("TRIG:IMM")              # ВЫСТРЕЛ: 1 А → 5 А на 1 мс → 1 А
 
 
 # ======================================================================================================================
