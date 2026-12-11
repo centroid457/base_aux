@@ -9,7 +9,6 @@ from base_aux.base_lambdas.m1_lambda import *
 
 # ======================================================================================================================
 class BytePkgLayout:
-    # todo: add CRC??? as in BytePackageLayout from base_aux.dytes!
     names_fmt: dict[str, str]
     _defaults: dict[str, Any | bytes | None]
     _bigendian: bool = True
@@ -21,7 +20,6 @@ class BytePkgLayout:
             names_fmt: dict[str, str],
             defaults: dict | bytes = None,
             bigendian: bool | None = None,
-
             cs_func: Checksum = None,
     ) -> None | NoReturn:
         self.names_fmt = names_fmt
@@ -128,13 +126,19 @@ class BytePkgLayout:
         for name, value in kwargs.items():
             if value is not None:
                 defaults_copy[name] = value
+        result = struct.pack(self._fmt, *defaults_copy.values())
 
-        return struct.pack(self._fmt, *defaults_copy.values())
+        if self._cs_func:
+            cs_value = self._cs_func(result)
+            defaults_copy[self._cs_func.fieldname] = cs_value
+            result = struct.pack(self._fmt, *defaults_copy.values())
+
+        return result
 
     def build_update(self, **kwargs) -> bytes | NoReturn:
-        new = self.build(**kwargs)
-        self._init_defaults(new)
-        return new
+        new_defaults = self.build(**kwargs)
+        self._init_defaults(new_defaults)
+        return new_defaults
 
     # ------------------------------------------------------------------------------------------------------------------
     def parse__to_tuple(self, source: bytes) -> tuple[int | float | bytes | Any] | NoReturn:
