@@ -1,6 +1,10 @@
 # ======================================================================================================================
 class ProtocolScpi_Ael83xx:
     # ЗНАЧЕНЕИЯ ON/OFF - можно заменить на 0/1!!!!
+    # ЧТЕНИЕ ЗНАЧЕНИЙ
+    # TRIG_DEL_Q = "TRIGger:DELay?"
+    # TRIG_DEL_MIN = "TRIGger:DELay? MIN"
+    # TRIG_DEL_MAX = "TRIGger:DELay? MAX"
 
     # ID ------------------------
     VER_SCPI = "SYST:VERS?"  # версия SCPI   =1999.0 =прибор следует стандарту SCPI 1999.0.
@@ -39,7 +43,6 @@ class ProtocolScpi_Ael83xx:
     OCP_LEV = "CURR:PROT:LEV {}"  # порог защиты по току
     OCP_DELAY = "CURR:PROT:DELay {}"  # задержка срабатывания
     OCP_STATE = "CURR:PROT:STATe {}"    # ON|OFF
-
     OCP_CLR = "INP:PROT:CLE"  # снять сработавшую защиту
 
     # ============================================================
@@ -62,40 +65,37 @@ class ProtocolScpi_Ael83xx:
     MODE = "MODE {}"  # [CCL/CCH +CVL/CVH +CRL/CRH +CP]
     FUNC = "FUNC {}"  # функция источника [STATic/TRANSIENT/LIST]
 
+    MODE_LIM = "{}:LIM {}"
+    MODE_LEV = "{}:LEV {}"              # работа вне окна триггера
+    MODE_TRIG_LEV = "{}:LEV:TRIG {}"    # работа в окне триггера
+    MODE_TRIG_TLEV = "{}:TLEV {}"       # время действия окна триггера
+    MODE_SLEQ_P = "{}:SLEW:POS {}"
+    MODE_SLEQ_N = "{}:SLEW:NEG {}"
+
     # 1=CURR ----------------------
-    CURR_LIM       = "CURR:LIM {}"           # ЕДИНЫЙ верхний предел тока
+    _CURR_LIM       = "CURR:LIM {}"           # ЕДИНЫЙ верхний предел тока
     # CURR:LIM — это единый предохранитель для всех источников задания.
     # Максимально допустимый ток, выше которого прибор не пустит ни уставку, ни динамику, ни триггер
     # защита от опечаток кода
-
-    CURR_LEV       = "CURR:LEV {}"           # установить ток, А
-    CURR_LEV_Q     = "CURR:LEV?"              # прочитать уставку
-
-    CURR_SLEW_POS  = "CURR:SLEW:POS {}"    # скорость нарастания
-    CURR_SLEW_NEG  = "CURR:SLEW:NEG {}"    # скорость спада
+    _CURR_LEV       = "CURR:LEV {}"           # установить ток, А
+    _CURR_SLEW_P  = "CURR:SLEW:POS {}"    # скорость нарастания
+    _CURR_SLEW_N  = "CURR:SLEW:NEG {}"    # скорость спада
 
     # 2=VOLT ----------------------
-    VOLT_LIM = "VOLT:LIM {}"
-
-    VOLT_LEV = "VOLT:LEV {}"
-    VOLT_LEV_Q = "VOLT:LEV?"
+    _VOLT_LIM = "VOLT:LIM {}"
+    _VOLT_LEV = "VOLT:LEV {}"
+    _VOLT_SLEW_P = "VOLT:SLEW:POS {}"   # скорость нарастания
+    _VOLT_SLEW_N = "VOLT:SLEW:NEG {}"   # скорость спада
 
     VOLT_START = "VOLT:STAR {}"  # стартовое напряжение
-
-    VOLT_SLEW_POS = "VOLT:SLEW:POS {}"   # скорость нарастания
-    VOLT_SLEW_NEG = "VOLT:SLEW:NEG {}"   # скорость спада
-
     VOLT_PLUS_ST = "VOLT:PLUS:STAT {}"  #=ON|OFF доп. источник +?
     VOLT_PLUS_LIM = "VOLT:PLUS:LIM {}"
 
     # 3=POW ----------------------
-    POW_LIM        = "POW:LIM {}"
-
-    POW_LEV        = "POW:LEV {}"
-    POW_LEV_Q      = "POW:LEV?"
-
-    POW_SLEW_POS   = "POW:SLEW:POS {}"
-    POW_SLEW_NEG   = "POW:SLEW:NEG {}"
+    _POW_LIM        = "POW:LIM {}"
+    _POW_LEV        = "POW:LEV {}"
+    _POW_SLEW_P   = "POW:SLEW:POS {}"
+    _POW_SLEW_N   = "POW:SLEW:NEG {}"
 
     # 4=RES ----------------------
     # тоже есть
@@ -112,17 +112,17 @@ class ProtocolScpi_Ael83xx:
     # POW_LEV   = "POW:LEV {}"
 
     # --- триггерные уставки (независимые регистры!) ---
-    CURR_TRIG = "CURR:LEV:TRIG {}"
-    VOLT_TRIG = "VOLT:LEV:TRIG {}"
-    RES_TRIG  = "RES:LEV:TRIG {}"
-    POW_TRIG  = "POW:LEV:TRIG {}"
+    # CURR_TRIG = "CURR:LEV:TRIG {}"
+    # VOLT_TRIG = "VOLT:LEV:TRIG {}"
+    # RES_TRIG  = "RES:LEV:TRIG {}"
+    # POW_TRIG  = "POW:LEV:TRIG {}"
 
     # --- время удержания триггерного уровня ---
     # время работы в ОКНЕ триггера (transient) Trigger LEVel / Time at LEVel
-    CURR_TLEV = "CURR:TLEV {}"
-    VOLT_TLEV = "VOLT:TLEV {}"
-    RES_TLEV  = "RES:TLEV {}"
-    POW_TLEV  = "POW:TLEV {}"
+    # CURR_TLEV = "CURR:TLEV {}"
+    # VOLT_TLEV = "VOLT:TLEV {}"
+    # RES_TLEV  = "RES:TLEV {}"
+    # POW_TLEV  = "POW:TLEV {}"
 
     # ============================================================
     # TRIGGER SUBSYSTEM
@@ -134,32 +134,26 @@ class ProtocolScpi_Ael83xx:
     #   BUS  — по шине (*TRG / Group Execute Trigger)
     #   EXT  — внешний сигнал на входе Trigger
     TRIG_SOUR = "TRIGger:SOURce {}" # [IMMediate|BUS|EXTernal]
-    TRIG_SOUR_Q = "TRIGger:SOURce?"
 
     # --- задержка триггера -------------------------------------------------
     # время от прихода триггера до применения триггерного уровня, секунды
     TRIG_DEL = "TRIGger:DELay {}"
-    TRIG_DEL_Q = "TRIGger:DELay?"
-    TRIG_DEL_MIN = "TRIGger:DELay? MIN"
-    TRIG_DEL_MAX = "TRIGger:DELay? MAX"
 
     # --- немедленный (программный) триггер ---------------------------------
     # без параметра: просто «выстрелить» сейчас
-    TRIG_IMM = "TRIGger:IMMediate"
+    TRIG_CALL = "TRIGger:IMMediate"
 
     # --- групповой триггер (IEEE 488.1 GET) --------------------------------
     # общая команда, длинной формы нет — всегда "*TRG"
     TRIG_GRP = "*TRG"
 
     # --- функция триггера (если поддерживается прошивкой) ------------------
-    TRIG_FUNC = "TRIGger:FUNCtion"
-    TRIG_FUNC_Q = "TRIGger:FUNCtion?"
+    TRIG_FUNC = "TRIGger:FUNCtion {}"
 
     # --- инициация ---------------------------------------------------------
     # CONTinuous ON  — после отработки сразу ждать следующий триггер
     # CONTinuous OFF — после одного триггера вернуться в idle
-    INIT_CONT = "INITiate:CONTinuous {}"    # [ON|OFF]
-    INIT_CONT_Q = "INITiate:CONTinuous?"
+    TRIG_CONT = "INITiate:CONTinuous {}"    # [ON|OFF]
 
     # IMMediate — перевести прибор в состояние «ожидание триггера» (один раз) - в чем отличие от обычного??
     INIT_IMM = "INITiate:IMMediate"

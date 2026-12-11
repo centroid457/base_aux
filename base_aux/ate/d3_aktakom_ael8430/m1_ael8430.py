@@ -20,6 +20,7 @@ class AktakomAel8340_Serial:
 
     def __init__(self, address: str):
         self._address = address
+        self._mode_system = "CURR"
 
     # ==================================================================================================================
     def __enter__(self) -> Self | None:
@@ -157,38 +158,39 @@ class AktakomAel8340_Serial:
         return result == 0
 
     # ------------------------------------------------------------------------------------------------------------------
-    def set_local(self) -> bool:
-        return self._write_w_validation(ProtocolScpi_Ael83xx.LOCAL)
+    def control_lock(self, local: bool = None, remote: bool = None, rwlock: bool = None) -> bool:
+        if local is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.LOCAL): return False
 
-    def set_remote(self) -> bool:
-        return self._write_w_validation(ProtocolScpi_Ael83xx.REMOTE)
+        if remote:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.REMOTE): return False
 
-    def set_rwlock(self) -> bool:
-        return self._write_w_validation(ProtocolScpi_Ael83xx.RWLOCK)
+        if rwlock:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.RWLOCK): return False
+
+        # final ------
+        return True
 
     # ------------------------------------------------------------------------------------------------------------------
-    def ocp_setup(self, lev: float = None, delay: float = None, state: bool = None) -> bool:
-        result = True
+    def control_ocp(self, lev: float = None, delay: float = None, state: bool = None, clear: bool = None) -> bool:
         if lev is not None:
-            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_LEV.format(lev))
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.OCP_LEV.format(lev)): return False
 
         if delay is not None:
-            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_DELAY.format(delay))
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.OCP_DELAY.format(delay)): return False
 
         if state is not None:
-            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_STATE.format(state))
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.OCP_STATE.format(state)): return False
 
-        return result
+        if clear:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.OCP_CLR): return False
 
-    def ocp_clear(self) -> bool:
-        return self._write_w_validation(ProtocolScpi_Ael83xx.OCP_CLR)
+        # final ------
+        return True
 
     # ------------------------------------------------------------------------------------------------------------------
-    def on(self) -> bool:
-        return self._write_w_validation(ProtocolScpi_Ael83xx.INP_STATE.format(1))
-
-    def off(self) -> bool:
-        return self._write_w_validation(ProtocolScpi_Ael83xx.INP_STATE.format(0))
+    def control_onoff(self, state: bool | int) -> bool:
+        return self._write_w_validation(ProtocolScpi_Ael83xx.INP_STATE.format(1 if state else 0))
 
     # ------------------------------------------------------------------------------------------------------------------
     def measure_a(self) -> float | None:
@@ -204,49 +206,76 @@ class AktakomAel8340_Serial:
         return self._query_float(ProtocolScpi_Ael83xx.MEAS_POW)
 
     # ------------------------------------------------------------------------------------------------------------------
-    def mode_setup(self, mode: str, func: str = None,  lim: float = None, lev: float = None, slewp: float = None, slewn: float = None,    trig: float = None, tlev: float = None) -> bool | NoReturn:
-        result = True
+    def control_mode(
+            self,
+            mode: str = None,
+            func: str = None,
 
+            lim: float = None,
+            lev: float = None,
+            slewp: float = None,
+            slewn: float = None,
+
+            trig_lev: float = None,
+            trig_tlev: float = None,
+    ) -> bool | NoReturn:
         # MODE ---------------------------------------------
-        if mode not in ProtocolScpi_Ael83xx.MODE_VARIANTS:
-            raise Exception(f"{mode=}! {ProtocolScpi_Ael83xx.MODE_VARIANTS}")
+        if mode is not None:
+            mode = mode.upper()
+            if mode not in ProtocolScpi_Ael83xx.MODE_VARIANTS:
+                raise Exception(f"{mode=}! {ProtocolScpi_Ael83xx.MODE_VARIANTS}")
 
-        if mode.startswith("CC"):
-            mode_system = 'CURR'
-        elif mode.startswith("CV"):
-            mode_system = 'VOLT'
-        elif mode.startswith("CR"):
-            mode_system = 'RES'
-        elif mode.startswith("CP"):
-            mode_system = 'POW'
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE.format(mode)): return False
 
+        # mode_system ---------------------------------------------
+        if mode:
+            if mode.startswith("CC"):
+                mode_system = 'CURR'
+            elif mode.startswith("CV"):
+                mode_system = 'VOLT'
+            elif mode.startswith("CR"):
+                mode_system = 'RES'
+            elif mode.startswith("CP"):
+                mode_system = 'POW'
 
+            self._mode_system = mode_system
 
+        # ---------------------------------------------
+        if func is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.FUNC.format(func)): return False
 
-
-
-
-
-
-
-
-
+        # values ---------------------------------------------
+        if lim is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_LIM.format(self._mode_system, lim)): return False
         if lev is not None:
-            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_LEV.format(lev))
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_LEV.format(self._mode_system, lim)): return False
+
+        if slewp is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_SLEQ_P.format(self._mode_system, slewp)): return False
+        if slewn is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_SLEQ_N.format(self._mode_system, slewn)): return False
+
+        if trig_lev is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRIG_LEV.format(self._mode_system, trig_lev)): return False
+        if trig_tlev is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRIG_TLEV.format(self._mode_system, trig_tlev)): return False
+
+        # final ------
+        return True
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def control_trig(self, source: str = None, delay: float = None, call: bool = None) -> bool | NoReturn:
+        if source is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_SOUR.format(source)): return False
 
         if delay is not None:
-            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_DELAY.format(delay))
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_DEL.format(delay)): return False
 
-        if state is not None:
-            result &= self._write_w_validation(ProtocolScpi_Ael83xx.OCP_STATE.format(state))
+        if call:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_CALL): return False
 
-        return result
-
-    # ------------------------------------------------------------------------------------------------------------------
-    def trig_setup(self, source, delay, ) -> bool: ...
-    def trig_call(self) -> bool: ...
-
-    # ------------------------------------------------------------------------------------------------------------------
+        # final ------
+        return True
 
 
 # ======================================================================================================================
