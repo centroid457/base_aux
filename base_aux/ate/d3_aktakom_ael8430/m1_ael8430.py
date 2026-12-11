@@ -15,6 +15,7 @@ class AktakomAel8340_Serial:
 
     TIMEOUT_CONNECT: float = 1.0
     TIMEOUT_WRITE: float = 1.0
+    # TIMEOUT_READ: float = 1.0   # нет такого!!!
 
     POST_WRITE_DELAY: float = 0.05
 
@@ -28,7 +29,7 @@ class AktakomAel8340_Serial:
 
     # ==================================================================================================================
     @classmethod
-    def get_detected__first(cls) -> Self | None:
+    def _get_detected__first(cls) -> Self | None:
         for address in Addresses_Serial().ADDRESSES_CASHED:
             with cls(address) as dev:
                 if dev is not None:
@@ -54,7 +55,12 @@ class AktakomAel8340_Serial:
     def _connect(self, timeout: float = None) -> bool:
         try:
             print(f"[{self._address}]_connect TRY")
-            self._conn = serial.Serial(self._address, baudrate=self.BAUDRATE, timeout=timeout or self.TIMEOUT_CONNECT, write_timeout=self.TIMEOUT_WRITE)
+            self._conn = serial.Serial(
+                self._address,
+                baudrate=self.BAUDRATE,
+                timeout=timeout or self.TIMEOUT_CONNECT,
+                write_timeout=self.TIMEOUT_WRITE,
+            )
             print(f"[{self._address}]_connect SUCCESS")
             # self._conn.open() # SerialException('Port is already open.')
 
@@ -101,8 +107,8 @@ class AktakomAel8340_Serial:
             print(f"[{self._address}]_write FAIL {exc!r}")
             return 0
 
-    def _read(self, timeout: int = 2000) -> str | None:
-        print(f"[{self._address}]_read TRY {timeout=}")
+    def _read(self) -> str | None:
+        print(f"[{self._address}]_read TRY")
         result = None
 
         try:
@@ -116,11 +122,11 @@ class AktakomAel8340_Serial:
         return result
 
     # ------------------------------------------------------------------------------------------------------------------
-    def _check__last_cmd__success(self, timeout: int = 2000) -> bool | None:
+    def _check__last_cmd__success(self) -> bool | None:
         if not self._write(ProtocolScpi_Ael83xx.ERR):
             return
 
-        response = self._read(timeout)
+        response = self._read()
         return response == '+0,"No error"'
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -235,13 +241,6 @@ class AktakomAel8340_Serial:
         # MODE ---------------------------------------------
         if mode is not None:
             mode = mode.upper()
-            if mode not in ProtocolScpi_Ael83xx.MODE_VARIANTS:
-                raise Exception(f"{mode=}! {ProtocolScpi_Ael83xx.MODE_VARIANTS}")
-
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE.format(mode)): return False
-
-        # mode_system ---------------------------------------------
-        if mode:
             if mode.startswith("CC"):
                 mode_system = 'CURR'
             elif mode.startswith("CV"):
@@ -252,6 +251,11 @@ class AktakomAel8340_Serial:
                 mode_system = 'POW'
 
             self._mode_system = mode_system
+
+            if mode not in ProtocolScpi_Ael83xx.MODE_VARIANTS:
+                raise Exception(f"{mode=}! {ProtocolScpi_Ael83xx.MODE_VARIANTS}")
+
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE.format(mode)): return False
 
         # ---------------------------------------------
         if func is not None:
@@ -294,7 +298,16 @@ class AktakomAel8340_Serial:
 # ======================================================================================================================
 class Test1:
     def test1__get_detected__first(self):
-        assert AktakomAel8340_Serial.get_detected__first() is not None
+        dev = AktakomAel8340_Serial._get_detected__first()
+        assert dev is not None
+
+    def test2__values(self):
+        dev = AktakomAel8340_Serial._get_detected__first()
+        assert dev is not None
+        dev.measure_a()
+        dev.measure_v()
+        dev.measure_r()
+        dev.measure_p()
 
 
 # ======================================================================================================================
