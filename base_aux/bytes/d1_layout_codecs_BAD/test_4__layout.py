@@ -1,12 +1,10 @@
 import pytest
 
 from base_aux.base_lambdas.m1_lambda import Lambda
-from base_aux.base_values.m3_exceptions import Exc__WrongUsage
 
-from base_aux.bytes.m1_checksum import sum8__xor44__atorch_dl24
-from base_aux.bytes.m2_codecs import BytesCodec_Raw, BytesCodec_UInt, BytesCodec_Bool
-from base_aux.bytes.m3_fieldspec import *
-from base_aux.bytes.m4_layout import BytePackageLayout
+from base_aux.bytes.m2_checksum import sum8__xor44__atorch_dl24
+from base_aux.bytes.d1_layout_codecs_BAD.m3_fieldspec import *
+from base_aux.bytes.d1_layout_codecs_BAD.m4_layout import BytePackageLayout
 
 
 # ======================================================================================================================

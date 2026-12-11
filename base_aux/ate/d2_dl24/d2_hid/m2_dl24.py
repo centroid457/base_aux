@@ -3,7 +3,7 @@ import time
 import hid
 
 from base_aux.ate.d2_dl24.d2_hid.m1_protocol import *
-from base_aux.bytes.m0_typing import TYPING__BYTES_DRAFT
+from base_aux.bytes.m1_typing import TYPING__BYTES_DRAFT
 
 
 # ======================================================================================================================

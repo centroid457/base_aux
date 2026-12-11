@@ -1,7 +1,7 @@
 import pytest
 
 from base_aux.base_lambdas.m1_lambda import Lambda
-from base_aux.bytes.m0_typing import *
+from base_aux.bytes.m1_typing import *
 
 
 # ======================================================================================================================

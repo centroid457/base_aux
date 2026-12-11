@@ -5,7 +5,7 @@ from functools import wraps
 import struct
 
 from base_aux.base_values.m3_exceptions import *
-from base_aux.bytes.m0_typing import *
+from base_aux.bytes.m1_typing import *
 
 
 # ======================================================================================================================

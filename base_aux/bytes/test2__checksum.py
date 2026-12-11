@@ -1,6 +1,6 @@
 import pytest
 
-from base_aux.bytes.m1_checksum import *
+from base_aux.bytes.m2_checksum import *
 
 
 # ======================================================================================================================

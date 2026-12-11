@@ -1,11 +1,7 @@
-import pytest
-import json
-
 from base_aux.base_lambdas.m1_lambda import *
-from base_aux.base_values.m3_exceptions import *
 
-from base_aux.bytes.m1_checksum import *
-from base_aux.bytes.m5_pckg import *
+from base_aux.bytes.m2_checksum import *
+from base_aux.bytes.d1_layout_codecs_BAD.m5_pckg import *
 
 
 # ======================================================================================================================

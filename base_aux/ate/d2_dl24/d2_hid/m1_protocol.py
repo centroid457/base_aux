@@ -1,4 +1,4 @@
-from base_aux.ate.d2_dl24.d2_hid.m0_byte_layout import *
+from base_aux.bytes.d2_layout.m1_layout import *
 
 
 # ======================================================================================================================
