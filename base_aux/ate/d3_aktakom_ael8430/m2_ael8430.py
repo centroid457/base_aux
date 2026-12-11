@@ -84,7 +84,10 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
 
     # ------------------------------------------------------------------------------------------------------------------
     def control_onoff(self, state: bool | int) -> bool:
-        return self._write_w_validation(ProtocolScpi_Ael83xx.INP_STATE.format(1 if state else 0))
+        return self._write_w_validation(ProtocolScpi_Ael83xx.STATE_ONOFF.format(1 if state else 0))
+
+    def control_abort(self) -> bool:
+        return self._write_w_validation(ProtocolScpi_Ael83xx.ABORT_TRIG_TRANS)
 
     # ------------------------------------------------------------------------------------------------------------------
     def measure_a(self) -> float | None:
@@ -100,7 +103,7 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
         return self._query_float(ProtocolScpi_Ael83xx.MEAS_POW)
 
     # ------------------------------------------------------------------------------------------------------------------
-    def control_mode(
+    def control_subsystem(
             self,
             mode: str = None,
             func: str = None,
@@ -127,14 +130,16 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
 
             self._mode_subsystem = mode_subsystem
 
-            if mode not in ProtocolScpi_Ael83xx.MODE_VARIANTS:
-                raise Exception(f"{mode=}! {ProtocolScpi_Ael83xx.MODE_VARIANTS}")
+            if mode not in ProtocolScpi_Ael83xx.VARIANTS__MODE:
+                raise Exception(f"{mode=}! {ProtocolScpi_Ael83xx.VARIANTS__MODE}")
 
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE.format(mode)): return False
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.SOURCE_MODE.format(mode)): return False
 
         # ---------------------------------------------
         if func is not None:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.FUNC.format(func)): return False
+            if func not in ProtocolScpi_Ael83xx.VARIANTS__FUNC:
+                raise Exception(f"{func=}! {ProtocolScpi_Ael83xx.VARIANTS__FUNC}")
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.SOURCE_FUNC.format(func)): return False
 
         # values ---------------------------------------------
         if lim is not None:
@@ -148,23 +153,35 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
             if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_SLEQ_N.format(self._mode_subsystem, slewn)): return False
 
         if trig_lev is not None:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRIG_LEV.format(self._mode_subsystem, trig_lev)): return False
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_LEV_TRIG.format(self._mode_subsystem, trig_lev)): return False
         if trans_tlev is not None:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRANS_TLEV.format(self._mode_subsystem, trans_tlev)): return False
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TLEV_TRANS.format(self._mode_subsystem, trans_tlev)): return False
 
         # final ------
         return True
 
     # ------------------------------------------------------------------------------------------------------------------
-    def control_trig(self, source: str = None, delay: float = None, call: bool = None) -> bool | NoReturn:
+    def control_trig(
+            self,
+            source: str = None,
+            delay: float = None,
+            init: bool = True,
+            call: bool = None,
+            abort: bool = None,
+    ) -> bool | NoReturn:
         if source is not None:
             if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_SOUR.format(source)): return False
 
         if delay is not None:
             if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_DEL.format(delay)): return False
 
+        if init:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_INIT_IMM): return False
+
         if call:
             if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_CALL): return False
+        if abort:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.ABORT_TRIG_TRANS): return False
 
         # final ------
         return True
@@ -179,6 +196,8 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
 
             rtime: float = None,
             ftime: float = None,
+
+            abort: bool = None,
     ) -> bool | NoReturn:
         if mode is not None:
             if mode not in ProtocolScpi_Ael83xx.TRANS_MODE__VARIANTS:
@@ -195,6 +214,9 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
             if not self._write_w_validation(ProtocolScpi_Ael83xx.TRANS_RTIME.format(rtime)): return False
         if ftime is not None:
             if not self._write_w_validation(ProtocolScpi_Ael83xx.TRANS_FTIME.format(ftime)): return False
+
+        if abort is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.ABORT_TRIG_TRANS): return False
 
         # final ------
         return True
@@ -225,7 +247,7 @@ class Test0_Examples:
             print(dev._query("*IDN?"))
 
             # 2. Режим стабилизации тока (CC), 2 А
-            dev._write_w_validation("SOUR:MODE CURR")
+            dev._write_w_validation("SOUR:SOURCE_MODE CURR")
             dev._write_w_validation("CURR:LIM 5.0")
             dev._write_w_validation("CURR:LEV 2.0")
             dev._write_w_validation("CURR:SLEW:POS 1.0")
@@ -253,14 +275,41 @@ class Test0_Examples:
     def test2__show_trigger(self):
         with AktakomAel8340_ScpiSerial("COM3") as dev:
             # пример использования триггера
-            dev._write_w_validation("SOUR:MODE CURR")
+            dev._write_w_validation("SOUR:SOURCE_MODE CURR")
             dev._write_w_validation("CURR:LEV 1.0")          # базовый 1 А
             dev._write_w_validation("CURR:LEV:TRIG 5.0")     # триггерный 5 А   (CURR_TRIG)
             dev._write_w_validation("TRIG:SOUR IMM")         # источник — программный
             dev._write_w_validation("TRIG:DEL 0")            # без задержки
             dev._write_w_validation("INP ON")                # нагрузка на базовом 1 А
             time.sleep(0.1)
+            dev._write_w_validation("INIT")                  # инициализация перез запуском
             dev._write_w_validation("TRIG:IMM")              # ВЫСТРЕЛ: 1 А → 5 А
+            time.sleep(0.1)
+            dev._write_w_validation("ABORT")                  # инициализация перез запуском
+
+            """
+ABORT
+This command only affects the trigger fuction. It clears all pending trigger settings, all pending trigger operation in
+transient or sequence test. It causes the trigger system return to the idel status. It also resets the WTG Bit of the
+Operation Condition Register.
+Command Syntax: ABORt
+
+Example: 
+    SOURCE_MODE CCH        Set the electronic load to enter into CCH mode;
+    CURR:TRIG 4     Set the trigger current value to 4A;
+    INIT            Perform a trigger initialization;
+    CURR:TRIG?      Query the trigger current level;
+        4.000E+0 The returned value is 4A;
+    TRIG            Send a trigger signal to conduct a trigger operation;
+                    The immediate current level is 4A;
+    CURR:TRIG 6     Set the trigger current level to 6A;
+    INIT            Perform a trigger initialization;
+    ABOR            Abort all peding trigger settings and return the trigger system to the idle status;
+    CURR:TRIG?      Query the trigger current level;
+        4.000E+0 The returned value is still 4A
+    TRIG            Send a trigger signal to conduct a trigger operation;
+        The trigger current value cannot be trigger and is needed to be reset
+            """
 
 
 # ======================================================================================================================

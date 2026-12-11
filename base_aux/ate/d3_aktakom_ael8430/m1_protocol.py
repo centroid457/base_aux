@@ -35,7 +35,7 @@ class ProtocolScpi_Ael83xx:
     ERR = "SYST:ERR?"  # следующая ошибка из очереди
     # -113,"Undefined header"
     # +0,"No error"
-    BEEP = "syst:BEEPER?"   # TODO: есть ли он???
+    BEEP = "syst:BEEPER?"
     SELFTEST = "*TST?"      # selftest --> 0=good n>0=fail
 
     # ============================================================
@@ -49,8 +49,8 @@ class ProtocolScpi_Ael83xx:
     # ============================================================
     # WORK ----------------------
     # ON OFF
-    INP_STATE = "INP {}"  # ON|OFF=или INP:STAT
-    INP_STATE_Q = "INP?"  # прочитать состояние
+    STATE_ONOFF = "INP {}"          # ON|OFF=или INP:STAT
+    ABORT_TRIG_TRANS = "ABORt"      # сброс триггера и transient
 
     # MEAS
     MEAS_CURR = "MEAS:CURR?"  # измеренный ток, А
@@ -62,15 +62,25 @@ class ProtocolScpi_Ael83xx:
     # MODES
 
     # 0=MODE ----------------------
-    MODE_VARIANTS = ['CCL', 'CCH', 'CVL', 'CVH', 'CRL', 'CRH', 'CP']
-    MODE = "MODE {}"  # [CCL/CCH +CVL/CVH +CRL/CRH +CP]
-    FUNC = "FUNC {}"  # функция источника [STATic/TRANSIENT/LIST]
+    SOURCE_MODE = "SOURCE:MODE {}"
+    VARIANTS__MODE = [
+        'CCL', 'CCH',
+        'CVL', 'CVH',
+        'CRL', 'CRH',
+        'CP',
+    ]
+    SOURCE_FUNC = "SOURCE:FUNC {}"
+    VARIANTS__FUNC = [
+        'STATic',
+        'TRANsient',
+        'LIST',
+    ]
 
     MODE_LIM = "{}:LIM {}"
     MODE_LEV = "{}:LEV {}"              # значение старта - для всех Trig/Trans
-    MODE_TRIG_LEV = "{}:LEV:TRIG {}"    # СТУПЕНЬКА
-    MODE_TRANS_TLEV = "{}:TLEV {}"      # ИМПУЛЬСЫ И ЦЕПОЧКИ
-    MODE_SLEQ_P = "{}:SLEW:POS {}"
+    MODE_LEV_TRIG = "{}:LEV:TRIG {}"    # СТУПЕНЬКА
+    MODE_TLEV_TRANS = "{}:TLEV {}"      # ИМПУЛЬСЫ И ЦЕПОЧКИ
+    MODE_SLEQ_P = "{}:SLEW:POS {}"      # скорость нарастания и спада
     MODE_SLEQ_N = "{}:SLEW:NEG {}"
 
     # 1=CURR ----------------------
@@ -78,55 +88,14 @@ class ProtocolScpi_Ael83xx:
     # CURR:LIM — это единый предохранитель для всех источников задания.
     # Максимально допустимый ток, выше которого прибор не пустит ни уставку, ни динамику, ни триггер
     # защита от опечаток кода
-    _CURR_LEV       = "CURR:LEV {}"           # установить ток, А
-    _CURR_SLEW_P  = "CURR:SLEW:POS {}"    # скорость нарастания
-    _CURR_SLEW_N  = "CURR:SLEW:NEG {}"    # скорость спада
 
-    # 2=VOLT ----------------------
-    _VOLT_LIM = "VOLT:LIM {}"
-    _VOLT_LEV = "VOLT:LEV {}"
-    _VOLT_SLEW_P = "VOLT:SLEW:POS {}"   # скорость нарастания
-    _VOLT_SLEW_N = "VOLT:SLEW:NEG {}"   # скорость спада
-
-    VOLT_START = "VOLT:STAR {}"     # стартовое напряжение когда нагрузка считает что устройство есть!
+    # 2=VOLT ---------------------- расширенный
+    VOLT_START = "VOLT:STARt {}"     # стартовое напряжение когда нагрузка считает что устройство есть!
     VOLT_PLUS_ST = "VOLT:PLUS:STAT {}"      #=ON|OFF доп. источник +?
     VOLT_PLUS_LIM = "VOLT:PLUS:LIM {}"
 
-    # 3=POW ----------------------
-    _POW_LIM        = "POW:LIM {}"
-    _POW_LEV        = "POW:LEV {}"
-    _POW_SLEW_P   = "POW:SLEW:POS {}"
-    _POW_SLEW_N   = "POW:SLEW:NEG {}"
-
-    # 4=RES ----------------------
-    # тоже есть
-
     # ============================================================
     # TRIGGER
-
-    # MDOE=применится только то настроенному РЕЖИМУ!!!
-
-    # --- базовые уставки --- работа вне окна триггера
-    # CURR_LEV  = "CURR:LEV {}"
-    # VOLT_LEV  = "VOLT:LEV {}"
-    # RES_LEV   = "RES:LEV {}"
-    # POW_LEV   = "POW:LEV {}"
-
-    # --- триггерные уставки (независимые регистры!) ---
-    # CURR_TRIG = "CURR:LEV:TRIG {}"
-    # VOLT_TRIG = "VOLT:LEV:TRIG {}"
-    # RES_TRIG  = "RES:LEV:TRIG {}"
-    # POW_TRIG  = "POW:LEV:TRIG {}"
-
-    # --- время удержания триггерного уровня ---
-    # время работы в ОКНЕ триггера (transient) Trigger LEVel / Time at LEVel
-    # CURR_TLEV = "CURR:TLEV {}"
-    # VOLT_TLEV = "VOLT:TLEV {}"
-    # RES_TLEV  = "RES:TLEV {}"
-    # POW_TLEV  = "POW:TLEV {}"
-
-    # ============================================================
-    # TRIGGER SUBSYSTEM
 
     # --- источник триггера -------------------------------------------------
     # ON
@@ -134,28 +103,35 @@ class ProtocolScpi_Ael83xx:
     #   IMM  — программный (TRIGger:IMMediate)
     #   BUS  — по шине (*TRG / Group Execute Trigger)
     #   EXT  — внешний сигнал на входе Trigger
-    TRIG_SOUR = "TRIGger:SOURce {}" # [IMMediate|BUS|EXTernal]
+    TRIG_SOUR = "TRIGger:SOURce {}" # [BUS|EXTernal|HOLD(IMMediate)]
     TRIG_DEL = "TRIGger:DELay {}"       # время от прихода триггера до применения триггерного уровня, секунды
-    TRIG_CALL = "TRIGger:IMMediate"     # просто «выстрелить» сейчас
+    TRIG_FUNC = "TRIGger:FUNCtion {}"   # TODO: find - функция триггера (если поддерживается прошивкой)
     TRIG_GRP = "*TRG" # групповой(IEEE 488.1 GET) общая команда, длинной формы нет — всегда "*TRG"
-    TRIG_FUNC = "TRIGger:FUNCtion {}"   # функция триггера (если поддерживается прошивкой)
 
     # --- инициация ---------------------------------------------------------
+    # IMMediate — перевести прибор в состояние «ожидание триггера»
+    # требование - обязательно перед подачей сигнала!!!
+    TRIG_INIT_IMM = "INITiate:IMMediate"
+    TRIG_INIT_CONT = "INITiate:CONTinuous {}"    # [ON|OFF] # ????
+
     # CONTinuous ON  — после отработки сразу ждать следующий триггер
     # CONTinuous OFF — после одного триггера вернуться в idle
-    TRIG_CONT = "INITiate:CONTinuous {}"    # [ON|OFF]
-
-    # IMMediate — перевести прибор в состояние «ожидание триггера» (один раз) - в чем отличие от обычного??
-    INIT_IMM = "INITiate:IMMediate"
+    TRIG_CALL = "TRIGger:IMMediate"     # просто «выстрелить» сейчас
 
     # ============================================================
     # Переходные процессы (Transient) ---------------------------
-    TRANS_MODE = "TRANS:MODE"
-    TRANS_MODE__VARIANTS = ['CONT', 'PULS', 'LIST']
+    TRANS_STATE = "TRANS:STATe {}"  # есть в дереве!!!
+    TRANS_MODE = "TRANS:SOURCE_MODE"
+    TRANS_MODE__VARIANTS = [    # ПРОВЕРЕН!!!
+        'CONT',     # непрерывный
+        'PULSe',    # одиночный
+        'TOGGle',   # каждый новый триггер - отработка нового фронта
+    ]
 
-    TRANS_LTIME = "TRANS:LTIME {}"     # время низкого уровня
+    TRANS_LTIME = "TRANS:LTIME {}"     # время низкого уровня   [0-10s]
     TRANS_HTIME = "TRANS:HTIME {}"     # время высокого уровня
-    TRANS_RTIME = "TRANS:RTIM {}"      # время нарастания
+
+    TRANS_RTIME = "TRANS:RTIM {}"      # время нарастания   [10us-10s]
     TRANS_FTIME = "TRANS:FTIM {}"      # время спада
 
     # ============================================================
