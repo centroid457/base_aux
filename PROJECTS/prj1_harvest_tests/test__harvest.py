@@ -1,7 +1,4 @@
-import json
-import re
-
-from base_aux.clients.m2_manager_1__serial import ClientManager_Serial
+from base_aux.buses.d1_addresses.m1_addresses_serial import Addresses_Serial
 from base_aux.aux_eq.m4_eq_valid3_derivatives import *
 
 from base_aux.versions.m3_derivatives import Version_Python
@@ -10,7 +7,7 @@ from base_aux.versions.m3_derivatives import Version_Python
 # ======================================================================================================================
 assert Version_Python() >= "3.12"
 
-manager = ClientManager_Serial()
+manager = Addresses_Serial()
 
 
 # ======================================================================================================================

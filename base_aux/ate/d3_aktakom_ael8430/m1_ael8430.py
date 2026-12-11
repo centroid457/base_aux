@@ -279,6 +279,14 @@ class AktakomAel8340_Serial:
 
 
 # ======================================================================================================================
+class Test1:
+    def test1__show_common(self):
+
+        with AktakomAel8340_Serial("COM3") as dev:
+            dev._write_w_validation("*RST")
+
+
+# ======================================================================================================================
 class Test0_Examples:
     def test1__show_common(self):
         with AktakomAel8340_Serial("COM3") as dev:

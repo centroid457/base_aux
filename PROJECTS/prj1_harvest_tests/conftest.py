@@ -1,12 +1,11 @@
 import os
 import socket
 from datetime import datetime
-import pytest
 
 from .settings_default import *
 from .utils import *
 
-from base_aux.clients.m2_manager_1__serial import ClientManager_Serial, ClientSerial
+from base_aux.buses.d1_addresses.m1_addresses_serial import Addresses_Serial
 from base_aux.aux_eq.m4_eq_valid3_derivatives import *
 from base_aux.loggers.m4_print__obj_proc_msg import PrintOPM
 
@@ -178,7 +177,7 @@ def _make_dev_2__serial() -> Harvest | None:
     Логика — вынесена из старого conftest, чтобы не дублировать.
     """
     found: list[Harvest] = []
-    for conn in ClientManager_Serial().make__not_occupied(can_open=True, baudrate=115200):
+    for conn in Addresses_Serial().make__not_occupied(can_open=True, baudrate=115200):
         print(f"try {conn=}")
         with conn:
 
@@ -339,7 +338,7 @@ def harvest(request, transport, option__iot_address, option__pre_skip) -> Harves
     Автоматически выбирает транспорт:
         - ClientDirect, если мы уже на устройстве (hostname ~ "harvest...");
         - ClientSsh, если задан --ssh <address>;
-        - ClientSerial через ClientManager_Serial — иначе.
+        - ClientSerial через Addresses_Serial — иначе.
 
     WIFI
     Vest=cdeVFR90!

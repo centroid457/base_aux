@@ -1,4 +1,5 @@
 from typing import *
+import pytest
 
 import glob
 import sys
@@ -11,8 +12,10 @@ from base_aux.clients.m1_client_1__serial import ClientSerial
 from base_aux.clients.m1_client_0__base import *
 
 
+# FIXME: FINISH SEPARATE Addresses/clients!!!
+
 # ======================================================================================================================
-class ClientManager_Serial:
+class Addresses_Serial:
     """
     GOAL
     work with serial objects! not simple addresses!!!
@@ -320,45 +323,20 @@ class ClientManager_Serial:
 
 
 # ======================================================================================================================
-def _explore__shorted():
-    victim = ClientManager_Serial().ADDRESSES_CASHED
-    print(victim)
-    victim = ClientManager_Serial().make__not_occupied__shorted()
+def test_1__addresses():
+    victim = Addresses_Serial().ADDRESSES_CASHED
     print(victim)
 
-    return
+
+def test_2__shorted():
+    victim = Addresses_Serial().make__not_occupied__shorted()
+    print(victim)
+
+
+def test_3__valid():
     schema_validate_ate = [("*HELP", EqValid_EQ_StrIc("UNKN")), ]
-    victim = ClientManager_Serial().make__not_occupied__validated_first(schema=schema_validate_ate, baudrate=115200, eol=b"\n")
+    victim = Addresses_Serial().make__not_occupied__validated_first(schema=schema_validate_ate, baudrate=115200, eol=b"\n")
     print(victim)
-
-
-def _explore_Atc():
-    class Ate(ClientSerial):
-        pass
-        BAUDRATE = 115200
-        EOL__SEND = b"\n"
-
-    result = Ate().get__wr_responses()
-
-    print(f"="*100)
-    print(f"="*100)
-    print(f"="*100)
-
-    for port, responses in result.items():
-        print(port, responses)
-    print()
-
-    """
-COM11 {'*:get name': 'PTB', '*:get addr': 1''/str(1)}
-COM4 {'*:get name': '*:get name', '*:get addr': '*:get addr'}
-COM3 {'*:get name': 'ATC', '*:get addr': 3''/str(3)}
-    """
-
-
-# ======================================================================================================================
-if __name__ == "__main__":
-    _explore__shorted()
-    pass
 
 
 # ======================================================================================================================
