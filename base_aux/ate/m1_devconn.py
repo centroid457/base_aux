@@ -3,7 +3,6 @@ import time
 
 import serial
 
-from base_aux.ate.d3_aktakom_ael8430.m0_protocol import ProtocolScpi_Ael83xx
 from base_aux.aux_eq.m4_eq_valid1_base import Base_EqValid
 from base_aux.buses.d1_addresses.m1_addresses_serial import Addresses_Serial
 
@@ -105,15 +104,6 @@ class DevConn_Serial(Base_DevConn):
         self.idn = None
         if self._conn:
             self._conn.close()
-
-    def _validate_connection(self) -> bool:
-        idn = self._query(ProtocolScpi_Ael83xx.IDN)
-        if idn and self.IDN_EQ == idn:
-            print(f"[{self._address}]_validate_connection OK [{idn=}]")
-            self.idn = idn
-            return True
-
-        return False
 
     # ==================================================================================================================
     def _write(self, data: str, _post_delay: float | None = None) -> int:

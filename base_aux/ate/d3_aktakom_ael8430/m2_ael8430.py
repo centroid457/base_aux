@@ -1,4 +1,4 @@
-from base_aux.ate.d3_aktakom_ael8430.m0_protocol import ProtocolScpi_Ael83xx
+from base_aux.ate.d3_aktakom_ael8430.m1_protocol import ProtocolScpi_Ael83xx
 from base_aux.ate.m1_devconn import DevConn_Serial
 from base_aux.aux_eq.m4_eq_valid3_derivatives import *
 from base_aux.buses.d1_addresses.m1_addresses_serial import *
@@ -21,6 +21,15 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
 
         response = self._read()
         return response == '+0,"No error"'
+
+    def _validate_connection(self) -> bool:
+        idn = self._query(ProtocolScpi_Ael83xx.IDN)
+        if idn and self.IDN_EQ == idn:
+            print(f"[{self._address}]_validate_connection OK [{idn=}]")
+            self.idn = idn
+            return True
+
+        return False
 
     # ==================================================================================================================
     # USER METHs
