@@ -12,7 +12,7 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._mode_system = "CURR"
+        self._mode_subsystem = "CURR"
 
     # ------------------------------------------------------------------------------------------------------------------
     def _check__last_cmd__success(self) -> bool | None:
@@ -117,15 +117,15 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
         if mode is not None:
             mode = mode.upper()
             if mode.startswith("CC"):
-                mode_system = 'CURR'
+                mode_subsystem = 'CURR'
             elif mode.startswith("CV"):
-                mode_system = 'VOLT'
+                mode_subsystem = 'VOLT'
             elif mode.startswith("CR"):
-                mode_system = 'RES'
+                mode_subsystem = 'RES'
             elif mode.startswith("CP"):
-                mode_system = 'POW'
+                mode_subsystem = 'POW'
 
-            self._mode_system = mode_system
+            self._mode_subsystem = mode_subsystem
 
             if mode not in ProtocolScpi_Ael83xx.MODE_VARIANTS:
                 raise Exception(f"{mode=}! {ProtocolScpi_Ael83xx.MODE_VARIANTS}")
@@ -138,19 +138,19 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
 
         # values ---------------------------------------------
         if lim is not None:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_LIM.format(self._mode_system, lim)): return False
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_LIM.format(self._mode_subsystem, lim)): return False
         if lev is not None:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_LEV.format(self._mode_system, lim)): return False
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_LEV.format(self._mode_subsystem, lim)): return False
 
         if slewp is not None:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_SLEQ_P.format(self._mode_system, slewp)): return False
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_SLEQ_P.format(self._mode_subsystem, slewp)): return False
         if slewn is not None:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_SLEQ_N.format(self._mode_system, slewn)): return False
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_SLEQ_N.format(self._mode_subsystem, slewn)): return False
 
         if trig_lev is not None:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRIG_LEV.format(self._mode_system, trig_lev)): return False
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRIG_LEV.format(self._mode_subsystem, trig_lev)): return False
         if trig_tlev is not None:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRIG_TLEV.format(self._mode_system, trig_tlev)): return False
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRIG_TLEV.format(self._mode_subsystem, trig_tlev)): return False
 
         # final ------
         return True
