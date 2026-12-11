@@ -4,6 +4,7 @@ import pytest
 
 from base_aux.ate.d3_aktakom_ael8430.m0_protocol import ProtocolScpi_Ael83xx
 from base_aux.aux_eq.m4_eq_valid3_derivatives import *
+from base_aux.buses.d1_addresses.m1_addresses_serial import *
 
 
 # ======================================================================================================================
@@ -12,15 +13,27 @@ class AktakomAel8340_Serial:
     EOL: bytes = b"\r\n"
     BAUDRATE: int = 9600
 
+    TIMEOUT_CONNECT: float = 1.0
+    TIMEOUT_WRITE: float = 1.0
+
     POST_WRITE_DELAY: float = 0.05
 
-    _conn: serial.Serial
+    _conn: serial.Serial = None
     _address: str
     idn: str | None = None
 
     def __init__(self, address: str):
         self._address = address
         self._mode_system = "CURR"
+
+    # ==================================================================================================================
+    @classmethod
+    def get_detected__first(cls) -> Self | None:
+        for address in Addresses_Serial().ADDRESSES_CASHED:
+            with cls(address) as dev:
+                if dev is not None:
+                    return dev
+        print()
 
     # ==================================================================================================================
     def __enter__(self) -> Self | None:
@@ -35,22 +48,22 @@ class AktakomAel8340_Serial:
         try:
             return self._conn.is_open
         except Exception as exc:
-            print(f"check_connected FAIL {exc!r}")
+            print(f"[{self._address}]check_connected FAIL {exc!r}")
             return False
 
-    def _connect(self) -> bool:
+    def _connect(self, timeout: float = None) -> bool:
         try:
-            print(f"_connect TRY")
-            self._conn = serial.Serial(self._address, baudrate=self.BAUDRATE, timeout=2)
-            print(f"_connect SUCCESS")
-            self._conn.open()
+            print(f"[{self._address}]_connect TRY")
+            self._conn = serial.Serial(self._address, baudrate=self.BAUDRATE, timeout=timeout or self.TIMEOUT_CONNECT, write_timeout=self.TIMEOUT_WRITE)
+            print(f"[{self._address}]_connect SUCCESS")
+            # self._conn.open() # SerialException('Port is already open.')
 
             if not self._validate_connection():
-                raise Exception(f"_connection NOT VALIDATED")
+                raise Exception(f"[{self._address}]_connection NOT VALIDATED")
 
             return True
         except Exception as exc:
-            print(f"_connect FAIL {exc!r}")
+            print(f"[{self._address}]_connect FAIL {exc!r}")
 
         return False
 
@@ -62,7 +75,7 @@ class AktakomAel8340_Serial:
     def _validate_connection(self) -> bool:
         idn = self._query(ProtocolScpi_Ael83xx.IDN)
         if idn and self.IDN_EQ == idn:
-            print(f"_validate_connection OK [{idn=}]")
+            print(f"[{self._address}]_validate_connection OK [{idn=}]")
             self.idn = idn
             return True
 
@@ -78,27 +91,27 @@ class AktakomAel8340_Serial:
         try:
             data_bytes = data.encode() + self.EOL
 
-            print(f"_write TRY [{data_bytes.hex(':').upper()}]")
+            print(f"[{self._address}]_write TRY [{data_bytes.hex(':').upper()}]")
             result = self._conn.write(data_bytes)
-            print(f"_write OK {result=}")
+            print(f"[{self._address}]_write OK {result=}")
             time.sleep(_post_delay)
             return result
 
         except Exception as exc:
-            print(f"_write FAIL {exc!r}")
+            print(f"[{self._address}]_write FAIL {exc!r}")
             return 0
 
     def _read(self, timeout: int = 2000) -> str | None:
-        print(f"_read TRY {timeout=}")
+        print(f"[{self._address}]_read TRY {timeout=}")
         result = None
 
         try:
             result_bytes = self._conn.readline()
-            print(f"_read bytes[{result_bytes}]")
+            print(f"[{self._address}]_read bytes[{result_bytes}]")
             result = result_bytes.decode().strip()
-            print(f"_read str[{result}]")
+            print(f"[{self._address}]_read str[{result}]")
         except Exception as exc:
-            print(f"_write FAIL {exc!r}")
+            print(f"[{self._address}]_write FAIL {exc!r}")
 
         return result
 
@@ -280,10 +293,8 @@ class AktakomAel8340_Serial:
 
 # ======================================================================================================================
 class Test1:
-    def test1__show_common(self):
-
-        with AktakomAel8340_Serial("COM3") as dev:
-            dev._write_w_validation("*RST")
+    def test1__get_detected__first(self):
+        assert AktakomAel8340_Serial.get_detected__first() is not None
 
 
 # ======================================================================================================================
