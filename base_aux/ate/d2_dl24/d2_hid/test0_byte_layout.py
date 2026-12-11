@@ -12,7 +12,7 @@ class Test0_BytePckgLayout():
         (">4h", 4),
         (">2s3xI", 2),  # (2s - одно, 3x пропускаем, I - одно)
     ])
-    def test_00__count_unpack_fields(self, fmt, expected):
+    def test00__count_unpack_fields(self, fmt, expected):
         Lambda(BytePkgLayout.count_unpack_fields, fmt).check_expected__assert(expected)
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -36,7 +36,7 @@ class Test0_BytePckgLayout():
         (dict(n1='s'), dict(n1=0), Exception),
 
     ])
-    def test_0__init(self, names_fmt, defaults, init_exception):
+    def test0__init(self, names_fmt, defaults, init_exception):
         Lambda(BytePkgLayout, names_fmt, defaults).check_expected__assert(BytePkgLayout if init_exception is None else init_exception)
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -60,9 +60,19 @@ class Test0_BytePckgLayout():
         (dict(n1='s'), dict(n1=b"\x00\x00"), dict(), b'\x00'),
         (dict(n1='s'), dict(n1=b"\x00\x00"), dict(), b'\x00'),
     ])
-    def test_1__build(self, names_fmt, defaults, values, expected):
+    def test1__build(self, names_fmt, defaults, values, expected):
         obj = BytePkgLayout(names_fmt, defaults)
         Lambda(obj.build, **values).check_expected__assert(expected)
+
+    def test2__build_update(self):
+        obj = BytePkgLayout(dict(n1='B', n2='B'))
+        assert obj.build() == b'\x00\x00'
+        assert obj.build(n1=1) == b'\x01\x00'
+        assert obj.build(n2=2) == b'\x00\x02'
+
+        assert obj.build_update() == b'\x00\x00'
+        assert obj.build_update(n1=1) == b'\x01\x00'
+        assert obj.build_update(n2=2) == b'\x01\x02'
 
     # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize("names_fmt, defaults, source, expected", [
@@ -71,7 +81,7 @@ class Test0_BytePckgLayout():
         (dict(n1='B'), dict(n1=9), b'\x01', dict(n1=1)),
         (dict(n1='B'), dict(n1=9), b'\x02', dict(n1=2)),
     ])
-    def test_2__parse__tuple_dict(self, names_fmt, defaults, source, expected):
+    def test3__parse__tuple_dict(self, names_fmt, defaults, source, expected):
         obj = BytePkgLayout(names_fmt, defaults)
         Lambda(obj.parse__to_tuple, source).check_expected__assert(tuple(expected.values()))
         Lambda(obj.parse__to_dict, source).check_expected__assert(expected)

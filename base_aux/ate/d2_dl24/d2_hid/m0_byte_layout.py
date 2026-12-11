@@ -110,6 +110,11 @@ class BytePkgLayout:
 
         return struct.pack(self._fmt, *defaults_copy.values())
 
+    def build_update(self, **kwargs) -> bytes | NoReturn:
+        new = self.build(**kwargs)
+        self._init_defaults(new)
+        return new
+
     # ------------------------------------------------------------------------------------------------------------------
     def parse__to_tuple(self, source: bytes) -> tuple[int | float | bytes | Any] | NoReturn:
         return struct.unpack(self._fmt, source)
