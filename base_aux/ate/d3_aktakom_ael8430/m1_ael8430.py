@@ -204,7 +204,7 @@ class AktakomAel8340_Serial:
         return self._query_float(ProtocolScpi_Ael83xx.MEAS_POW)
 
     # ------------------------------------------------------------------------------------------------------------------
-    def mode_setup(self, mode: str, func: str = "STAT",  lim: float = None, lev: float = None, slewp: float = None, slewn: float = None,    trig: float = None, tlev: float = None) -> bool | NoReturn:
+    def mode_setup(self, mode: str, func: str = None,  lim: float = None, lev: float = None, slewp: float = None, slewn: float = None,    trig: float = None, tlev: float = None) -> bool | NoReturn:
         result = True
 
         # MODE ---------------------------------------------

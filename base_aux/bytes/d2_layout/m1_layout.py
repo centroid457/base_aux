@@ -2,6 +2,8 @@ import struct
 from collections import namedtuple
 import re
 
+from base_aux.bytes.m1_typing import *
+from base_aux.bytes.m2_checksum import *
 from base_aux.base_lambdas.m1_lambda import *
 
 
@@ -11,10 +13,19 @@ class BytePkgLayout:
     names_fmt: dict[str, str]
     _defaults: dict[str, Any | bytes | None]
     _bigendian: bool = True
+    _cs_func: Checksum | None = None
 
     # ------------------------------------------------------------------------------------------------------------------
-    def __init__(self, names_fmt: dict[str, str], defaults: dict | bytes = None, bigendian: bool | None = None) -> None | NoReturn:
+    def __init__(
+            self,
+            names_fmt: dict[str, str],
+            defaults: dict | bytes = None,
+            bigendian: bool | None = None,
+
+            cs_func: Checksum = None,
+    ) -> None | NoReturn:
         self.names_fmt = names_fmt
+        self._cs_func = cs_func
 
         # NOTE: place before _defaults!!!
         if bigendian is not None:
@@ -83,8 +94,10 @@ class BytePkgLayout:
 
         # 2=DEFAULTS
         self._validate_or_raise__names_with_original(self._defaults)
-        self._validate_or_raise__names_nt_appropriate()
         self._validate_or_raise__values_with_fmt(self._defaults)
+
+        self._validate_or_raise__names_nt_appropriate()
+        self._validate_or_raise__cs_func()
 
     def _validate_or_raise__names_with_original(self, names: Iterable[str]) -> None | NoReturn:
         if not set(self.names_fmt).issuperset(set(names)):
@@ -97,6 +110,14 @@ class BytePkgLayout:
 
     def _validate_or_raise__values_with_fmt(self, source: dict[str, Any]) -> None | NoReturn:
         struct.pack(self._fmt, *source.values())
+
+    def _validate_or_raise__cs_func(self) -> None | NoReturn:
+        if self._cs_func is None:
+            return
+        if not isinstance(self._cs_func, Checksum):
+            raise Exception(f"Checksum! {self._cs_func!r}")
+        if self._cs_func.fieldname not in self.names_fmt:
+            raise Exception(f"{self._cs_func.fieldname=} not in {self.names_fmt=}")
 
     # ------------------------------------------------------------------------------------------------------------------
     def build(self, **kwargs) -> bytes | NoReturn:
