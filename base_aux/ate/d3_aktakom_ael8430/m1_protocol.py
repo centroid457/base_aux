@@ -44,6 +44,7 @@ class ProtocolScpi_Ael83xx:
     OCP_DELAY = "CURR:PROT:DELay {}"  # задержка срабатывания
     OCP_STATE = "CURR:PROT:STATe {}"    # ON|OFF
     OCP_CLR = "INP:PROT:CLE"  # снять сработавшую защиту
+    OCP_RST = "*OPC"    # снять бит
 
     # ============================================================
     # WORK ----------------------
@@ -66,9 +67,9 @@ class ProtocolScpi_Ael83xx:
     FUNC = "FUNC {}"  # функция источника [STATic/TRANSIENT/LIST]
 
     MODE_LIM = "{}:LIM {}"
-    MODE_LEV = "{}:LEV {}"              # работа вне окна триггера
-    MODE_TRIG_LEV = "{}:LEV:TRIG {}"    # работа в окне триггера
-    MODE_TRIG_TLEV = "{}:TLEV {}"       # время действия окна триггера
+    MODE_LEV = "{}:LEV {}"              # значение старта - для всех Trig/Trans
+    MODE_TRIG_LEV = "{}:LEV:TRIG {}"    # СТУПЕНЬКА
+    MODE_TRANS_TLEV = "{}:TLEV {}"      # ИМПУЛЬСЫ И ЦЕПОЧКИ
     MODE_SLEQ_P = "{}:SLEW:POS {}"
     MODE_SLEQ_N = "{}:SLEW:NEG {}"
 
@@ -87,8 +88,8 @@ class ProtocolScpi_Ael83xx:
     _VOLT_SLEW_P = "VOLT:SLEW:POS {}"   # скорость нарастания
     _VOLT_SLEW_N = "VOLT:SLEW:NEG {}"   # скорость спада
 
-    VOLT_START = "VOLT:STAR {}"  # стартовое напряжение
-    VOLT_PLUS_ST = "VOLT:PLUS:STAT {}"  #=ON|OFF доп. источник +?
+    VOLT_START = "VOLT:STAR {}"     # стартовое напряжение когда нагрузка считает что устройство есть!
+    VOLT_PLUS_ST = "VOLT:PLUS:STAT {}"      #=ON|OFF доп. источник +?
     VOLT_PLUS_LIM = "VOLT:PLUS:LIM {}"
 
     # 3=POW ----------------------
@@ -134,21 +135,10 @@ class ProtocolScpi_Ael83xx:
     #   BUS  — по шине (*TRG / Group Execute Trigger)
     #   EXT  — внешний сигнал на входе Trigger
     TRIG_SOUR = "TRIGger:SOURce {}" # [IMMediate|BUS|EXTernal]
-
-    # --- задержка триггера -------------------------------------------------
-    # время от прихода триггера до применения триггерного уровня, секунды
-    TRIG_DEL = "TRIGger:DELay {}"
-
-    # --- немедленный (программный) триггер ---------------------------------
-    # без параметра: просто «выстрелить» сейчас
-    TRIG_CALL = "TRIGger:IMMediate"
-
-    # --- групповой триггер (IEEE 488.1 GET) --------------------------------
-    # общая команда, длинной формы нет — всегда "*TRG"
-    TRIG_GRP = "*TRG"
-
-    # --- функция триггера (если поддерживается прошивкой) ------------------
-    TRIG_FUNC = "TRIGger:FUNCtion {}"
+    TRIG_DEL = "TRIGger:DELay {}"       # время от прихода триггера до применения триггерного уровня, секунды
+    TRIG_CALL = "TRIGger:IMMediate"     # просто «выстрелить» сейчас
+    TRIG_GRP = "*TRG" # групповой(IEEE 488.1 GET) общая команда, длинной формы нет — всегда "*TRG"
+    TRIG_FUNC = "TRIGger:FUNCtion {}"   # функция триггера (если поддерживается прошивкой)
 
     # --- инициация ---------------------------------------------------------
     # CONTinuous ON  — после отработки сразу ждать следующий триггер
@@ -157,6 +147,16 @@ class ProtocolScpi_Ael83xx:
 
     # IMMediate — перевести прибор в состояние «ожидание триггера» (один раз) - в чем отличие от обычного??
     INIT_IMM = "INITiate:IMMediate"
+
+    # ============================================================
+    # Переходные процессы (Transient) ---------------------------
+    TRANS_MODE = "TRANS:MODE"
+    TRANS_MODE__VARIANTS = ['CONT', 'PULS', 'LIST']
+
+    TRANS_LTIME = "TRANS:LTIME {}"     # время низкого уровня
+    TRANS_HTIME = "TRANS:HTIME {}"     # время высокого уровня
+    TRANS_RTIME = "TRANS:RTIM {}"      # время нарастания
+    TRANS_FTIME = "TRANS:FTIM {}"      # время спада
 
     # ============================================================
     # Examples
@@ -170,13 +170,6 @@ class ProtocolScpi_Ael83xx:
     LIST_CHAIN = "LIST:CHAIN"
     LIST_CLEAR = "LIST:CLE"
     LIST_SAVE = "LIST:SAVE"
-
-    # Переходные процессы (Transient) ---------------------------
-    TRANS_MODE = "TRANS:MODE"  # CONT | PULS | LIST
-    TRANS_LTIME = "TRANS:LTIME {s}"     # время низкого уровня
-    TRANS_HTIME = "TRANS:HTIME {s}"     # время высокого уровня
-    TRANS_RTIME = "TRANS:RTIM {s}"      # время нарастания
-    TRANS_FTIME = "TRANS:FTIM {s}"      # время спада
 
 
 # ======================================================================================================================

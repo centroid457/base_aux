@@ -111,7 +111,7 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
             slewn: float = None,
 
             trig_lev: float = None,
-            trig_tlev: float = None,
+            trans_tlev: float = None,
     ) -> bool | NoReturn:
         # MODE ---------------------------------------------
         if mode is not None:
@@ -149,8 +149,8 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
 
         if trig_lev is not None:
             if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRIG_LEV.format(self._mode_subsystem, trig_lev)): return False
-        if trig_tlev is not None:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRIG_TLEV.format(self._mode_subsystem, trig_tlev)): return False
+        if trans_tlev is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.MODE_TRANS_TLEV.format(self._mode_subsystem, trans_tlev)): return False
 
         # final ------
         return True
@@ -165,6 +165,36 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
 
         if call:
             if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_CALL): return False
+
+        # final ------
+        return True
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def control_trans(
+            self,
+            mode: str = None,
+
+            ltime: float = None,
+            htime: float = None,
+
+            rtime: float = None,
+            ftime: float = None,
+    ) -> bool | NoReturn:
+        if mode is not None:
+            if mode not in ProtocolScpi_Ael83xx.TRANS_MODE__VARIANTS:
+                raise Exception(f"{mode=}! {ProtocolScpi_Ael83xx.TRANS_MODE__VARIANTS}")
+
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRANS_MODE.format(mode)): return False
+
+        if ltime is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRANS_LTIME.format(ltime)): return False
+        if htime is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRANS_HTIME.format(htime)): return False
+
+        if rtime is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRANS_RTIME.format(rtime)): return False
+        if ftime is not None:
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRANS_FTIME.format(ftime)): return False
 
         # final ------
         return True
@@ -226,12 +256,11 @@ class Test0_Examples:
             dev._write_w_validation("SOUR:MODE CURR")
             dev._write_w_validation("CURR:LEV 1.0")          # базовый 1 А
             dev._write_w_validation("CURR:LEV:TRIG 5.0")     # триггерный 5 А   (CURR_TRIG)
-            dev._write_w_validation("CURR:TLEV 0.001")       # держать 1 мс    (CURR_TLEV)
             dev._write_w_validation("TRIG:SOUR IMM")         # источник — программный
             dev._write_w_validation("TRIG:DEL 0")            # без задержки
             dev._write_w_validation("INP ON")                # нагрузка на базовом 1 А
             time.sleep(0.1)
-            dev._write_w_validation("TRIG:IMM")              # ВЫСТРЕЛ: 1 А → 5 А на 1 мс → 1 А
+            dev._write_w_validation("TRIG:IMM")              # ВЫСТРЕЛ: 1 А → 5 А
 
 
 # ======================================================================================================================
