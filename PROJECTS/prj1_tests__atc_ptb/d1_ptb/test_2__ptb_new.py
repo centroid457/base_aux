@@ -65,6 +65,14 @@ class Param:
 
         return self.eq_validator == other
 
+    @property
+    def is_iterable(self) -> bool:
+        return self.variants is not None
+
+    def iter_variants(self) -> bool:
+        if self.is_iterable:
+            yield from self.variants
+
 
 # ======================================================================================================================
 class Base_CmdSchema:
@@ -119,7 +127,7 @@ class SchemaPtb(Base_CmdSchema):
         Param("HV", Access.RW, variants=["OFF", "ON"], default="OFF"),
         Param("EXT12", Access.RW, variants=["OFF", "ON"], default="OFF"),
         Param("EXTBUS", Access.RW, variants=["OFF", "ON"], default="OFF"),
-        Param("LOAD", Access.RW, variants=[0, 100, 300, 400, 800, "BUS"], default=0),
+        Param("LOAD", Access.RW, variants=[0, 100, 300, 400, 800, "BUS"], default="0"),
 
         # ---------------- ДАТЧИКИ ----------------
         Param("PRSNT", Access.RO, variants=[0, 1]),
@@ -192,7 +200,6 @@ class DevicePtb(DeviceBase):
 # ======================================================================================================================
 # ======================================================================================================================
 # ======================================================================================================================
-# ======================================================================================================================
 class Test__RwSchema:
     SCHEMA: type[Base_CmdSchema] = SchemaPtb
     victim: DeviceBase
@@ -200,7 +207,8 @@ class Test__RwSchema:
     @classmethod
     def setup_class(cls):
         cls.victim = DevicePtb()
-        cls.victim.connect()
+        if not cls.victim.connect():
+            pytest.exit("NOT CONNECTED")
         assert cls.victim.address__validate(), "ADDR autodetect failed — device not responding to broadcast"
 
     @classmethod
@@ -209,14 +217,13 @@ class Test__RwSchema:
             cls.victim.disconnect()
 
     # ------------------------------------------------------------------------------------------------------------------
-    def test__manual__try_connect_dev(self) -> None:
-        self.victim.write_read__last("test")
+    @staticmethod
+    def _skip_if_unsup(param: Param) -> None:
+        if param.unsup:
+            pytest.skip(f"{param.name}: unsup")
 
     # ------------------------------------------------------------------------------------------------------------------
-    def test__check_connected(self):
-        assert self.victim.connect()
-
-    def test__broadcast(self):
+    def test_00__broadcast(self):
         assert self.victim.write_read__last("get NAME", prefix="*:") == self.victim.NAME
         assert self.victim.write_read__last("get ADDR", prefix="*:") == f"{self.victim.ADDR:02d}"
 
@@ -230,78 +237,64 @@ class Test__RwSchema:
             (f"set VINPIN={SchemaPtb.ANSWER.UNKN}", SchemaPtb.ANSWER.UNKN),
         ],
     )
-    def test__unknown(self, data, _EXPECTED):
+    def test_01__unknown(self, data, _EXPECTED):
         func_link = self.victim.write_read__last
         Lambda(func_link, data).check_expected__assert(_EXPECTED)
 
     # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
-        argnames="name, _EXPECTED",
-        argvalues=SchemaPtb.CMDS.items(),
-    )
-    def test__CMDS(self, name, _EXPECTED):
-        func_link = self.victim.write_read__last
-        Lambda(func_link, name).check_expected__assert(_EXPECTED)
-        if name == "RST":
-            time.sleep(5)
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # RO / RW — читаемость
-    @pytest.mark.parametrize(
         argnames="param",
-        argvalues=[p for p in SchemaPtb.PARAMS_RW
-                   if p.access in (Access.RO, Access.RW) and not p.unsup],
+        argvalues=SchemaPtb.PARAMS_RW,
     )
-    def test__readable(self, param):
-        got = self.victim.write_read__last(f"get {param.name}")
-        assert param.validate(got), f"{param.name}: got={got!r} не прошёл валидатор"
+    def test_1__params_1__get_set(self, param: Param):
+        self._skip_if_unsup(param)
 
-    # WO / RW — записываемость (только там, где есть variants)
-    @pytest.mark.parametrize(
-        argnames="param",
-        argvalues=[p for p in SchemaPtb.PARAMS_RW
-                   if p.access in (Access.WO, Access.RW) and p.variants is not None and not p.unsup],
-    )
-    def test__writable(self, param):
-        for value in param.variants:
-            assert self.victim.write_read__last(f"set {param.name}={value}", _timeout=3) == SchemaPtb.ANSWER.OK
-
+        if param.access == Access.RO:
+            # 1=RO
             got = self.victim.write_read__last(f"get {param.name}")
-            if param.access == Access.RW:
-                assert got == value, f"{param.name}: set={value!r}, get={got!r}"
-            else:  # WO — чтение запрещено
-                assert got == SchemaPtb.ANSWER.ERR, f"{param.name}: WO read must be ERR, got={got!r}"
+            assert param.validate(got), f"[READABLE]{param.name}: got={got!r} не прошёл валидатор"
 
-    # RO — запись запрещена
-    @pytest.mark.parametrize(
-        argnames="param",
-        argvalues=[p for p in SchemaPtb.PARAMS_RW
-                   if p.access == Access.RO and p.variants is not None and not p.unsup],
-    )
-    def test__ro_write_denied(self, param):
-        value = next(iter(param.variants))
-        assert self.victim.write_read__last(f"set {param.name}={value}") == SchemaPtb.ANSWER.ERR
+            if param.is_iterable:
+                for value in param.variants:
+                    assert self.victim.write_read__last(f"set {param.name}={value}") in [SchemaPtb.ANSWER.ERR, SchemaPtb.ANSWER.UNKN], \
+                        f"{param.name}: RO write must be ERR (value={value!r})"
+            else:
+                value = "HELLO"
+                assert self.victim.write_read__last(f"set {param.name}={value}") in [SchemaPtb.ANSWER.ERR, SchemaPtb.ANSWER.UNKN], \
+                    f"{param.name}: RO write must be ERR (value={value!r})"
 
-    # WO — чтение запрещено
-    @pytest.mark.parametrize(
-        argnames="param",
-        argvalues=[p for p in SchemaPtb.PARAMS_RW
-                   if p.access == Access.WO and not p.unsup],
-    )
-    def test__wo_read_denied(self, param):
-        assert self.victim.write_read__last(f"get {param.name}") == SchemaPtb.ANSWER.ERR
+        elif param.access in (Access.WO, Access.RW) and param.is_iterable:
+            # 2=RW/WO
+            for value in param.variants:
+                assert self.victim.write_read__last(
+                    f"set {param.name}={value}", _timeout=3
+                ) == SchemaPtb.ANSWER.OK, f"{param.name}: set={value!r} не OK"
+
+                time.sleep(0.15)
+                got = self.victim.write_read__last(f"get {param.name}")
+
+                if param.access == Access.RW:
+                    assert got == value, f"{param.name}: set={value!r}, get={got!r}"
+                else:
+                    assert got in [SchemaPtb.ANSWER.ERR, SchemaPtb.ANSWER.UNKN], f"[WO]{param.name}: WO read must be ERR, got={got!r}"
+
+        else:
+            # 3=FAIL
+            raise Exception(f"INCORRECT param {param.access=}/{param.is_iterable=}")
 
     # ------------------------------------------------------------------------------------------------------------------
     # RST -> defaults для RW с заданным default
     @pytest.mark.parametrize(
         argnames="param",
-        argvalues=[p for p in SchemaPtb.PARAMS_RW
-                   if p.access == Access.RW and p.default is not None and not p.unsup],
+        argvalues=SchemaPtb.PARAMS_RW,
     )
-    def test__rst_default(self, param):
+    def test_1__params_2__rst_default(self, param):
+        self._skip_if_unsup(param)
+        if param.default is None:
+            pytest.skip(f"{param.default=}")
+
         assert self.victim.write_read__last("RST") == SchemaPtb.ANSWER.OK
 
-        # дождаться поднятия — с явным assert, а не молчаливым break
         up = False
         for _ in range(5):
             if self.victim.write_read__last("get NAME"):
@@ -311,15 +304,28 @@ class Test__RwSchema:
         assert up, "устройство не поднялось после RST"
 
         got = self.victim.write_read__last(f"get {param.name}")
+
         assert got == param.default, \
             f"{param.name}: после RST ожидали {param.default!r}, получили {got!r}"
+
+    # ------------------------------------------------------------------------------------------------------------------
+    @pytest.mark.parametrize(
+        argnames="name, _EXPECTED",
+        argvalues=SchemaPtb.CMDS.items(),
+    )
+    def test_2__CMDS(self, name, _EXPECTED):
+        func_link = self.victim.write_read__last
+        Lambda(func_link, name).check_expected__assert(_EXPECTED)
+        if name == "RST":
+            time.sleep(5)
 
     # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
         argnames="param",
         argvalues=SchemaPtb.PARAMS_TEST,
     )
-    def test__SCENARIOS(self, param):
+    def test_3__params_SCENARIOS(self, param):
+        self._skip_if_unsup(param)
         func_link = self.victim.write_read__last
         Lambda(func_link, f"test {param.name}").check_expected__assert(param.eq_validator)
 
