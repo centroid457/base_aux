@@ -2,7 +2,7 @@ from typing import *
 import pytest
 import time
 
-from base_aux.aux_expect.m1_expect_aux import *
+from base_aux.base_lambdas.m1_lambda import *
 from base_aux.versions.m2_version import Version
 from base_aux.valid.m1_valid_base import *
 from base_aux.base_values.m5_value_valid2_variants import *
@@ -263,7 +263,7 @@ class Test__UartSchema:
     )
     def test__unknown(self, data, _EXPECTED):
         func_link = self.victim.write_read__last
-        ExpectAux(func_link, data).check_assert(_EXPECTED)
+        Lambda(func_link, data).check_expected__assert(_EXPECTED)
 
     # -----------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
@@ -275,7 +275,7 @@ class Test__UartSchema:
             return
 
         func_link = self.victim.write_read__last
-        ExpectAux(func_link, name).check_assert(_EXPECTED)
+        Lambda(func_link, name).check_expected__assert(_EXPECTED)
 
         if name == "RST":
             time.sleep(5)
@@ -287,7 +287,7 @@ class Test__UartSchema:
     )
     def test__RO(self, name, _EXPECTED):
         func_link = self.victim.write_read__last
-        ExpectAux(func_link, f"get {name}").check_assert(_EXPECTED)
+        Lambda(func_link, f"get {name}").check_expected__assert(_EXPECTED)
 
     # -----------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
@@ -335,7 +335,7 @@ class Test__UartSchema:
     )
     def test__SCENARIOS(self, name, _EXPECTED):
         func_link = self.victim.write_read__last
-        ExpectAux(func_link, f"test {name}").check_assert(_EXPECTED)
+        Lambda(func_link, f"test {name}").check_expected__assert(_EXPECTED)
 
 
 # =====================================================================================================================
