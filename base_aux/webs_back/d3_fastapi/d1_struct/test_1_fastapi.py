@@ -1,6 +1,6 @@
 import requests
 
-from base_aux.base_types.m2_info import ObjectInfo
+from base_aux.debugs.m1_info import ObjectInfo
 from base_aux.webs_back.d3_fastapi.d2_start.m0_start2_py1_thread import ServerFastApi_Thread
 
 

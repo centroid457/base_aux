@@ -3,7 +3,6 @@ from typing import *
 # import os
 # os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
 
-from base_aux.base_types.m2_info import ObjectInfo
 import docker
 # from docker.models.containers import Container
 # import testcontainers

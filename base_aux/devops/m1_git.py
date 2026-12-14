@@ -1,13 +1,7 @@
-from typing import *
-
-from urllib.parse import urlparse
-
 from base_aux.aux_text.m1_text_aux import TextAux
 from base_aux.path1_dir.m2_dir import *
 
-from base_aux.aux_text.m5_re2_attemps import ReAttemptsFirst
-
-from base_aux.base_types.m2_info import ObjectInfo
+from base_aux.debugs.m1_info import ObjectInfo
 
 try:
     import git  # GITPYTHON # need try statement! if not installed git.exe raise Exc even if module was setup!!!

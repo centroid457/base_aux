@@ -1,6 +1,4 @@
 from base_aux.loggers.m2_logger import *
-from base_aux.base_types.m2_info import ObjectInfo
-
 
 # USAGE-1=DIRECT ===================================
 logger0 = Logger(log_enable=True)

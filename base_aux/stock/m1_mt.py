@@ -1,15 +1,12 @@
-import threading
-
 import MetaTrader5 as mt5
 
-from base_aux.aux_np_pd.m0_typing  import *
 from base_aux.aux_np_pd.m2_time_series import *
 from base_aux.aux_np_pd.m3_indicators import *
 from base_aux.stock.m0_symbols import *
 
 from base_aux.privates.m1_privates import *
 from base_aux.alerts.m1_alert0_base import *
-from base_aux.base_types.m2_info import *
+from base_aux.debugs.m1_info import *
 from base_aux.aux_attr.m4_kits import *
 from base_aux.loggers.m1_print_state import *
 

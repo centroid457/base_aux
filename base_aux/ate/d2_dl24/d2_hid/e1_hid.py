@@ -1,10 +1,6 @@
 import hid
-import json
-import pytest
-import time
 import struct
 
-from base_aux.base_types.m2_info import *
 # from base_aux.aux_attr.m4_dump1_dumping1_dict import *
 
 

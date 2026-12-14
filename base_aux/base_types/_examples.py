@@ -1,5 +1,5 @@
 from base_aux.base_values.m4_primitives import *
-from base_aux.base_types.m2_info import *
+from base_aux.debugs.m1_info import *
 
 
 # =====================================================================================================================

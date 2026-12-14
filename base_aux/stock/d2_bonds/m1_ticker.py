@@ -4,7 +4,7 @@ import re
 from t_tech.invest import AsyncClient
 from t_tech.invest.schemas import InstrumentStatus
 
-from base_aux.base_types.m2_info import *
+from base_aux.debugs.m1_info import *
 
 
 TOKEN = os.getenv("TTOKEN")

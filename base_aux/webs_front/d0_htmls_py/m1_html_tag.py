@@ -1,8 +1,4 @@
-from typing import *
 from bs4 import BeautifulSoup
-from base_aux.alerts.m2_select import *
-from base_aux.alerts.m1_alert0_base import *
-from base_aux.base_types.m2_info import *
 from base_aux.chains.m1_chains import *
 
 

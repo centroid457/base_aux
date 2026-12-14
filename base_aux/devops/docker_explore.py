@@ -1,12 +1,9 @@
 import os
 os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
 
-from typing import *
 from testcontainers.rabbitmq import RabbitMqContainer
 import pika
 import time
-
-from base_aux.base_types.m2_info import ObjectInfo
 
 
 # =====================================================================================================================

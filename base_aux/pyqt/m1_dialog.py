@@ -14,7 +14,7 @@ from base_aux.aux_datetime.m1_sleep import Sleep
 
 from base_aux.pyqt.m0_static import COLOR_TUPLE_RGB
 
-from base_aux.base_types.m2_info import ObjectInfo
+from base_aux.debugs.m1_info import ObjectInfo
 
 
 # SET ============================================================================================================

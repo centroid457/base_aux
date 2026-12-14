@@ -15,8 +15,6 @@
 import pytest
 import datetime
 import os
-from base_aux.base_types.m2_info import ObjectInfo
-
 
 # ======================================================================================================================
 print(f"[pytest.STAGE.pytest_unconfigure]START")

@@ -1,6 +1,6 @@
 # [conftest.py]
 import pytest
-from base_aux.base_types.m2_info import ObjectInfo
+
 
 class Fixtures:
     @pytest.fixture(scope="session")
@@ -18,6 +18,5 @@ class Fixtures:
 
 
 # [test.py]
-import pytest
 def test__1(harvest):
     assert harvest is None

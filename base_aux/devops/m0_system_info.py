@@ -10,8 +10,6 @@ import psutil
 from starlette.requests import Request
 
 from base_aux.devops.m1_git import Git
-from base_aux.base_types.m2_info import ObjectInfo
-
 
 # FIXME
 #   add multiton with singleton static??

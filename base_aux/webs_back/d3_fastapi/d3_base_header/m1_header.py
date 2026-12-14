@@ -1,11 +1,8 @@
 import uvicorn
-from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from base_aux.devops.m0_system_info import *
-from base_aux.base_types.m2_info import ObjectInfo
 from base_aux.webs_back.d3_fastapi.d0_info.m0_info import *
 
 

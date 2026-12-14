@@ -1,13 +1,5 @@
-from typing import *
-from base_aux.base_lambdas.m1_lambda import *
-
-from base_aux.aux_np_pd.m0_typing import *
-import numpy as np
-from numpy import dtype
-
 from base_aux.aux_np_pd.m1_np import *
-from base_aux.base_types.m0_static_typing import *
-from base_aux.base_types.m2_info import *
+from base_aux.debugs.m1_info import *
 
 
 # =====================================================================================================================

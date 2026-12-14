@@ -1,9 +1,8 @@
 import time
-import pytest
 
 from PyQt5.QtCore import QThread
 
-from base_aux.base_types.m2_info import *
+from base_aux.debugs.m1_info import *
 
 
 # =====================================================================================================================
