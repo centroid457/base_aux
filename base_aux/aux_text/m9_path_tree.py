@@ -108,7 +108,7 @@ class PathTree:
             return {item: None for item in value}
         if isinstance(value, dict):
             return {k: PathTree._normalize(v) for k, v in value.items()}
-        raise TypeError(f"Schema must be set or dict, got {type(value).__name__}")
+        raise TypeError(f"SchemaPtb must be set or dict, got {type(value).__name__}")
 
     def _deep_merge(self, base: dict, new: dict) -> None:
         """Рекурсивно вливает new в base, модифицируя base на месте."""

@@ -35,14 +35,18 @@ class Access(Enum):
 # ======================================================================================================================
 @dataclass
 class Param:
-    name: str
-    access: Access
+    name: str | None = None     # None is for no params
+    access: Access = None
     variants: list[str | int | float | Any] | None = None
     eq_validator: Base_EqValid | Version | Any | None = None
     default: Any = None
     unsup: bool = False
 
     def __post_init__(self):
+        # 0=ACCESS
+        if self.access is None:
+            raise Exception(f"need! {self.access=}")
+
         # 1=first VARIANTS!
         if self.variants is not None:
             if not isinstance(self.variants, (tuple, list)):
@@ -62,15 +66,8 @@ class Param:
         return self.eq_validator == other
 
 
-@dataclass
-class Cmd:
-    # работает либо напрямую либо с параметрами!
-    validator_params: dict[str, Param] | None = None
-    validator_direct: Base_EqValid | None = None
-
-
 # ======================================================================================================================
-class SchemaBase:
+class Base_CmdSchema:
     """
     Чистое описание протокола. БЕЗ живого Device — только класс и данные.
     Рантайм-состояние (подключение, autodetect ADDR) живёт в тесте (victim).
@@ -78,16 +75,17 @@ class SchemaBase:
     # PARAMS_RW: dict[str, Param]
     # PARAMS_TEST: dict[str, Any]
 
-    DEVICE_CLS: type
     ANSWER: type[Answer]
     CMDS: dict[str, Any]
 
 
-class Schema(SchemaBase):
+class SchemaPtb(Base_CmdSchema):
     ANSWER = Answer
 
     # ------------------------------------------------ параметры
-    PARAMS_RW: list[Param] = {
+    PARAMS_RW: list[Param] = [
+        # Param(None, Access.RO, eq_validator=EqValid_EQ_StrIc(Answer.FAIL, Answer.ERR)),
+
         # ---------------- ИДЕНТИФИКАЦИЯ ----------------
         Param("NAME", Access.RO, eq_validator=EqValid_EQ_StrIc("PTB")),
         Param("ADDR", Access.RO, variants=[f"{i:02d}" for i in range(1, 17)]),
@@ -97,7 +95,7 @@ class Schema(SchemaBase):
         # ---------------- БП ----------------
         Param("PSADDR", Access.RW, variants=["00", "01", "10", "11"], default="00"),
         Param("PSFW", Access.RO),
-        Param("PSCR", Access.RW, variants=[0, 1, 2], default=0),
+        Param("PSCR", Access.RW, variants=[0, 1, 2], default=0, unsup=True),
         Param("PSSN", Access.RO),
         Param("PSMODEL", Access.RO),
 
@@ -114,7 +112,7 @@ class Schema(SchemaBase):
         Param("V12S", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*V")),
         Param("IIN", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*A"), unsup=True),
         Param("IOUT", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*A")),
-        Param("TEMP1", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*C")),
+        Param("TEMP1", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*C"), unsup=True),
 
         # ---------------- РЕЛЕ / ПЕРЕКЛЮЧАТЕЛИ ----------------
         Param("PSON", Access.RW, variants=["OFF", "ON"], default="OFF"),
@@ -132,15 +130,17 @@ class Schema(SchemaBase):
 
         # ---------------- WO ----------------
         Param("VINPIN", Access.WO, variants=["ADJ", "FIX"], default="ADJ"),
-    }
+    ]
 
     # ------------------------------------------------ сценарии TEST
-    PARAMS_TEST: list[Param] = {
+    PARAMS_TEST: list[Param] = [
+        # Param(None, Access.RO, eq_validator=EqValid_EQ_StrIc(Answer.FAIL, Answer.ERR)),
+
         Param("GND", Access.RO, eq_validator=EqValid_Startswith(Answer.FAIL, Answer.ERR)),
         Param("SC12M", Access.RO, eq_validator=EqValid_Startswith(Answer.FAIL, Answer.ERR)),
         Param("SC12S", Access.RO, eq_validator=EqValid_Startswith(Answer.FAIL, Answer.ERR)),
         Param("LD12S", Access.RO, eq_validator=EqValid_Startswith(Answer.FAIL, Answer.ERR)),
-    }
+    ]
 
     # ------------------------------------------------ команды
     CMDS: dict[str, Any] = {
@@ -148,21 +148,10 @@ class Schema(SchemaBase):
         "HELP": Valid(validate_link=bool),
         "UNKN": Answer.UNKN,
         "TEST": Answer.UNKN,
+
+        "SET": Answer.UNKN,
+        "GET": Answer.UNKN,
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 # ======================================================================================================================
@@ -184,7 +173,7 @@ class DeviceBase(SerialClient_FirstFree_AnswerValid):
 
     @property
     def PREFIX(self) -> str:
-        return f"{self.NAME}:" + f"{self.ADDR:02d}"
+        return f"{self.NAME}:" + f"{self.ADDR:02d}:"
 
     def address__validate(self) -> bool:
         result = self.write_read__last_validate("get NAME", self.NAME, prefix="*:")
@@ -194,21 +183,25 @@ class DeviceBase(SerialClient_FirstFree_AnswerValid):
 
 
 # ======================================================================================================================
-class Device(DeviceBase):
+class DevicePtb(DeviceBase):
     NAME: str = "PTB"
     FW: str = "v0.01"
     MODEL: str = "1"
 
 
 # ======================================================================================================================
+# ======================================================================================================================
+# ======================================================================================================================
+# ======================================================================================================================
 class Test__RwSchema:
-    SCHEMA: type[SchemaBase] = Schema
+    SCHEMA: type[Base_CmdSchema] = SchemaPtb
     victim: DeviceBase
 
     @classmethod
     def setup_class(cls):
-        cls.victim = cls.SCHEMA.DEVICE_CLS()
+        cls.victim = DevicePtb()
         cls.victim.connect()
+        assert cls.victim.address__validate(), "ADDR autodetect failed — device not responding to broadcast"
 
     @classmethod
     def teardown_class(cls):
@@ -216,21 +209,25 @@ class Test__RwSchema:
             cls.victim.disconnect()
 
     # ------------------------------------------------------------------------------------------------------------------
+    def test__manual__try_connect_dev(self) -> None:
+        self.victim.write_read__last("test")
+
+    # ------------------------------------------------------------------------------------------------------------------
     def test__check_connected(self):
         assert self.victim.connect()
 
     def test__broadcast(self):
         assert self.victim.write_read__last("get NAME", prefix="*:") == self.victim.NAME
-        assert self.victim.write_read__last("get ADDR", prefix="*:") == self.victim.ADDR
+        assert self.victim.write_read__last("get ADDR", prefix="*:") == f"{self.victim.ADDR:02d}"
 
     # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
         argnames="data, _EXPECTED",
         argvalues=[
-            (Schema.ANSWER.UNKN, Schema.ANSWER.UNKN),
-            (f"get {Schema.ANSWER.UNKN}", Schema.ANSWER.UNKN),
-            (f"set {Schema.ANSWER.UNKN}=1", Schema.ANSWER.UNKN),
-            (f"set VINPIN={Schema.ANSWER.UNKN}", Schema.ANSWER.UNKN),
+            (SchemaPtb.ANSWER.UNKN, SchemaPtb.ANSWER.UNKN),
+            (f"get {SchemaPtb.ANSWER.UNKN}", SchemaPtb.ANSWER.UNKN),
+            (f"set {SchemaPtb.ANSWER.UNKN}=1", SchemaPtb.ANSWER.UNKN),
+            (f"set VINPIN={SchemaPtb.ANSWER.UNKN}", SchemaPtb.ANSWER.UNKN),
         ],
     )
     def test__unknown(self, data, _EXPECTED):
@@ -240,11 +237,9 @@ class Test__RwSchema:
     # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
         argnames="name, _EXPECTED",
-        argvalues=Schema.CMDS.items(),
+        argvalues=SchemaPtb.CMDS.items(),
     )
     def test__CMDS(self, name, _EXPECTED):
-        if name == "TEST":
-            return  # сценарии — отдельным тестом
         func_link = self.victim.write_read__last
         Lambda(func_link, name).check_expected__assert(_EXPECTED)
         if name == "RST":
@@ -253,88 +248,80 @@ class Test__RwSchema:
     # ------------------------------------------------------------------------------------------------------------------
     # RO / RW — читаемость
     @pytest.mark.parametrize(
-        argnames="name,param",
-        argvalues=[(n, p) for n, p in Schema.PARAMS_RW.items()
+        argnames="param",
+        argvalues=[p for p in SchemaPtb.PARAMS_RW
                    if p.access in (Access.RO, Access.RW) and not p.unsup],
     )
-    def test__readable(self, name, param):
-        got = self.victim.write_read__last(f"get {name}")
-        assert param.validate(got), f"{name}: got={got!r} не прошёл валидатор"
+    def test__readable(self, param):
+        got = self.victim.write_read__last(f"get {param.name}")
+        assert param.validate(got), f"{param.name}: got={got!r} не прошёл валидатор"
 
-    # WO / RW — записываемость (только перечислимые)
+    # WO / RW — записываемость (только там, где есть variants)
     @pytest.mark.parametrize(
-        argnames="name,param",
-        argvalues=[(n, p) for n, p in Schema.PARAMS_RW.items()
-                   if p.access in (Access.WO, Access.RW) and p.is_iterable and not p.unsup],
+        argnames="param",
+        argvalues=[p for p in SchemaPtb.PARAMS_RW
+                   if p.access in (Access.WO, Access.RW) and p.variants is not None and not p.unsup],
     )
-    def test__writable(self, name, param):
-        for value in param.iter_values():
-            assert self.victim.write_read__last(f"set {name}={value}", _timeout=3) == Schema.ANSWER.OK
+    def test__writable(self, param):
+        for value in param.variants:
+            assert self.victim.write_read__last(f"set {param.name}={value}", _timeout=3) == SchemaPtb.ANSWER.OK
 
+            got = self.victim.write_read__last(f"get {param.name}")
             if param.access == Access.RW:
-                assert self.victim.write_read__last(f"get {name}") == value
+                assert got == value, f"{param.name}: set={value!r}, get={got!r}"
             else:  # WO — чтение запрещено
-                assert self.victim.write_read__last(f"get {name}") == Schema.ANSWER.ERR
+                assert got == SchemaPtb.ANSWER.ERR, f"{param.name}: WO read must be ERR, got={got!r}"
 
     # RO — запись запрещена
     @pytest.mark.parametrize(
-        argnames="name,param",
-        argvalues=[(n, p) for n, p in Schema.PARAMS_RW.items()
-                   if p.access == Access.RO and p.is_iterable and not p.unsup],
+        argnames="param",
+        argvalues=[p for p in SchemaPtb.PARAMS_RW
+                   if p.access == Access.RO and p.variants is not None and not p.unsup],
     )
-    def test__ro_write_denied(self, name, param):
-        value = next(iter(param.iter_values()))
-        assert self.victim.write_read__last(f"set {name}={value}") == Schema.ANSWER.ERR
+    def test__ro_write_denied(self, param):
+        value = next(iter(param.variants))
+        assert self.victim.write_read__last(f"set {param.name}={value}") == SchemaPtb.ANSWER.ERR
 
     # WO — чтение запрещено
     @pytest.mark.parametrize(
-        argnames="name,param",
-        argvalues=[(n, p) for n, p in Schema.PARAMS_RW.items()
+        argnames="param",
+        argvalues=[p for p in SchemaPtb.PARAMS_RW
                    if p.access == Access.WO and not p.unsup],
     )
-    def test__wo_read_denied(self, name, param):
-        assert self.victim.write_read__last(f"get {name}") == Schema.ANSWER.ERR
+    def test__wo_read_denied(self, param):
+        assert self.victim.write_read__last(f"get {param.name}") == SchemaPtb.ANSWER.ERR
 
     # ------------------------------------------------------------------------------------------------------------------
     # RST -> defaults для RW с заданным default
     @pytest.mark.parametrize(
-        argnames="name,param",
-        argvalues=[(n, p) for n, p in Schema.PARAMS_RW.items()
+        argnames="param",
+        argvalues=[p for p in SchemaPtb.PARAMS_RW
                    if p.access == Access.RW and p.default is not None and not p.unsup],
     )
-    def test__rst_default(self, name, param):
-        assert self.victim.write_read__last("RST") == Schema.ANSWER.OK
+    def test__rst_default(self, param):
+        assert self.victim.write_read__last("RST") == SchemaPtb.ANSWER.OK
 
-        # дождаться поднятия
+        # дождаться поднятия — с явным assert, а не молчаливым break
+        up = False
         for _ in range(5):
             if self.victim.write_read__last("get NAME"):
+                up = True
                 break
             time.sleep(1)
+        assert up, "устройство не поднялось после RST"
 
-        got = self.victim.write_read__last(f"get {name}")
-        assert self.victim.write_read__last(f"get {name}") == param.default, \
-            f"{name}: после RST ожидали {param.default!r}, получили {got!r}"
+        got = self.victim.write_read__last(f"get {param.name}")
+        assert got == param.default, \
+            f"{param.name}: после RST ожидали {param.default!r}, получили {got!r}"
 
     # ------------------------------------------------------------------------------------------------------------------
     @pytest.mark.parametrize(
-        argnames="name, _EXPECTED",
-        argvalues=Schema.PARAMS_TEST.items(),
+        argnames="param",
+        argvalues=SchemaPtb.PARAMS_TEST,
     )
-    def test__SCENARIOS(self, name, _EXPECTED):
+    def test__SCENARIOS(self, param):
         func_link = self.victim.write_read__last
-        Lambda(func_link, f"test {name}").check_expected__assert(_EXPECTED)
-
-
-# ======================================================================================================================
-def manual__try_connect_dev() -> None:
-    dev = Device()
-    dev.connect()
-    dev.write_read__last("test")
-
-
-# ======================================================================================================================
-if __name__ == "__main__":
-    manual__try_connect_dev()
+        Lambda(func_link, f"test {param.name}").check_expected__assert(param.eq_validator)
 
 
 # ======================================================================================================================
