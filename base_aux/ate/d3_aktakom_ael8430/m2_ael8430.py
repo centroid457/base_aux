@@ -20,7 +20,7 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
             return
 
         response = self._read()
-        return response == '+0,"No error"'
+        return response == ProtocolScpi_Ael83xx.ERR_RESPONCSE__SUCCESS
 
     def _validate_connection(self) -> bool:
         idn = self._query(ProtocolScpi_Ael83xx.IDN)
@@ -31,8 +31,6 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
 
         return False
 
-    # ==================================================================================================================
-    # USER METHs
     def get_ids(self) -> dict[str, str]:
         result = dict()
         result['IDN'] = self._query(ProtocolScpi_Ael83xx.IDN)
@@ -40,7 +38,8 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
         result['VER_HARD'] = self._query(ProtocolScpi_Ael83xx.VER_HARD)
         return result
 
-    # ------------------------------------------------------------------------------------------------------------------
+    # ==================================================================================================================
+    # USER METHs
     def reset_defaults(self) -> bool:
         return self._write_w_validation(ProtocolScpi_Ael83xx.RST)
 

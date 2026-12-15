@@ -34,8 +34,10 @@ class Base_DevConn:
 
     def _validate_connection(self) -> bool: ...
 
+    def get_ids(self) -> dict[str, str]: ...
+
     @classmethod
-    def _get_detected__first(cls) -> Self | None: ...
+    def _get_detected__first(cls, *init_args, **init_kwargs) -> Self | None: ...
 
     def _write(self, data: str, _post_delay: float | None = None) -> int: ...
 
@@ -61,12 +63,12 @@ class DevConn_Serial(Base_DevConn):
 
     # ==================================================================================================================
     @classmethod
-    def _get_detected__first(cls) -> Self | None:
+    def _get_detected__first(cls, *init_args, **init_kwargs) -> Self | None:
         for address in Addresses_Serial().ADDRESSES_CASHED:
-            with cls(address) as dev:
-                if dev is not None:
-                    print(f"_get_detected__first OK [{address}]")
-                    return dev
+            dev = cls(address, *init_args, **init_kwargs)
+            if dev._connect():
+                print(f"_get_detected__first OK [{address}]")
+                return dev
 
         print(f"_get_detected__first FAIL")
 
@@ -80,20 +82,29 @@ class DevConn_Serial(Base_DevConn):
 
     # ------------------------------------------------------------------------------------------------------------------
     def _connect(self, timeout: float = None) -> bool:
+        if self.check_connected():
+            return True
+
         try:
-            print(f"[{self._address}]_connect TRY")
-            self._conn = serial.Serial(
-                self._address,
-                baudrate=self.BAUDRATE,
-                timeout=timeout or self.TIMEOUT_CONNECT,
-                write_timeout=self.TIMEOUT_WRITE,
-            )
-            print(f"[{self._address}]_connect SUCCESS")
-            # self._conn.open() # SerialException('Port is already open.')
+            if self._conn is None:
+                print(f"[{self._address}]_connect TRY NEW")
+                _conn = serial.Serial(
+                    self._address,
+                    baudrate=self.BAUDRATE,
+                    timeout=timeout or self.TIMEOUT_CONNECT,
+                    write_timeout=self.TIMEOUT_WRITE,
+                )
+                print(f"[{self._address}]_connect SUCCESS")
+                # self._conn.open() # SerialException('Port is already open.')
 
-            if not self._validate_connection():
-                raise Exception(f"[{self._address}]_connection NOT VALIDATED")
+                if not self._validate_connection():
+                    _conn.close()
+                    raise Exception(f"[{self._address}]_connection NOT VALIDATED")
 
+                self._conn = _conn
+            else:
+                print(f"[{self._address}]_connect TRY OLD")
+                self._conn.open()
             return True
         except Exception as exc:
             print(f"[{self._address}]_connect FAIL {exc!r}")
@@ -115,7 +126,9 @@ class DevConn_Serial(Base_DevConn):
         try:
             data_bytes = data.encode() + self.EOL
 
-            print(f"[{self._address}]_write TRY [{data_bytes.hex(':').upper()}]")
+            data_str = repr(data_bytes.decode(errors="replace"))
+
+            print(f"[{self._address}]_write TRY [{data_str}=={data_bytes.hex(':').upper()}]")
             result = self._conn.write(data_bytes)
             print(f"[{self._address}]_write OK {result=}")
             time.sleep(_post_delay)

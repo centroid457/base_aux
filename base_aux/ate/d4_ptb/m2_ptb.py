@@ -1,0 +1,107 @@
+import pytest
+import json
+
+# from base_aux.ate.d3_aktakom_ael8430.m1_protocol import ProtocolScpi_Ael83xx
+from base_aux.ate.m1_devconn import DevConn_Serial
+from base_aux.aux_eq.m4_eq_valid3_derivatives import *
+from base_aux.buses.d1_addresses.m1_addresses_serial import *
+
+
+# ======================================================================================================================
+class Ptb_Serial(DevConn_Serial):
+    NAME: str = "PTB"
+    ADDR: int | None = None
+
+    EOL = b"\n"
+    BAUDRATE = 115200
+
+    def __init__(self, *args, addr: int = None, **kwargs):
+        if addr is not None:
+            self.ADDR = addr
+
+        super().__init__(*args, **kwargs)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def _fix_prefix(self, data: str) -> str:
+        if not data.startswith("*:"):
+            data = f"{self.NAME}:{self.ADDR}:{data}"
+        return data
+
+    def _write(self, data: str, _post_delay: float | None = None) -> int:
+        return super()._write(self._fix_prefix(data), _post_delay)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def _check__last_cmd__success(self) -> bool | None:
+        response = self._read()
+        return isinstance(response, str) and "OK" in response
+
+    def _validate_connection(self) -> bool:
+        name = self._query(f"*:get NAME")
+        if not name or EqValid_EQ_StrIc(self.NAME) != name:
+            print(f"[{self._address}]_validate_connection Fail [{self.NAME=}/{name=}]")
+            return False
+
+        addr = self._query(f"*:get ADDR")
+        if self.ADDR is None:
+            self.ADDR = addr
+        else:
+            if not addr or EqValid_NumParsedSingle_EQ(self.ADDR) != addr:
+                print(f"[{self._address}]_validate_connection Fail [{self.ADDR=}/{addr=}]")
+                return False
+
+        # final
+        return True
+
+    def get_ids(self) -> dict[str, str]:
+        result = dict()
+        result['NAME'] = self._query(f"*:get NAME")
+        result['ADDR'] = int(self._query(f"*:get ADDR"))
+        result['FW'] = self._query(f"*:get FW")
+        result['MODEL'] = self._query(f"*:get MODEL")
+        print(json.dumps(result, indent=2))
+        return result
+
+    # ==================================================================================================================
+    # USER METHs
+    # def reset_defaults(self) -> bool:
+    #     return self._write_w_validation(ProtocolScpi_Ael83xx.RST)
+    #
+    # def beep(self) -> bool:
+    #     return self._write_w_validation(ProtocolScpi_Ael83xx.BEEP)
+    #
+    # def selftest(self) -> bool:
+    #     result = self._query(ProtocolScpi_Ael83xx.SELFTEST, func_result=int)
+    #     return result == 0
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def relay_pson(self, state: bool | Any = True) -> bool:
+        state = "ON" if bool(state) else "OFF"
+        return self._write_w_validation(f"set PSON={state}")
+
+    def relay_hv(self, state: bool | Any = True) -> bool:
+        state = "ON" if bool(state) else "OFF"
+        return self._write_w_validation(f"set HV={state}")
+
+    def relay_ext12(self, state: bool | Any = True) -> bool:
+        state = "ON" if bool(state) else "OFF"
+        return self._write_w_validation(f"set EXT12={state}")
+
+    def relay_extbus(self, state: bool | Any = True) -> bool:
+        state = "ON" if bool(state) else "OFF"
+        return self._write_w_validation(f"set EXTBUS={state}")
+
+
+# ======================================================================================================================
+class Test1:
+    def test1__get_detected__first(self):
+        with Ptb_Serial._get_detected__first() as dev:
+            assert dev is not None
+            dev.get_ids()
+
+            dev.relay_pson()
+            dev.relay_hv()
+            dev.relay_ext12()
+            dev.relay_extbus()
+
+
+# ======================================================================================================================

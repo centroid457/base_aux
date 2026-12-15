@@ -1,9 +1,10 @@
 # ======================================================================================================================
 class ProtocolSerial_Pcb:
+    pass
     # ID ------------------------
-    VER_SCPI = "SYST:VERS?"  # версия SCPI   =1999.0 =прибор следует стандарту SCPI 1999.0.
-    VER_HARD = "HARD:VERS?"  #
-    IDN = "*IDN?"  # <manufacturer>,<model>,<serial>,<firmware>     =Array,3754A,0,1.32-1.00-1.0
+    # VER_SCPI = "SYST:VERS?"  # версия SCPI   =1999.0 =прибор следует стандарту SCPI 1999.0.
+    # VER_HARD = "HARD:VERS?"  #
+    # IDN = "*IDN?"  # <manufacturer>,<model>,<serial>,<firmware>     =Array,3754A,0,1.32-1.00-1.0
 
     # ID ------------------------
 

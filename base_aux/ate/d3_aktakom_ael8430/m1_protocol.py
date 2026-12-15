@@ -35,6 +35,7 @@ class ProtocolScpi_Ael83xx:
     ERR = "SYST:ERR?"  # следующая ошибка из очереди
     # -113,"Undefined header"
     # +0,"No error"
+    ERR_RESPONCSE__SUCCESS = '+0,"No error"'
     BEEP = "syst:BEEPER?"
     SELFTEST = "*TST?"      # selftest --> 0=good n>0=fail
 
