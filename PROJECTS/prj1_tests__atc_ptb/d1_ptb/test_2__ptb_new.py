@@ -26,13 +26,13 @@ class Answer(NestGaCls_AnnotNamesAsValuesIc):
     FAIL: str
 
 
+# ======================================================================================================================
 class Access(Enum):
     RO = "RO"   # read-only
     WO = "WO"   # write-only
     RW = "RW"   # read-write
 
 
-# ======================================================================================================================
 @dataclass
 class Param:
     name: str | None = None     # None is for no params
