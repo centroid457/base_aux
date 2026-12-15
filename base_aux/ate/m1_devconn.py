@@ -190,10 +190,18 @@ class DevConn_Serial(Base_DevConn):
             time.sleep(_retry_timeout)
 
     def _query_float(self, *args, **kwargs) -> float | None:
+        """
+        CREATED SPECIALLY FOR
+        ael8430
+        """
         kwargs['func_result'] = float
         return self._query(*args, **kwargs)
 
     def _query_bool(self, *args, **kwargs) -> bool | None:
+        """
+        CREATED SPECIALLY FOR
+        ptb
+        """
         kwargs['func_result'] = lambda x: bool(int(x))
         return self._query(*args, **kwargs)
 

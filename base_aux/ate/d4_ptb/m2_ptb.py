@@ -63,12 +63,6 @@ class Ptb_Serial(DevConn_Serial):
 
     # ==================================================================================================================
     # USER METHs
-    # def reset_defaults(self) -> bool:
-    #     return self._write_w_validation(ProtocolScpi_Ael83xx.RST)
-    #
-    # def beep(self) -> bool:
-    #     return self._write_w_validation(ProtocolScpi_Ael83xx.BEEP)
-    #
     # def selftest(self) -> bool:
     #     result = self._query(ProtocolScpi_Ael83xx.SELFTEST, func_result=int)
     #     return result == 0
@@ -89,6 +83,24 @@ class Ptb_Serial(DevConn_Serial):
     def relay_extbus(self, state: bool | Any = True) -> bool:
         state = "ON" if bool(state) else "OFF"
         return self._write_w_validation(f"set EXTBUS={state}")
+
+    def relay_load(self, value: int | str = 0) -> bool | NoReturn:
+        if EqValid_EQ_StrIc(0, 100, 300, 400, 800, "BUS") != value:
+            raise Exception(f"incorrect {value=}")
+
+        return self._write_w_validation(f"set LOAD={value}")
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def check__prsnt(self) -> bool:
+        return self._query_bool(f"get PRSNT")
+
+    def check__pwok(self) -> bool:
+        return self._query_bool(f"get PWOK")
+
+    def check__hv_i(self, index: int) -> bool | NoReturn:
+        if index not in [0, 1]:
+            raise Exception(f"incorrect {index=}")
+        return self._query_bool(f"get HV{index}")
 
 
 # ======================================================================================================================
