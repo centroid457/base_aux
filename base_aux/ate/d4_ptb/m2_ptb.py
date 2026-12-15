@@ -83,10 +83,14 @@ class Ptb_Serial(DevConn_Serial):
 
     # ------------------------------------------------------------------------------------------------------------------
     def get__help(self) -> list[str]:
-        return self._query__lines_all(f"HELP")
+        result = self._query__lines(f"HELP")
+        print(json.dumps(result, indent=2))
+        return result
 
     def get__status(self) -> list[str]:
-        return self._query__lines_all(f"get STATUS")
+        result = self._query__lines(f"get STATUS")
+        print(json.dumps(result, indent=2))
+        return result
 
     # ------------------------------------------------------------------------------------------------------------------
     def relay_pson(self, state: bool | Any = True) -> bool:
@@ -165,7 +169,7 @@ class Test1:
             #     dev.relay_extbus(value)
 
             for func in [
-                dev.relay_pson,
+                # dev.relay_pson,
                 dev.relay_hv,
                 dev.relay_ext12,
                 dev.relay_extbus,

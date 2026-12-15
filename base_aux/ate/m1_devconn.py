@@ -196,26 +196,30 @@ class DevConn_Serial(Base_DevConn):
             _retry_timeout: float = 1,
             *,
             rtimeout: float = None,
-            read_all: bool = None,
+            read_lines: bool = None,
     ) -> list[str] | str | None:
         for i in range(_retry):
             print()
             if self._write(data, _post_write_delay):
                 result = []
-
-                line = self._read(rtimeout=rtimeout)
-                if line is not None:
-                    if not read_all:
-                        return line
-                    result.append(line)
-                else:
-                    if read_all and result:
-                        return result
+                while True:
+                    line = self._read(rtimeout=rtimeout)
+                    # if line is not None:
+                    if line:
+                        if read_lines:
+                            result.append(line)
+                            continue
+                        else:
+                            return line
+                    else:
+                        if read_lines and result:
+                            return result
+                    break
 
             time.sleep(_retry_timeout)
 
-    def _query__lines_all(self, *args, **kwargs) -> list[str] | None:
-        kwargs["read_all"] = True
+    def _query__lines(self, *args, **kwargs) -> list[str] | None:
+        kwargs["read_lines"] = True
         return self._query(*args, **kwargs)
 
     def _query__float(self, *args, **kwargs) -> float | None:
