@@ -76,6 +76,11 @@ class Ptb_Serial(DevConn_Serial):
         print(json.dumps(result, indent=2))
         return result
 
+    def set__psaddr(self, value: str) -> bool:
+        if EqValid_EQ_StrIc("00", "01", "10", "11") != value:
+            raise Exception(f"incorrect {value=}")
+        return self._write_w_validation(f"set PSADDR={value}", _retry=0)
+
     # ------------------------------------------------------------------------------------------------------------------
     def get__help(self) -> str:
         return self._query(f"get HELP")     # fixme: use query lines!!!!
@@ -204,6 +209,17 @@ class Test1:
                 dev.meas__temp1,
             ]:
                 print(f"result={func()}")
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def test_5__psaddr(self):
+        with Ptb_Serial._get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
+
+            for value in [
+                "00", "01", "10", "11"
+            ]:
+                dev.set__psaddr(value)
 
 
 # ======================================================================================================================
