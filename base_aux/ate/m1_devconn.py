@@ -5,6 +5,7 @@ import serial
 
 from base_aux.aux_eq.m4_eq_valid1_base import Base_EqValid
 from base_aux.buses.d1_addresses.m1_addresses_serial import Addresses_Serial
+from base_aux.aux_text.m1_text_aux import TextAux
 
 
 # ======================================================================================================================
@@ -24,7 +25,7 @@ class Base_DevConn:
         self._disconnect()
 
     # ------------------------------------------------------------------------------------------------------------------
-    def _check__last_cmd__success(self) -> bool | None: return True
+    def _check__last_cmd__success(self, **kwargs) -> bool | None: return True
 
     def _connect(self, timeout: float = None) -> bool: ...
 
@@ -53,9 +54,9 @@ class DevConn_Serial(Base_DevConn):
 
     TIMEOUT_CONNECT: float = 1.0
     TIMEOUT_WRITE: float = 1.0
-    # TIMEOUT_READ: float = 1.0   # нет такого!!!
+    # TIMEOUT_READ: float = 1.0   # нет такого!!! есть! это тоде что и CONNECT!!! любой ответ от обьекта!!!
 
-    _conn: serial.Serial = None
+    _conn: serial.Serial | None = None
     _address: str
 
     def __init__(self, address: str):
@@ -82,13 +83,14 @@ class DevConn_Serial(Base_DevConn):
 
     # ------------------------------------------------------------------------------------------------------------------
     def _connect(self, timeout: float = None) -> bool:
+        print(f"[{self._address}]_connect TRY")
         if self.check_connected():
             return True
 
         try:
             if self._conn is None:
-                print(f"[{self._address}]_connect TRY NEW")
-                _conn = serial.Serial(
+                print(f"[{self._address}]_connect TRY NEW timeout={timeout or self.TIMEOUT_CONNECT}")
+                self._conn = serial.Serial(
                     self._address,
                     baudrate=self.BAUDRATE,
                     timeout=timeout or self.TIMEOUT_CONNECT,
@@ -98,12 +100,14 @@ class DevConn_Serial(Base_DevConn):
                 # self._conn.open() # SerialException('Port is already open.')
 
                 if not self._validate_connection():
-                    _conn.close()
+                    self._conn.close()
+                    self._conn = None
                     raise Exception(f"[{self._address}]_connection NOT VALIDATED")
 
-                self._conn = _conn
             else:
-                print(f"[{self._address}]_connect TRY OLD")
+                print(f"[{self._address}]_connect TRY OLD timeout={timeout or self._conn.open()}")
+                if timeout:
+                    self._conn.timeout = timeout
                 self._conn.open()
             return True
         except Exception as exc:
@@ -138,9 +142,17 @@ class DevConn_Serial(Base_DevConn):
             print(f"[{self._address}]_write FAIL {exc!r}")
             return 0
 
-    def _read(self) -> str | None:
+    def _read(
+            self,
+            rtimeout: float = None,
+    ) -> str | None:
         print(f"[{self._address}]_read TRY")
         result = None
+
+        rtimeout_old = None
+        if rtimeout is not None and isinstance(rtimeout, (int, float)):
+            rtimeout_old = self._conn.timeout
+            self._conn.timeout = rtimeout
 
         try:
             result_bytes = self._conn.readline()
@@ -150,6 +162,9 @@ class DevConn_Serial(Base_DevConn):
         except Exception as exc:
             print(f"[{self._address}]_write FAIL {exc!r}")
 
+        if rtimeout is not None:
+            self._conn.timeout = rtimeout_old
+
         return result
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -157,16 +172,18 @@ class DevConn_Serial(Base_DevConn):
             self,
             data: str,
             _post_write_delay: float | None = None,
-            _retry: int = 3,
+            _retry: int = 2,
             _retry_timeout: float = 1,
+
+            rtimeout: float = None,
     ) -> bool | None:
-        for i in range(_retry):
+        for i in range(_retry+1):
             print()
             if self._write(data, _post_write_delay):
-                if self._check__last_cmd__success():
+                if self._check__last_cmd__success(rtimeout=rtimeout):
                     return True
-
-            time.sleep(_retry_timeout)
+            if i !=_retry+1:
+                time.sleep(_retry_timeout)
 
     def _query(
             self,
@@ -176,6 +193,7 @@ class DevConn_Serial(Base_DevConn):
             _retry_timeout: float = 1,
             *,
             func_result: Callable[[str | None], Any | None] = None,
+            rtimeout: float = None,
     ) -> str | None:
         for i in range(_retry):
             print()
@@ -194,7 +212,7 @@ class DevConn_Serial(Base_DevConn):
         CREATED SPECIALLY FOR
         ael8430
         """
-        kwargs['func_result'] = float
+        kwargs['func_result'] = lambda x: TextAux(x).parse__number_single()
         return self._query(*args, **kwargs)
 
     def _query_bool(self, *args, **kwargs) -> bool | None:

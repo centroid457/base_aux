@@ -31,8 +31,11 @@ class Ptb_Serial(DevConn_Serial):
         return super()._write(self._fix_prefix(data), _post_delay)
 
     # ------------------------------------------------------------------------------------------------------------------
-    def _check__last_cmd__success(self) -> bool | None:
-        response = self._read()
+    def _check__last_cmd__success(
+            self,
+            rtimeout: float = None,
+    ) -> bool | None:
+        response = self._read(rtimeout=rtimeout)
         return isinstance(response, str) and "OK" in response
 
     def _validate_connection(self) -> bool:
@@ -55,7 +58,7 @@ class Ptb_Serial(DevConn_Serial):
     def get_ids(self) -> dict[str, str]:
         result = dict()
         result['NAME'] = self._query(f"*:get NAME")
-        result['ADDR'] = int(self._query(f"*:get ADDR"))
+        result['ADDR'] = self._query(f"*:get ADDR")
         result['FW'] = self._query(f"*:get FW")
         result['MODEL'] = self._query(f"*:get MODEL")
         print(json.dumps(result, indent=2))
@@ -63,6 +66,15 @@ class Ptb_Serial(DevConn_Serial):
 
     # ==================================================================================================================
     # USER METHs
+
+    def get_ids_psu(self) -> dict[str, str]:
+        result = dict()
+        result['PSADDR'] = self._query(f"*:get PSADDR")
+        result['PSFW'] = self._query(f"*:get PSFW")
+        result['PSSN'] = self._query(f"*:get PSSN")
+        result['PSMODEL'] = self._query(f"*:get PSMODEL")
+        print(json.dumps(result, indent=2))
+        return result
 
     # ------------------------------------------------------------------------------------------------------------------
     def get__help(self) -> str:
@@ -74,25 +86,25 @@ class Ptb_Serial(DevConn_Serial):
     # ------------------------------------------------------------------------------------------------------------------
     def relay_pson(self, state: bool | Any = True) -> bool:
         state = "ON" if bool(state) else "OFF"
-        return self._write_w_validation(f"set PSON={state}")
+        return self._write_w_validation(f"set PSON={state}", _retry=0, rtimeout=20)
 
     def relay_hv(self, state: bool | Any = True) -> bool:
         state = "ON" if bool(state) else "OFF"
-        return self._write_w_validation(f"set HV={state}")
+        return self._write_w_validation(f"set HV={state}", _retry=0)
 
     def relay_ext12(self, state: bool | Any = True) -> bool:
         state = "ON" if bool(state) else "OFF"
-        return self._write_w_validation(f"set EXT12={state}")
+        return self._write_w_validation(f"set EXT12={state}", _retry=0)
 
     def relay_extbus(self, state: bool | Any = True) -> bool:
         state = "ON" if bool(state) else "OFF"
-        return self._write_w_validation(f"set EXTBUS={state}")
+        return self._write_w_validation(f"set EXTBUS={state}", _retry=0)
 
     def relay_load(self, value: int | str = 0) -> bool | NoReturn:
         if EqValid_EQ_StrIc(0, 100, 300, 400, 800, "BUS") != value:
             raise Exception(f"incorrect {value=}")
 
-        return self._write_w_validation(f"set LOAD={value}")
+        return self._write_w_validation(f"set LOAD={value}", _retry=0)
 
     # ------------------------------------------------------------------------------------------------------------------
     def check__prsnt(self) -> bool:
@@ -114,26 +126,84 @@ class Ptb_Serial(DevConn_Serial):
         return self._query_float(f"get V12S")
 
     def meas__iin(self) -> float | None:
+        # raise NotImplementedError()
         return self._query_float(f"get IIN")
 
     def meas__iout(self) -> float | None:
         return self._query_float(f"get IOUT")
 
     def meas__temp1(self) -> float | None:
+        # raise NotImplementedError()
         return self._query_float(f"get TEMP1")
 
 
 # ======================================================================================================================
 class Test1:
-    def test1__get_detected__first(self):
+    def test_1__get_detected__first(self):
         with Ptb_Serial._get_detected__first() as dev:
             assert dev is not None
-            dev.get_ids()
+            # dev.get_ids()
+            print(f"-" * 100)
+            dev.get_ids_psu()
 
-            dev.relay_pson()
-            dev.relay_hv()
-            dev.relay_ext12()
-            dev.relay_extbus()
+    # ------------------------------------------------------------------------------------------------------------------
+    def test_2__relay1(self):
+        with Ptb_Serial._get_detected__first() as dev:
+            assert dev is not None
+            # for value in [
+            #     0,
+            #     1,
+            # ]:
+            #     dev.relay_pson(value)
+            #     dev.relay_hv(value)
+            #     dev.relay_ext12(value)
+            #     dev.relay_extbus(value)
+
+            for func in [
+                dev.relay_pson,
+                dev.relay_hv,
+                dev.relay_ext12,
+                dev.relay_extbus,
+            ]:
+                print(f"-"*100)
+                func(0)
+                func(1)
+
+    def test_2__relay2(self):
+        with Ptb_Serial._get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
+            for value in [0, 100, 300, 400, 800, "BUS"]:
+                dev.relay_load(value)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def test_3__check_bool(self):
+        with Ptb_Serial._get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
+
+            for func in [
+                dev.check__prsnt,
+                dev.check__pwok,
+                lambda: dev.check__hv_i(0),
+                lambda: dev.check__hv_i(1),
+            ]:
+                assert isinstance(func(), bool)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def test_4__meas(self):
+        with Ptb_Serial._get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
+
+            for func in [
+                dev.meas__v12m,
+                dev.meas__v12s,
+                dev.meas__iin,
+                dev.meas__iout,
+                dev.meas__temp1,
+            ]:
+                print(f"result={func()}")
 
 
 # ======================================================================================================================

@@ -97,8 +97,6 @@ class SchemaPtb(Base_CmdSchema):
 
     # ------------------------------------------------ параметры
     PARAMS_RW: list[Param] = [
-        # Param(None, Access.RO, eq_validator=EqValid_EQ_StrIc(Answer.FAIL, Answer.ERR)),
-
         # ---------------- ИДЕНТИФИКАЦИЯ ----------------
         Param("NAME", Access.RO, eq_validator=EqValid_EQ_StrIc("PTB")),
         Param("ADDR", Access.RO, variants=[f"{i:02d}" for i in range(1, 17)]),
@@ -147,8 +145,6 @@ class SchemaPtb(Base_CmdSchema):
 
     # ------------------------------------------------ сценарии TEST
     PARAMS_TEST: list[Param] = [
-        # Param(None, Access.RO, eq_validator=EqValid_EQ_StrIc(Answer.FAIL, Answer.ERR)),
-
         Param("GND", Access.RO, eq_validator=EqValid_Startswith(Answer.FAIL, Answer.ERR)),
         Param("SC12M", Access.RO, eq_validator=EqValid_Startswith(Answer.FAIL, Answer.ERR)),
         Param("SC12S", Access.RO, eq_validator=EqValid_Startswith(Answer.FAIL, Answer.ERR)),
