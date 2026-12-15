@@ -102,6 +102,22 @@ class Ptb_Serial(DevConn_Serial):
             raise Exception(f"incorrect {index=}")
         return self._query_bool(f"get HV{index}")
 
+    # ------------------------------------------------------------------------------------------------------------------
+    def meas__v12m(self) -> float | None:
+        return self._query_float(f"get V12M")
+
+    def meas__v12s(self) -> float | None:
+        return self._query_float(f"get V12S")
+
+    def meas__iin(self) -> float | None:
+        return self._query_float(f"get IIN")
+
+    def meas__iout(self) -> float | None:
+        return self._query_float(f"get IOUT")
+
+    def meas__temp1(self) -> float | None:
+        return self._query_float(f"get TEMP1")
+
 
 # ======================================================================================================================
 class Test1:
