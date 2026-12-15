@@ -40,7 +40,6 @@ class Param:
     variants: list[str | int | float | Any] | None = None
     eq_validator: Base_EqValid | Version | Any | None = None
     default: Any = None
-    unsup: bool = False
 
     def __post_init__(self):
         # 0=ACCESS
@@ -65,13 +64,19 @@ class Param:
 
         return self.eq_validator == other
 
-    @property
-    def is_iterable(self) -> bool:
+    def has_variants(self) -> bool:
         return self.variants is not None
 
     def iter_variants(self) -> bool:
-        if self.is_iterable:
+        if self.has_variants():
             yield from self.variants
+
+    def __eq__(self, other: str | Any) -> bool:
+        """
+        GOAL
+        find names in params collection
+        """
+        return str(other).lower() == str(self.name).lower()
 
 
 # ======================================================================================================================
@@ -80,11 +85,11 @@ class Base_CmdSchema:
     Чистое описание протокола. БЕЗ живого Device — только класс и данные.
     Рантайм-состояние (подключение, autodetect ADDR) живёт в тесте (victim).
     """
-    # PARAMS_RW: dict[str, Param]
-    # PARAMS_TEST: dict[str, Any]
-
     ANSWER: type[Answer]
     CMDS: dict[str, Any]
+
+    PARAMS_RW: dict[str, Param]
+    PARAMS_TEST: dict[str, Any]
 
 
 class SchemaPtb(Base_CmdSchema):
@@ -103,7 +108,7 @@ class SchemaPtb(Base_CmdSchema):
         # ---------------- БП ----------------
         Param("PSADDR", Access.RW, variants=["00", "01", "10", "11"], default="00"),
         Param("PSFW", Access.RO),
-        Param("PSCR", Access.RW, variants=[0, 1, 2], default=0, unsup=True),
+        # Param("PSCR", Access.RW, variants=[0, 1, 2], default=0, unsup=True),
         Param("PSSN", Access.RO),
         Param("PSMODEL", Access.RO),
 
@@ -118,9 +123,9 @@ class SchemaPtb(Base_CmdSchema):
         # ---------------- ИЗМЕРИТЕЛИ ----------------
         Param("V12M", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*V")),
         Param("V12S", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*V")),
-        Param("IIN", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*A"), unsup=True),
+        # Param("IIN", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*A"), unsup=True),
         Param("IOUT", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*A")),
-        Param("TEMP1", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*C"), unsup=True),
+        # Param("TEMP1", Access.RO, eq_validator=EqValid_Regexp(r"\d+[.,]?\d*C"), unsup=True),
 
         # ---------------- РЕЛЕ / ПЕРЕКЛЮЧАТЕЛИ ----------------
         Param("PSON", Access.RW, variants=["OFF", "ON"], default="OFF"),
@@ -131,7 +136,7 @@ class SchemaPtb(Base_CmdSchema):
 
         # ---------------- ДАТЧИКИ ----------------
         Param("PRSNT", Access.RO, variants=[0, 1]),
-        Param("VINOK", Access.RO, variants=[0, 1], unsup=True),
+        # Param("VINOK", Access.RO, variants=[0, 1], unsup=True),
         Param("PWOK", Access.RO, variants=[0, 1]),
         Param("HV0", Access.RO, variants=[0, 1]),
         Param("HV1", Access.RO, variants=[0, 1]),
@@ -217,12 +222,6 @@ class Test__RwSchema:
             cls.victim.disconnect()
 
     # ------------------------------------------------------------------------------------------------------------------
-    @staticmethod
-    def _skip_if_unsup(param: Param) -> None:
-        if param.unsup:
-            pytest.skip(f"{param.name}: unsup")
-
-    # ------------------------------------------------------------------------------------------------------------------
     def test_00__broadcast(self):
         assert self.victim.write_read__last("get NAME", prefix="*:") == self.victim.NAME
         assert self.victim.write_read__last("get ADDR", prefix="*:") == f"{self.victim.ADDR:02d}"
@@ -254,7 +253,7 @@ class Test__RwSchema:
             got = self.victim.write_read__last(f"get {param.name}")
             assert param.validate(got), f"[READABLE]{param.name}: got={got!r} не прошёл валидатор"
 
-            if param.is_iterable:
+            if param.has_variants():
                 for value in param.variants:
                     assert self.victim.write_read__last(f"set {param.name}={value}") in [SchemaPtb.ANSWER.ERR, SchemaPtb.ANSWER.UNKN], \
                         f"{param.name}: RO write must be ERR (value={value!r})"
@@ -263,7 +262,7 @@ class Test__RwSchema:
                 assert self.victim.write_read__last(f"set {param.name}={value}") in [SchemaPtb.ANSWER.ERR, SchemaPtb.ANSWER.UNKN], \
                     f"{param.name}: RO write must be ERR (value={value!r})"
 
-        elif param.access in (Access.WO, Access.RW) and param.is_iterable:
+        elif param.access in (Access.WO, Access.RW) and param.has_variants():
             # 2=RW/WO
             for value in param.variants:
                 assert self.victim.write_read__last(
@@ -280,7 +279,7 @@ class Test__RwSchema:
 
         else:
             # 3=FAIL
-            raise Exception(f"INCORRECT param {param.access=}/{param.is_iterable=}")
+            raise Exception(f"INCORRECT param {param.access=}/{param.has_variants()=}")
 
     # ------------------------------------------------------------------------------------------------------------------
     # RST -> defaults для RW с заданным default
