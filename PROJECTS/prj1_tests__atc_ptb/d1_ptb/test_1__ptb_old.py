@@ -221,7 +221,7 @@ class Test__UartSchema:
 
     def test__broadcast(self):
         assert self.victim.write_read__last(f"get NAME", prefix="*:") == self.victim.NAME
-        assert self.victim.write_read__last(f"get ADDR", prefix="*:") == self.victim.ADDR
+        assert self.victim.write_read__last(f"get ADDR", prefix="*:") == f"{self.victim.ADDR:02d}"
 
     # -----------------------------------------------------------------------------------------------------------------
     def test__eol_prewrite_blank(self):
