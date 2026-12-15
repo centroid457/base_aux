@@ -195,36 +195,46 @@ class DevConn_Serial(Base_DevConn):
             _retry: int = 3,
             _retry_timeout: float = 1,
             *,
-            func_result: Callable[[str | None], Any | None] = None,
             rtimeout: float = None,
-    ) -> str | None:
+            read_all: bool = None,
+    ) -> list[str] | str | None:
         for i in range(_retry):
             print()
             if self._write(data, _post_write_delay):
-                result = self._read()
-                if result is not None:
-                    if func_result:
-                        return func_result(result)
-                    else:
+                result = []
+
+                line = self._read(rtimeout=rtimeout)
+                if line is not None:
+                    if not read_all:
+                        return line
+                    result.append(line)
+                else:
+                    if read_all and result:
                         return result
 
             time.sleep(_retry_timeout)
 
-    def _query_float(self, *args, **kwargs) -> float | None:
+    def _query__lines_all(self, *args, **kwargs) -> list[str] | None:
+        kwargs["read_all"] = True
+        return self._query(*args, **kwargs)
+
+    def _query__float(self, *args, **kwargs) -> float | None:
         """
         CREATED SPECIALLY FOR
         ael8430
         """
-        kwargs['func_result'] = lambda x: TextAux(x).parse__number_single()
-        return self._query(*args, **kwargs)
+        result = self._query(*args, **kwargs)
+        if result is not None:
+            return TextAux(result).parse__number_single()
 
-    def _query_bool(self, *args, **kwargs) -> bool | None:
+    def _query__bool(self, *args, **kwargs) -> bool | None:
         """
         CREATED SPECIALLY FOR
         ptb
         """
-        kwargs['func_result'] = lambda x: bool(int(x))
-        return self._query(*args, **kwargs)
+        result = self._query(*args, **kwargs)
+        if result is not None:
+            return bool(int(result))
 
 
 # ======================================================================================================================

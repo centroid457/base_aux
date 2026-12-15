@@ -82,11 +82,11 @@ class Ptb_Serial(DevConn_Serial):
         return self._write_w_validation(f"set PSADDR={value}", _retry=0)
 
     # ------------------------------------------------------------------------------------------------------------------
-    def get__help(self) -> str:
-        return self._query(f"HELP")     # fixme: use query lines!!!!
+    def get__help(self) -> list[str]:
+        return self._query__lines_all(f"HELP")
 
-    def get__status(self) -> str:
-        return self._query(f"get STATUS")     # fixme: use query lines!!!!
+    def get__status(self) -> list[str]:
+        return self._query__lines_all(f"get STATUS")
 
     # ------------------------------------------------------------------------------------------------------------------
     def relay_pson(self, state: bool | Any = True) -> bool:
@@ -113,33 +113,33 @@ class Ptb_Serial(DevConn_Serial):
 
     # ------------------------------------------------------------------------------------------------------------------
     def check__prsnt(self) -> bool:
-        return self._query_bool(f"get PRSNT")
+        return self._query__bool(f"get PRSNT")
 
     def check__pwok(self) -> bool:
-        return self._query_bool(f"get PWOK")
+        return self._query__bool(f"get PWOK")
 
     def check__hv_i(self, index: int) -> bool | NoReturn:
         if index not in [0, 1]:
             raise Exception(f"incorrect {index=}")
-        return self._query_bool(f"get HV{index}")
+        return self._query__bool(f"get HV{index}")
 
     # ------------------------------------------------------------------------------------------------------------------
     def meas__v12m(self) -> float | None:
-        return self._query_float(f"get V12M")
+        return self._query__float(f"get V12M")
 
     def meas__v12s(self) -> float | None:
-        return self._query_float(f"get V12S")
+        return self._query__float(f"get V12S")
 
     def meas__iin(self) -> float | None:
         # raise NotImplementedError()
-        return self._query_float(f"get IIN")
+        return self._query__float(f"get IIN")
 
     def meas__iout(self) -> float | None:
-        return self._query_float(f"get IOUT")
+        return self._query__float(f"get IOUT")
 
     def meas__temp1(self) -> float | None:
         # raise NotImplementedError()
-        return self._query_float(f"get TEMP1")
+        return self._query__float(f"get TEMP1")
 
 
 # ======================================================================================================================

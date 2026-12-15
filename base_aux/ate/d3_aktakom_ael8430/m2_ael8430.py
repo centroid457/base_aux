@@ -90,16 +90,16 @@ class AktakomAel8340_ScpiSerial(DevConn_Serial):
 
     # ------------------------------------------------------------------------------------------------------------------
     def measure_a(self) -> float | None:
-        return self._query_float(ProtocolScpi_Ael83xx.MEAS_CURR)
+        return self._query__float(ProtocolScpi_Ael83xx.MEAS_CURR)
 
     def measure_v(self) -> float | None:
-        return self._query_float(ProtocolScpi_Ael83xx.MEAS_VOLT)
+        return self._query__float(ProtocolScpi_Ael83xx.MEAS_VOLT)
 
     def measure_r(self) -> float | None:
-        return self._query_float(ProtocolScpi_Ael83xx.MEAS_RES)
+        return self._query__float(ProtocolScpi_Ael83xx.MEAS_RES)
 
     def measure_p(self) -> float | None:
-        return self._query_float(ProtocolScpi_Ael83xx.MEAS_POW)
+        return self._query__float(ProtocolScpi_Ael83xx.MEAS_POW)
 
     # ------------------------------------------------------------------------------------------------------------------
     def control_subsystem(
