@@ -153,7 +153,13 @@ class DevConn_Serial(Base_DevConn):
         return result
 
     # ------------------------------------------------------------------------------------------------------------------
-    def _write_w_validation(self, data: str, _post_write_delay: float | None = None, _retry: int = 3, _retry_timeout: float = 1) -> bool | None:
+    def _write_w_validation(
+            self,
+            data: str,
+            _post_write_delay: float | None = None,
+            _retry: int = 3,
+            _retry_timeout: float = 1,
+    ) -> bool | None:
         for i in range(_retry):
             print()
             if self._write(data, _post_write_delay):
@@ -162,7 +168,15 @@ class DevConn_Serial(Base_DevConn):
 
             time.sleep(_retry_timeout)
 
-    def _query(self, data: str, _post_write_delay: float | None = None, _retry: int = 3, _retry_timeout: float = 1, *, func_result: Callable[[str | None], Any | None] = None) -> str | None:
+    def _query(
+            self,
+            data: str,
+            _post_write_delay: float | None = None,
+            _retry: int = 3,
+            _retry_timeout: float = 1,
+            *,
+            func_result: Callable[[str | None], Any | None] = None,
+    ) -> str | None:
         for i in range(_retry):
             print()
             if self._write(data, _post_write_delay):
@@ -175,8 +189,12 @@ class DevConn_Serial(Base_DevConn):
 
             time.sleep(_retry_timeout)
 
-    def _query_float(self, *args, **kwargs) -> str | None:
+    def _query_float(self, *args, **kwargs) -> float | None:
         kwargs['func_result'] = float
+        return self._query(*args, **kwargs)
+
+    def _query_bool(self, *args, **kwargs) -> bool | None:
+        kwargs['func_result'] = lambda x: bool(int(x))
         return self._query(*args, **kwargs)
 
 
