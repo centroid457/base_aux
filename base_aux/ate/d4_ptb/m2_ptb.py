@@ -83,7 +83,7 @@ class Ptb_Serial(DevConn_Serial):
 
     # ------------------------------------------------------------------------------------------------------------------
     def get__help(self) -> str:
-        return self._query(f"get HELP")     # fixme: use query lines!!!!
+        return self._query(f"HELP")     # fixme: use query lines!!!!
 
     def get__status(self) -> str:
         return self._query(f"get STATUS")     # fixme: use query lines!!!!
@@ -220,6 +220,15 @@ class Test1:
                 "00", "01", "10", "11"
             ]:
                 dev.set__psaddr(value)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def test_6__multylines(self):
+        with Ptb_Serial._get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
+
+            dev.get__help()
+            dev.get__status()
 
 
 # ======================================================================================================================

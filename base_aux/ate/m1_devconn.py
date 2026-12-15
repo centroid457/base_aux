@@ -128,6 +128,9 @@ class DevConn_Serial(Base_DevConn):
         _post_delay = _post_delay or self.POST_WRITE_DELAY
 
         try:
+            # self._conn.flush()  # это буфер отправки!!! а нем нужен прием!!!
+            self._conn.reset_input_buffer()  # USE ALWAYS!!!
+
             data_bytes = data.encode() + self.EOL
 
             data_str = repr(data_bytes.decode(errors="replace"))
