@@ -63,9 +63,13 @@ class Ptb_Serial(DevConn_Serial):
 
     # ==================================================================================================================
     # USER METHs
-    # def selftest(self) -> bool:
-    #     result = self._query(ProtocolScpi_Ael83xx.SELFTEST, func_result=int)
-    #     return result == 0
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def get__help(self) -> str:
+        return self._query(f"get HELP")     # fixme: use query lines!!!!
+
+    def get__status(self) -> str:
+        return self._query(f"get STATUS")     # fixme: use query lines!!!!
 
     # ------------------------------------------------------------------------------------------------------------------
     def relay_pson(self, state: bool | Any = True) -> bool:

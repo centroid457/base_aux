@@ -157,8 +157,10 @@ class SchemaPtb(Base_CmdSchema):
 
     # ------------------------------------------------ команды
     CMDS: dict[str, Any] = {
-        "RST": Answer.OK,
         "HELP": Valid(validate_link=bool),
+        "STATUS": Valid(validate_link=bool),
+
+        "RST": Answer.OK,
         "UNKN": Answer.UNKN,
         "TEST": Answer.UNKN,
 
