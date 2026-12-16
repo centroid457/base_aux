@@ -9,26 +9,102 @@ from base_aux.base_lambdas.m1_lambda import *
 
 
 # ======================================================================================================================
+@dataclass(frozen=True)
+class PkgRecalc:
+    fieldname: str
+    func: Callable[[bytes], int]
+    start: int | None = None
+    stop: int | None = None
+
+    def __call__(self, source: bytes) -> int | float | Any:
+        payload = self._slice_payload(source)
+        return self.func(payload)
+
+    def _slice_payload(self, source: bytes) -> bytes:
+        if not self.start and not self.stop:
+            return source
+
+        start = self.start or 0
+        stop = self.stop or len(source)
+        return source[start:stop]
+
+
+# ======================================================================================================================
 @dataclass
 class ByteField:
     name: str
-    fmt: str
-    bigendian: bool = True
-    default: Any = None
+    fmt: str     # с префиксом '<'/'>' или без (=> глобальный BE)
+    default_decoded: Any | bytes | None = None  # decoded value
+
+    def __post_init__(self):
+        """
+        GOAL
+        reinit+validate default
+        """
+
+    def set__default(self, source: Any | None = None) -> None | NoReturn:
+        pass
+
+    # ----------------------------------------------------------------------------------------------------------------------
+    @property
+    def fmt_with_byteorder(self) -> str:
+        # если префикса нет — подставляем глобальный (или всегда '>')
+        return self.fmt if self.fmt[0] in '@=<>!' else f'>{self.fmt}'
+
+    @property
+    def length(self) -> int:
+        return struct.calcsize(self.fmt_with_byteorder)
+
+    # ----------------------------------------------------------------------------------------------------------------------
+    def encode(self, source: Any | None = None) -> bytes:
+        source = source if source is not None else self.default_decoded
+        return struct.pack(self.fmt_with_byteorder, source)
+
+    def decode(self, source: bytes) -> int | float | bytes | NoReturn:
+        pass
 
 
-class BytePkgLayoutSimple1:
-    pass
+# ======================================================================================================================
+class BytePkgLayout_Fields:
+    _fields: list[ByteField]
+    _post_funcs: list[PkgRecalc]
+
+    def __init__(self, fields: list[ByteField], default_by_bytes: bytes | None = None, post_funcs: list[PkgRecalc] | None = None):
+        self._fields = fields
+        self._post_funcs = post_funcs or []
+        self._init_defaults__by_bytes(default_by_bytes)
+        self._validate_inits()
+
+    def _init_defaults__by_bytes(self, source: bytes | None = None) -> None | NoReturn:
+        # 0=TYPE
+        if source is None:
+            return
+
+        if not isinstance(source, (bytes, bytearray)):
+            Exception(f"initParams type! {source=}")
+
+        # 1=WORK
+        for field in self._fields:
+
+            values = struct.unpack(field.fmt_with_byteorder, bytes(source))
+            source_dict = dict(zip(self.names_fmt, values))
+
+            defaults = dict.fromkeys(self.names_fmt, 0)
+            for name, fmt in self.names_fmt.items():
+                if fmt.endswith('s'):
+                    defaults[name] = b''
+
+
+
+
 
 
 
 # ======================================================================================================================
 class BytePkgLayoutSimple1:
     """
-    DEPRECATE!!!
+    DEPRECATE!!!    # TODO: CHANGE to separated fields!!!!
     """
-    # TODO: CHANGE to separated fields!!!!
-
     names_fmt: dict[str, str]
     _defaults: dict[str, Any | bytes | None]
     _bigendian: bool = True
