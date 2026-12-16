@@ -83,7 +83,7 @@ class AtorchDl24Hid:
             time.sleep(_retry_timeout)
 
     # ==================================================================================================================
-    def _send__cmd_arg(self, cmd: int, cmd_kwargs: dict[str, int | float | bytes | Any] | None = None, layout: BytePkgLayoutSimple1 = None, use_query: bool = None, **kwargs) -> None | bytes:
+    def _send__cmd_arg(self, cmd: int, cmd_kwargs: dict[str, int | float | bytes | Any] | None = None, layout: BytePkgLayout = None, use_query: bool = None, **kwargs) -> None | bytes:
         layout = layout or Layouts_Dl24Hid.request_int8
         cmd_kwargs = cmd_kwargs or dict()
         response = layout.build(cmd=cmd, **cmd_kwargs)
