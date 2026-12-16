@@ -1,6 +1,7 @@
 import struct
-from collections import namedtuple
 import re
+from collections import namedtuple
+from dataclasses import dataclass
 
 from base_aux.bytes.m1_typing import *
 from base_aux.bytes.m2_checksum import *
@@ -8,7 +9,26 @@ from base_aux.base_lambdas.m1_lambda import *
 
 
 # ======================================================================================================================
-class BytePkgLayout:
+@dataclass
+class ByteField:
+    name: str
+    fmt: str
+    bigendian: bool = True
+    default: Any = None
+
+
+class BytePkgLayoutSimple1:
+    pass
+
+
+
+# ======================================================================================================================
+class BytePkgLayoutSimple1:
+    """
+    DEPRECATE!!!
+    """
+    # TODO: CHANGE to separated fields!!!!
+
     names_fmt: dict[str, str]
     _defaults: dict[str, Any | bytes | None]
     _bigendian: bool = True
