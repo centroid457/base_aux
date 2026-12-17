@@ -3,7 +3,7 @@ from base_aux.bytes.d2_layout.m1_layout import *
 
 # ======================================================================================================================
 class Layouts_Dl24Hid:
-    request_int8 = BytePkgLayoutSimple1(
+    request_int8 = BytePkgLayout(
         dict(
             id='B',
             start='2s',
@@ -22,7 +22,7 @@ class Layouts_Dl24Hid:
         ),
         bigendian=True)
 
-    request_float64 = BytePkgLayoutSimple1(
+    request_float64 = BytePkgLayout(
         dict(
             id='B',
             start='2s',
@@ -38,7 +38,7 @@ class Layouts_Dl24Hid:
         ),
         bigendian=True)
 
-    response__meas = BytePkgLayoutSimple1(
+    response__meas = BytePkgLayout(
         dict(
             start='2s',             # o0    [b'\xAA\x05']
             reg='B',                # o2    [1]
@@ -77,7 +77,7 @@ class Layouts_Dl24Hid:
         ),
         bigendian=False)   # measurements — little-endian!
 
-    response__settings = BytePkgLayoutSimple1(
+    response__settings = BytePkgLayout(
         dict(
             start='2s',             # o0    b'\xAA\x05'
             reg='B',                # o2    1

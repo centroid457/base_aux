@@ -9,25 +9,11 @@ from base_aux.base_lambdas.m1_lambda import *
 
 
 # ======================================================================================================================
-@dataclass(frozen=True)
-class PkgFunc:
-    func: Callable[[bytes], int | float | bytes]
-    start: int | None = None
-    stop: int | None = None
+TYPING__VALUE_DECODED__DRAFT = int | float | bytes | Any | None
+TYPING__VALUE_DECODED__FINAL = int | float | bytes | Any
 
-    priority: int = 0     # order in PkgLayout.build
-
-    def __call__(self, source: bytes) -> int | float | Any:
-        payload = self._slice_payload(source)
-        return self.func(payload)
-
-    def _slice_payload(self, source: bytes) -> bytes:
-        if not self.start and not self.stop:
-            return source
-
-        start = self.start or 0
-        stop = self.stop or len(source)
-        return source[start:stop]
+TYPING__VALUE_ENCODED__DRAFT = bytes | None
+TYPING__VALUE_ENCODED__FINAL = bytes
 
 
 # ======================================================================================================================
@@ -35,36 +21,47 @@ class PkgFunc:
 class ByteField:
     name: str
     fmt: str     # с префиксом '<'/'>' или без (=> глобальный BE)
-    default_decoded: Any | bytes | None = None  # decoded value
 
-    pkg_func: PkgFunc | None = None     # used only in pkgLayout!!!
+    default_decoded: TYPING__VALUE_DECODED__FINAL = None
+
+    # used only in pkgLayout!!!
+    cs_skip: bool | None = None
+    cs_func: Callable[[bytes], int] | None = None
 
     def __post_init__(self):
         """
         GOAL
         reinit+validate default
         """
+        self.init__validate()
+        self.init__default_validate(self.default_decoded)
+
+    def init__validate(self) -> None | NoReturn:
         if self.name.startswith("_"):
             raise Exception(f"{self.name=} cant use in namedtuple!")
 
         if not self.fmt:
             raise Exception(f"{self.fmt=} blank!")
 
-        self.init__default(self.default_decoded)
+        if self.cs_skip is None and self.cs_func is not None:
+            self.cs_skip = True
 
-    def init__default(self, source: Any | None = None) -> None | NoReturn:
-        if source is None:
+        if not self.cs_skip and self.cs_func is not None:
+            raise Exception(f"BOTH! {self.cs_skip=}/{self.cs_func=}")
+
+    def init__default_validate(self, decoded: TYPING__VALUE_DECODED__DRAFT = None) -> None | NoReturn:
+        if decoded is None:
             if self.fmt_with_byteorder.endswith('s'):
-                source = b''
+                decoded = b''    # in <s> fmt it would extended by \x00 in pack()!
             else:
-                source = 0
+                decoded = 0
 
-        self.default_decoded = source
+        self.default_decoded = decoded
 
-        # _validate_or_raise__values_with_fmt
-        struct.pack(self.fmt_with_byteorder, self.default_decoded)
+        # fmt + value in fmt!
+        _encoding_default_is_ok__or_raise = bool(self.default_encoded)
 
-    # ----------------------------------------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------------------------------------
     @property
     def fmt_with_byteorder(self) -> str:
         # если префикса нет — подставляем глобальный (или всегда '>')
@@ -75,11 +72,14 @@ class ByteField:
         return struct.calcsize(self.fmt_with_byteorder)
 
     @property
-    def pkg_func__priority(self) -> int | None:
-        if self.pkg_func:
-            return self.pkg_func.priority or 0
+    def default_encoded(self) -> bytes | NoReturn:
+        return self.encode()
 
-    # ----------------------------------------------------------------------------------------------------------------------
+    @property
+    def is_checksum(self) -> bool:
+        return self.cs_func is not None
+
+    # ------------------------------------------------------------------------------------------------------------------
     def encode(self, source: Any | None = None) -> bytes:
         source = source if source is not None else self.default_decoded
         return struct.pack(self.fmt_with_byteorder, source)
@@ -100,8 +100,8 @@ class BytePkgLayout:
             default_by_bytes: bytes | None = None,
     ):
         self._fields = fields
-        self._init_defaults__by_bytes(default_by_bytes)
         self._validate_inits()
+        self._init_defaults__by_bytes(default_by_bytes)
 
     # ------------------------------------------------------------------------------------------------------------------
     def _init_defaults__by_bytes(self, source: bytes | None = None) -> None | NoReturn:
@@ -112,8 +112,7 @@ class BytePkgLayout:
         if not isinstance(source, (bytes, bytearray)):
             raise Exception(f"initParams type! {source=}")
 
-        if not self.validate_pkg_len(source):
-            raise Exception(f"validate_pkg_len")
+        self.validate_pkg_len(source, True)
 
         source = bytes(source)
 
@@ -123,7 +122,7 @@ class BytePkgLayout:
             next_offset = offset + field.length
 
             default = struct.unpack(field.fmt_with_byteorder, source[offset: next_offset])[0]
-            field.init__default(default)
+            field.init__default_validate(default)
 
             offset = next_offset
 
@@ -134,9 +133,14 @@ class BytePkgLayout:
         if len(self.fieldnames) != len(set(self.fieldnames)):
             raise Exception(f"{self.fieldnames=} has same!")
 
-        priorities = self.get_fields__with_funcs()
-        if len(priorities) != len(set(priorities)):
-            raise Exception(f"{priorities=} has same!")
+        cs_field__count = sum(1 for x in self._fields if x.is_checksum)
+        if cs_field__count > 1:
+            raise Exception(f"only ONE! {cs_field__count=}")
+
+        triggers_source = ''.join([str(int(field.cs_skip or 0)) for field in self._fields])
+        active_high__count = len(re.findall(r'[1]+', triggers_source))
+        if active_high__count > 2:
+            raise Exception(f"only ONE! {active_high__count=}")
 
     def _validate_or_raise__names_with_original(self, names: Iterable[str]) -> None | NoReturn:
         """
@@ -155,41 +159,81 @@ class BytePkgLayout:
     def fieldnames(self) -> list[str]:
         return [field.name for field in self._fields]
 
-    def validate_pkg_len(self, source: bytes) -> bool:
-        return self.length == len(source)
+    def validate_pkg_len(self, source: bytes, raised: bool | None = None) -> bool | NoReturn:
+        result = self.length == len(source)
+        if raised and not result:
+            raise Exception(f"validate_pkg_len {self.length=} != len({source=})")
+        return result
 
     # ------------------------------------------------------------------------------------------------------------------
-    def get_field__by_name(self, name: str) -> ByteField | Raised:
+    def get_field__by_name(self, name: str) -> ByteField | NoReturn:
         self._validate_or_raise__names_with_original([name, ])
 
         for field in self._fields:
             if name == field.name:
                 return field
 
-    def get_fields__with_funcs(self) -> list[ByteField]:
-        return sorted(filter(lambda x: x.pkg_func is not None, self._fields), key=lambda x: x.pkg_func__priority)
+    def get__field_cs(self) -> ByteField | None:
+        for field in self._fields:
+            if field.is_checksum:
+                return field
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def get__fields_values__default(self) -> dict[ByteField, Any]:
+        return {field: field.default_decoded for field in self._fields}
+
+    def get__fields_bytes__default(self) -> dict[ByteField, Any]:
+        return {field: field.default_encoded for field in self._fields}
+
+    # def get__fields_values(self, **kwargs) -> dict[ByteField, Any]:
+    #     self._validate_or_raise__names_with_original(kwargs)
+    #
+    #     result = self.get__fields_values__default()
+    #     for name, value in kwargs.items():
+    #         result[name] = value
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def cs_calc(self, **kwargs) -> int | None:
+        self._validate_or_raise__names_with_original(kwargs)
+
+        field_cs = self.get__field_cs()
+        if field_cs is None:
+            return
+
+        # 1=cumulate
+        cs_load = b""
+        for field in self._fields:
+            if field.is_checksum or field.cs_skip:
+                continue
+
+            if field.name in kwargs:
+                cs_load += field.encode(kwargs[field.name])
+            else:
+                cs_load += field.default_encoded
+
+        # 2=calc
+        result = field_cs.cs_func(cs_load)
+        return result
 
     # ------------------------------------------------------------------------------------------------------------------
     def build(self, **kwargs) -> bytes | NoReturn:
         self._validate_or_raise__names_with_original(kwargs)
 
-        # 1=RESULT BARE
-        fieldname_bytes: dict[str, bytes] = dict()
+        # 1=CS
+        cs_value = self.cs_calc(**kwargs)
+        if cs_value is not None:
+            kwargs[self.get__field_cs().name] = cs_value
+
+        # 2=RESULT
+        result = b""
         for field in self._fields:
             if field.name in kwargs:
-                result_i = field.encode(kwargs[field.name])
+                result += field.encode(kwargs[field.name])
             else:
-                result_i = field.encode()
-
-            fieldname_bytes[field.name] = result_i
-
-        # 2=RECALC
-        for field in self.get_fields__with_funcs():
-            new_value = field.pkg_func(b''.join(fieldname_bytes.values()))
-            fieldname_bytes[field.name] = field.encode(new_value)
+                result += field.default_encoded
 
         # 3=FINAL
-        return b''.join(fieldname_bytes.values())
+        return result
 
     def build_update(self, **kwargs) -> bytes | NoReturn:
         new_defaults = self.build(**kwargs)
@@ -205,7 +249,7 @@ class BytePkgLayout:
             offset = next_offset
 
     def parse__to_dict(self, source: bytes) -> dict[str, int | float | bytes | Any] | NoReturn:
-        self.validate_pkg_len(source)
+        self.validate_pkg_len(source, True)
 
         result = dict()
         for field, bvalue in self._zip__field_bytes(source):
