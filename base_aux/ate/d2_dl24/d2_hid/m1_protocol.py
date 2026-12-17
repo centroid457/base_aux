@@ -55,60 +55,38 @@ class Layouts_Dl24Hid:
         ByteFieldLE("stop", '2s', b'\xEE\xFF'),
     ])
     response__settings = BytePkgLayout([
-        ByteField("start", '2s', b'\x55\x05'),
+        ByteField("start", '2s', b'\xAA\x05'),
         ByteField("reg", 'B', 1),
-        ByteField("cmd", 'B', 0x05),
+        ByteField("cmd", 'B', 0x03),
 
+        ByteField("target", 'f'), # o4    BE float, setpoint (UNIT FOLLOWS MODE) +изменяемое значение - зависит от РЕЖИМА!!!
+
+        ByteField("calibrate_temp_ext_C", 'f'), # o8
+        ByteField("calibrate_ref_V", 'f'), # o12
+        ByteField("calibrate_ref_A", 'f'), # o16
+
+        ByteField("uvp_V", 'f'),  # o20   nameSoft(D_CutOff Volt) [001.0]std  можноМенять D=Discharge?
+        ByteField("ovp_V", 'f'),  # o24   nameSoft(C_CutOff Volt) [36.0]std   нельзяМенятьPC!!!
+        ByteField("ucp_A", 'f'),  # o28   nameSoft(C_CutOff Amp)  [00.05]std  нельзяМенятьPC!!!
+        ByteField("ocp_A", 'f'),  # o32   nameSoft(FULL,I)        [25.0]std   можноМенять
+        ByteField("opp_W", 'f'),  # o36   nameSoft(OverPower)     [185.0]std  можноМенять
+
+        ByteField("otp_ext_C", 'f'),  # o40   nameSoft(Over Ext.Temp) [75.0]std   можноМенять
+        ByteField("otp_mos_C", 'f'),  # o44   nameSoft(Over TempMOS)  [100.0]std  можноМенять
+
+        ByteField("modeCVRP", 'B'),  # o48   [0=CC,1=CV,2=CR,3=CP]строго
+        ByteField("lang", 'B'),         # o49   [1=CN,3=EN]строго
+
+        ByteField("brightness_display", 'B'),  # o50   [1-9]строго
+        ByteField("brightness_standby", 'B'),  # o51   [1-9]строго
+
+        ByteField("time_standby_enter", 'B'),   # o52   [10-60]строго
+        ByteField("time_discharge_h", 'B'),  # o53   [0-255]строго
+        ByteField("time_discharge_m", 'B'),  # o54   [0-255]строго
+
+        ByteField("tail66x7", '7s'),    # o55   [66 66 66 66  66 66 66]строго
+        ByteField("stop", '2s'),        # o62   b'\xEE\xFF'
     ])
-
-
-
-
-
-
-
-
-
-
-        dict(
-            start='2s',             # o0    b'\xAA\x05'
-            reg='B',                # o2    1
-            cmd='B',                # o3    0x03
-
-            target='f',             # o4    BE float, setpoint (UNIT FOLLOWS MODE) +изменяемое значение - зависит от РЕЖИМА!!!
-
-            calibrate_temp_ext_C='f',   # o8
-            calibrate_ref_V='f',        # o12
-            calibrate_ref_A='f',        # o16
-
-            uvp_V='f',              # o20   nameSoft(D_CutOff Volt) [001.0]std  можноМенять D=Discharge?
-            ovp_V='f',              # o24   nameSoft(C_CutOff Volt) [36.0]std   нельзяМенятьPC!!!
-            ucp_A='f',              # o28   nameSoft(C_CutOff Amp)  [00.05]std  нельзяМенятьPC!!!
-            ocp_A='f',              # o32   nameSoft(FULL,I)        [25.0]std   можноМенять
-            opp_W='f',              # o36   nameSoft(OverPower)     [185.0]std  можноМенять
-            otp_ext_C='f',          # o40   nameSoft(Over Ext.Temp) [75.0]std   можноМенять
-            otp_mos_C='f',          # o44   nameSoft(Over TempMOS)  [100.0]std  можноМенять
-
-            modeCVRP='B',           # o48   [0=CC,1=CV,2=CR,3=CP]строго
-            lang='B',               # o49   [1=CN,3=EN]строго
-
-            brightness_display='B', # o50   [1-9]строго
-            brightness_standby='B', # o51   [1-9]строго
-
-            time_standby_enter='B', # o52   [10-60]строго
-            time_discharge_h='B',   # o53   [0-255]строго
-            time_discharge_m='B',   # o54   [0-255]строго
-
-            tail66x7='7s',          # o55   [66 66 66 66  66 66 66]строго
-            stop='2s',              # o62   b'\xEE\xFF'
-        ), dict(
-            start=b'\xAA\x05',
-            reg=1,
-            cmd=0x03,
-            # ...
-            stop=b'\xEE\xFF',
-        ),
-        bigendian=True)
 
 
 # ======================================================================================================================

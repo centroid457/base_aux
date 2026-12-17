@@ -86,8 +86,10 @@ class Test1_Dl24Hid:
             # OVP/UCP - will not work!
             for value in [1.1, 1.2 ]:
                 time.sleep(1)
-                dev.set_ovp(value)    # ---
-                dev.set_ucp(value)    # ---
+                with pytest.raises(Exception):
+                    dev.set_ovp(value)    # ---
+                with pytest.raises(Exception):
+                    dev.set_ucp(value)    # ---
                 assert dev.get_setts()
 
             # OCP
