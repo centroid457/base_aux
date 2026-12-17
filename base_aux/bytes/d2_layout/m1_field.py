@@ -9,6 +9,7 @@ from base_aux.bytes.d2_layout.m0_typing import TYPING__VALUE_DECODED__DRAFT, TYP
 # ======================================================================================================================
 @dataclass
 class ByteField:
+    # TODO: add offset!!! to add direct clear check!!!
     name: str
     fmt: str     # с префиксом '<'/'>' или без (=> глобальный BE)
 
@@ -17,6 +18,8 @@ class ByteField:
     # used only in pkgLayout!!!
     cs_skip: bool | None = None
     cs_func: Callable[[bytes], int] | None = None
+
+    DEFAULT_BIGENDIAN = True
 
     def __post_init__(self):
         """
@@ -62,7 +65,13 @@ class ByteField:
     @property
     def fmt_with_byteorder(self) -> str:
         # если префикса нет — подставляем глобальный (или всегда '>')
-        return self.fmt if self.fmt[0] in '@=<>!' else f'>{self.fmt}'
+        if self.fmt[0] in '@=<>!':
+            return self.fmt
+        else:
+            if self.DEFAULT_BIGENDIAN:
+                return f'>{self.fmt}'
+            else:
+                return f'<{self.fmt}'
 
     @property
     def length(self) -> int:
@@ -85,6 +94,15 @@ class ByteField:
         if source is None:
             return self.default_decoded
         return struct.unpack(self.fmt_with_byteorder, source)[0]
+
+
+# ======================================================================================================================
+class ByteFieldBE(ByteField):
+    DEFAULT_BIGENDIAN = True
+
+
+class ByteFieldLE(ByteField):
+    DEFAULT_BIGENDIAN = False
 
 
 # ======================================================================================================================

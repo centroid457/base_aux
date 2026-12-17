@@ -2,7 +2,7 @@ import struct
 
 import pytest
 
-from base_aux.bytes.d2_layout.m1_field import ByteField
+from base_aux.bytes.d2_layout.m1_field import *
 from base_aux.base_lambdas.m1_lambda import Lambda
 
 
@@ -295,6 +295,43 @@ class Test0_ByteField():
     def test42__init__default_validate__raises(self):
         f = ByteField("n1", "B", 1)
         Lambda(f.init__default_validate, 1000).check_expected__assert(Exception)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    @pytest.mark.parametrize("cls, fmt, expected", [
+        (ByteField,   "B",  ">B"),
+        (ByteFieldBE, "B",  ">B"),
+        (ByteFieldLE, "B",  "<B"),
+        (ByteFieldLE, ">B", ">B"),    # явный префикс побеждает
+        (ByteFieldLE, "<B", "<B"),
+        (ByteFieldBE, "<B", "<B"),
+        (ByteFieldLE, "2s", "<2s"),
+        (ByteFieldBE, "2s", ">2s"),
+    ])
+    def test__fmt_with_byteorder__classes(self, cls, fmt, expected):
+        f = cls("n1", fmt)
+        assert f.fmt_with_byteorder == expected
+
+    def test__length__LE(self):
+        assert ByteFieldLE("n1", "H").length == 2
+        assert ByteFieldLE("n1", "<H").length == 2
+
+    def test__encode__LE(self):
+        f = ByteFieldLE("n1", "H", 0x0102)
+        assert f.encode() == b"\x02\x01"
+
+    def test__decode__LE(self):
+        f = ByteFieldLE("n1", "H")
+        assert f.decode(b"\x02\x01") == 0x0102
+
+    def test__roundtrip__LE(self):
+        f = ByteFieldLE("n1", "<I", 0x01020304)
+        assert f.decode(f.encode()) == 0x01020304
+
+    # def test__eq__BE_vs_LE__documented(self):
+    #     # ВНИМАНИЕ: dataclass __eq__ не учитывает DEFAULT_BIGENDIAN!
+    #     # Этот тест фиксирует текущее (спорное) поведение.
+    #     assert ByteFieldBE("n1", "B") == ByteFieldLE("n1", "B")   # True сейчас
+    #     # Если поправите __eq__ — тест нужно инвертировать.
 
 
 # ======================================================================================================================
