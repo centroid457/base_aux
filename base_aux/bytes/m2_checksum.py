@@ -46,28 +46,6 @@ CRC-8 с правильным полиномом гарантированно л
 но не ловит перестановки и парные ошибки.
 """
 from typing import *
-from dataclasses import dataclass
-
-
-# ======================================================================================================================
-@dataclass(frozen=True)
-class Checksum:
-    func: Callable[[bytes], int]
-    start: int | None = None
-    stop: int | None = None
-    fieldname: str = "checksum"
-
-    def __call__(self, source: bytes) -> int:
-        payload = self._slice_payload(source)
-        return self.func(payload)
-
-    def _slice_payload(self, source: bytes) -> bytes:
-        if not self.start and not self.stop:
-            return source
-
-        start = self.start or 0
-        stop = self.stop or len(source)
-        return source[start:stop]
 
 
 # ======================================================================================================================
