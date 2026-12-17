@@ -48,7 +48,7 @@ class Base_DevConn:
 
 
 # ======================================================================================================================
-class DevConn_Serial(Base_DevConn):
+class DevConn_SerialText(Base_DevConn):
     EOL: bytes = b"\r\n"
     BAUDRATE: int = 9600
 

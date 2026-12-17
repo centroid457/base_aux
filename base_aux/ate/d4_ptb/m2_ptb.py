@@ -1,11 +1,11 @@
 # from base_aux.ate.d3_aktakom_ael8430.m1_protocol import ProtocolScpi_Ael83xx
-from base_aux.ate.m1_devconn import DevConn_Serial
+from base_aux.ate.m1_devconn import DevConn_SerialText
 from base_aux.aux_eq.m4_eq_valid3_derivatives import *
 from base_aux.buses.d1_addresses.m1_addresses_serial import *
 
 
 # ======================================================================================================================
-class Ptb_Serial(DevConn_Serial):
+class Ptb_Serial(DevConn_SerialText):
     NAME: str = "PTB"
     ADDR: int | None = None
 
