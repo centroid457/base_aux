@@ -53,6 +53,15 @@ class Layouts_Dds6619:
         ByteFieldLE("crc",   'H', cs_func=crc16__modbus),
     ])
 
+    # ---- ответ count=2 как long (0x04: энергия) ----
+    response__read_long = BytePkgLayout([
+        ByteFieldBE("addr", 'B', 1),
+        ByteFieldBE("cmd", 'B', 0x04),
+        ByteFieldBE("count", 'B', 4),
+        ByteFieldBE("value", 'I'),  # <-- сразу uint32 BE!
+        ByteFieldLE("crc", 'H', cs_func=crc16__modbus),
+    ])
+
     # ---- ответ на чтение count=2 (Long/float, 2 words) — 9 байт ----
     # 01 03 04 46 16 00 00 0E BF
     response__read_float = BytePkgLayout([
