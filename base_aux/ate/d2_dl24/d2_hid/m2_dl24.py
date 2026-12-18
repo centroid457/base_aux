@@ -83,27 +83,15 @@ class AtorchDl24Hid:
             time.sleep(_retry_timeout)
 
     # ==================================================================================================================
-    def _send__cmd_arg(self, cmd: int, cmd_kwargs: dict[str, int | float | bytes | Any] | None = None, layout: BytePkgLayout = None, use_query: bool = None, **kwargs) -> None | bytes:
-        layout = layout or Layouts_Dl24Hid.request_int8
-        cmd_kwargs = cmd_kwargs or dict()
-        response = layout.build(cmd=cmd, **cmd_kwargs)
-        if use_query:
-            return self._query(response, **kwargs)
-        else:
-            self._write(response, **kwargs)
-
-    # ------------------------------------------------------------------------------------------------------------------
     def get_meas(self) -> dict | NoReturn:
-        cmd, layout = CmdsSchema_Dl24Hid.getMeas
-
         while True:
-            response = self._send__cmd_arg(cmd=cmd, layout=layout, use_query=True)
+            response = self._query(Layouts_Dl24Hid.getMeas())
             if not response:
                 raise Exception(f"cant read response!")
             result = Layouts_Dl24Hid.response__meas.parse__to_dict(response)
 
-            if result.get("cmd") != cmd:
-                print(f"INCORRECT answer wait {cmd=}")
+            if result.get("cmd") != 0x05:
+                print(f"INCORRECT answer wait {0x05}")
                 continue
             else:
                 break
@@ -119,16 +107,14 @@ class AtorchDl24Hid:
         return result
 
     def get_setts(self) -> dict:
-        cmd, layout = CmdsSchema_Dl24Hid.getSetts
-
         while True:
-            response = self._send__cmd_arg(cmd=cmd, layout=layout, use_query=True)
+            response = self._query(Layouts_Dl24Hid.getSetts())
             if not response:
                 raise Exception(f"cant read response!")
             result = Layouts_Dl24Hid.response__settings.parse__to_dict(response)
 
-            if result.get("cmd") != cmd:
-                print(f"INCORRECT answer wait {cmd=}")
+            if result.get("cmd") != 0x03:
+                print(f"INCORRECT answer wait {0x03}")
                 continue
             else:
                 break
@@ -142,118 +128,96 @@ class AtorchDl24Hid:
     # ------------------------------------------------------------------------------------------------------------------
     # INTS/NONE
     def set_on(self) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.setOnOff
-        self._send__cmd_arg(cmd=cmd, cmd_kwargs=dict(arg=1), layout=layout)
+        self._write(Layouts_Dl24Hid.setOnOff(1))
 
     def set_off(self) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.setOnOff
-        self._send__cmd_arg(cmd=cmd, cmd_kwargs=dict(arg=0), layout=layout)
+        self._write(Layouts_Dl24Hid.setOnOff(0))
 
     def set_modeCC(self) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.activateCC
-        self._send__cmd_arg(cmd=cmd, layout=layout)
+        self._write(Layouts_Dl24Hid.activateCC())
 
     def set_modeCV(self) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.activateCV
-        self._send__cmd_arg(cmd=cmd, layout=layout)
+        self._write(Layouts_Dl24Hid.activateCV())
 
     def set_modeCR(self) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.activateCR
-        self._send__cmd_arg(cmd=cmd, layout=layout)
+        self._write(Layouts_Dl24Hid.activateCR())
 
     def set_modeCP(self) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.activateCP
-        self._send__cmd_arg(cmd=cmd, layout=layout)
+        self._write(Layouts_Dl24Hid.activateCP())
 
     # FLOATS
     def set_target(self, value: float) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.setTarget
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+        self._write(Layouts_Dl24Hid.setTarget(value))
 
     def set_uvp(self, value: float) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.setUvp
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+        self._write(Layouts_Dl24Hid.setUvp(value))
 
     # def set_ovp(self, value: float) -> None:
-    #     cmd, layout = CmdsSchema_Dl24Hid.setOvp
-    #     self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+    #     self._write(Layouts_Dl24Hid.setOvp(value))
 
     # def set_ucp(self, value: float) -> None:
-    #     cmd, layout = CmdsSchema_Dl24Hid.setUcp
-    #     self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+    #     self._write(Layouts_Dl24Hid.setUcp(value))
 
     def set_ocp(self, value: float) -> None:
         """
         ocp_A:[1.100000023841858] - значения неточные!!! и нужно подтверждение!!!
         не с первого раза устанавливается! - ИЛИ СКОРЕЕ ВСЕГО НУЖНО ЖДАТЬ ПАУЗУ ПОСЛЕ УСТАНОВКИ ПЕРД СЧИТЫВАНИЕМ!!!
         """
-        cmd, layout = CmdsSchema_Dl24Hid.setOcp
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+        self._write(Layouts_Dl24Hid.setOcp(value))
 
     def set_opp(self, value: float) -> None:
         """
         [1.1, 1.2, 155] - все отработают!!!
         """
-        cmd, layout = CmdsSchema_Dl24Hid.setOpp
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+        self._write(Layouts_Dl24Hid.setOpp(value))
 
     def set_otp_ext(self, value: float) -> None:
         """
         [50, 75,] - все отработают!!!
         """
-        cmd, layout = CmdsSchema_Dl24Hid.setOtpExt
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+        self._write(Layouts_Dl24Hid.setOtpExt(value))
 
     def set_otp_mos(self, value: float) -> None:
         """
         [50, 100] - все отработают!!!
         """
-        cmd, layout = CmdsSchema_Dl24Hid.setOtpMos
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+        self._write(Layouts_Dl24Hid.setOtpMos(value))
 
     def set_time_disch_h(self, value: int) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.setTimeDischH
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value, arg2=1))
+        self._write(Layouts_Dl24Hid.setTimeDischH(value))
 
     def set_time_disch_m(self, value: int) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.setTimeDischM
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value, arg2=2))
+        self._write(Layouts_Dl24Hid.setTimeDischM(value))
 
     def set__lang(self, value: int) -> None:
         """
         [1, 2, 3, 4]
         """
-        cmd, layout = CmdsSchema_Dl24Hid.setLang
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg=value))
+        self._write(Layouts_Dl24Hid.setLang(value))
 
     def set__bright_display(self, value: int) -> None:
         """
         [1-9]
         """
-        cmd, layout = CmdsSchema_Dl24Hid.setBrDisplay
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg2=value))
+        self._write(Layouts_Dl24Hid.setBrDisplay(value))
 
     def set__bright_standby(self, value: int) -> None:
         """
         [1-9]
         """
-        cmd, layout = CmdsSchema_Dl24Hid.setBrStadby
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg2=value))
+        self._write(Layouts_Dl24Hid.setBrStadby(value))
 
     def set__time_standby_enter(self, value: int) -> None:
         """
         [10-60]
         """
-        cmd, layout = CmdsSchema_Dl24Hid.setTimeStadbyEnter
-        self._send__cmd_arg(cmd=cmd, layout=layout, cmd_kwargs=dict(arg2=value))
+        self._write(Layouts_Dl24Hid.setTimeStadbyEnter(value))
 
     def send__data_clear(self) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.clearData
-        self._send__cmd_arg(cmd=cmd, layout=layout)
+        self._write(Layouts_Dl24Hid.clearData())
 
     def send__restore_settings(self) -> None:
-        cmd, layout = CmdsSchema_Dl24Hid.restoreSetts
-        self._send__cmd_arg(cmd=cmd, layout=layout)
+        self._write(Layouts_Dl24Hid.restoreSetts())
 
 
 # ======================================================================================================================

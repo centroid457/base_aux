@@ -88,41 +88,82 @@ class Layouts_Dl24Hid:
         ByteField("stop", '2s'),        # o62   b'\xEE\xFF'
     ])
 
+    # ==================================================================================================================
+    # многим значениям ТРЕБУЕТСЯ ВРЕМЯ НА УСТАНОВКУ!!!
+    @classmethod
+    def getSetts(cls) -> bytes:
+        return cls.request_int8.build(cmd=0x03)
+    @classmethod
+    def getMeas(cls) -> bytes:
+        return cls.request_int8.build(cmd=0x05)
 
-# ======================================================================================================================
-class CmdsSchema_Dl24Hid:
-    """
-    NOTE
-    многим значениям ТРЕБУЕТСЯ ВРЕМЯ НА УСТАНОВКУ!!!
-    """
-    getSetts =      (0x03, Layouts_Dl24Hid.request_int8)
-    getMeas =       (0x05, Layouts_Dl24Hid.request_int8)
+    @classmethod
+    def setLang(cls, value) -> bytes:
+        return cls.request_int8.build(cmd=0x20, arg=value)
+    @classmethod
+    def setTarget(cls, value) -> bytes:
+        return cls.request_float64.build(cmd=0x21, arg=value)
+    @classmethod
+    def setBrDisplay(cls, value) -> bytes:
+        return cls.request_int8.build(cmd=0x22, arg=value)
+    @classmethod
+    def setBrStadby(cls, value) -> bytes:
+        return cls.request_int8.build(cmd=0x23, arg=value)
+    @classmethod
+    def setTimeStadbyEnter(cls, value) -> bytes:
+        return cls.request_int8.build(cmd=0x24, arg=value)
+    @classmethod
+    def setOnOff(cls, value) -> bytes:
+        return cls.request_int8.build(cmd=0x25, arg=value)
 
-    setLang =       (0x20, Layouts_Dl24Hid.request_int8)
-    setTarget =     (0x21, Layouts_Dl24Hid.request_float64)
-    setBrDisplay =  (0x22, Layouts_Dl24Hid.request_int8)
-    setBrStadby =   (0x23, Layouts_Dl24Hid.request_int8)
-    setTimeStadbyEnter = (0x24, Layouts_Dl24Hid.request_int8)
-    setOnOff =      (0x25, Layouts_Dl24Hid.request_int8)
+    @classmethod
+    def setUvp(cls, value) -> bytes:
+        return cls.request_float64.build(cmd=0x29, arg=value)
+    # @classmethod
+    # def setOvp(cls, value) -> bytes:
+    #     return cls.request_float64.build(cmd=0x2A, arg=value)# нельзя изменить!!!
+    # @classmethod
+    # def setUcp(cls, value) -> bytes:
+    #     return cls.request_float64.build(cmd=0x2B, arg=value)# нельзя изменить!!!
+    @classmethod
+    def setOcp(cls, value) -> bytes:
+        return cls.request_float64.build(cmd=0x2C, arg=value)
+    @classmethod
+    def setOpp(cls, value) -> bytes:
+        return cls.request_float64.build(cmd=0x2D, arg=value)
+    @classmethod
+    def setOtpExt(cls, value) -> bytes:
+        return cls.request_float64.build(cmd=0x2E, arg=value)
+    @classmethod
+    def setOtpMos(cls, value) -> bytes:
+        return cls.request_float64.build(cmd=0x2F, arg=value)
 
-    setUvp =        (0x29, Layouts_Dl24Hid.request_float64)
-    # setOvp =      (0x2A, Layouts_Dl24Hid.request_float64)    # нельзя изменить!!!
-    # setUcp =      (0x2B, Layouts_Dl24Hid.request_float64)    # нельзя изменить!!!
-    setOcp =        (0x2C, Layouts_Dl24Hid.request_float64)
-    setOpp =        (0x2D, Layouts_Dl24Hid.request_float64)
-    setOtpExt =     (0x2E, Layouts_Dl24Hid.request_float64)
-    setOtpMos =     (0x2F, Layouts_Dl24Hid.request_float64)
+    @classmethod
+    def setTimeDischH(cls, value) -> bytes:
+        return cls.request_int8.build(cmd=0x31, arg=value)
+    @classmethod
+    def setTimeDischM(cls, value) -> bytes:
+        return cls.request_int8.build(cmd=0x31, arg2=value) # FIXME: гдето здесь ошибка!!!!
 
-    setTimeDischH = (0x31, Layouts_Dl24Hid.request_int8)
-    setTimeDischM = (0x31, Layouts_Dl24Hid.request_int8)
+    @classmethod
+    def restoreSetts(cls) -> bytes:
+        return cls.request_int8.build(cmd=0x33)
+    @classmethod
+    def clearData(cls) -> bytes:
+        return cls.request_int8.build(cmd=0x34)
 
-    restoreSetts =  (0x33, Layouts_Dl24Hid.request_int8)
-    clearData =     (0x34, Layouts_Dl24Hid.request_int8)
-
-    activateCC =    (0x47, Layouts_Dl24Hid.request_int8)
-    activateCV =    (0x48, Layouts_Dl24Hid.request_int8)
-    activateCR =    (0x49, Layouts_Dl24Hid.request_int8)
-    activateCP =    (0x4A, Layouts_Dl24Hid.request_int8)
+    @classmethod
+    def activateCC(cls) -> bytes:
+        return cls.request_int8.build(cmd=0x47)
+    @classmethod
+    def activateCV(cls) -> bytes:
+        return cls.request_int8.build(cmd=0x48)
+    @classmethod
+    def activateCR(cls) -> bytes:
+        return cls.request_int8.build(cmd=0x49)
+    @classmethod
+    def activateCP(cls) -> bytes:
+        return cls.request_int8.build(cmd=0x4A)
 
 
 # ======================================================================================================================
