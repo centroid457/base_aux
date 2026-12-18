@@ -27,16 +27,16 @@ class Layouts_Dds6619:
     # 01 04 00 00 00 01 31 CA
     request__read = BytePkgLayout([
         ByteFieldBE("addr",  'B', 1),
-        ByteFieldBE("cmd",  'B'),   # , 0x04-телеметрия 03settings
-        ByteFieldBE("reg", 'H'),
+        ByteFieldBE("cmd",   'B'),   # , 0x04-телеметрия 03settings
+        ByteFieldBE("reg",   'H'),
         ByteFieldBE("count", 'H', 1),
         ByteFieldLE("crc",   'H', cs_func=crc16__modbus),   # LE!
     ])
 
     # ---- записи регистра (0x06) — 8 байт ----
-    request__write_reg = BytePkgLayout([
+    request__write = BytePkgLayout([
         ByteFieldBE("addr",  'B', 1),
-        ByteFieldBE("cmd",  'B', 0x06),
+        ByteFieldBE("cmd",   'B', 0x06),
         ByteFieldBE("reg",   'H'),
         ByteFieldBE("value", 'H'),
         ByteFieldLE("crc",   'H', cs_func=crc16__modbus),
@@ -46,22 +46,22 @@ class Layouts_Dds6619:
     # ---- ответ на чтение count=1 (Int, 1 word) — 7 байт ----
     # 01 03 02 46 16 0B EA
     response__read_one = BytePkgLayout([
-        ByteFieldBE("addr",   'B', 1),
+        ByteFieldBE("addr",  'B', 1),
         ByteFieldBE("cmd",   'B', 0x03),
         ByteFieldBE("count", 'B', 2),
-        ByteFieldBE("value",  'H'),
-        ByteFieldLE("crc",    'H', cs_func=crc16__modbus),
+        ByteFieldBE("value", 'H'),
+        ByteFieldLE("crc",   'H', cs_func=crc16__modbus),
     ])
 
     # ---- ответ на чтение count=2 (Long/float, 2 words) — 9 байт ----
     # 01 03 04 46 16 00 00 0E BF
     response__read_two = BytePkgLayout([
-        ByteFieldBE("addr",   'B', 1),
+        ByteFieldBE("addr",  'B', 1),
         ByteFieldBE("cmd",   'B', 0x03),
         ByteFieldBE("count", 'B', 4),
-        ByteFieldBE("hi",     'H'),      # старшее слово
-        ByteFieldBE("lo",     'H'),      # младшее слово
-        ByteFieldLE("crc",    'H', cs_func=crc16__modbus),
+        ByteFieldBE("int",   'H'),      # старшее слово
+        ByteFieldBE("frac",  'H'),      # младшее слово
+        ByteFieldLE("crc",   'H', cs_func=crc16__modbus),
     ])
 
     # ==================================================================================================================
@@ -69,7 +69,7 @@ class Layouts_Dds6619:
     # 01 83 02 C0 F1
     response__exception = BytePkgLayout([
         ByteFieldBE("addr", 'B', 1),
-        ByteFieldBE("cmd", 'B', 0x83),
+        ByteFieldBE("cmd",  'B', 0x83),
         ByteFieldBE("code", 'B'),
         ByteFieldLE("crc",  'H', cs_func=crc16__modbus),
     ])
@@ -88,9 +88,9 @@ class Regs_Dds6619:
     POWER_FACTOR    = (0x0014, 'H', 0.001,  '')     # 1000 -> 1.000 ✅
     FREQUENCY_FR    = (0x001A, 'H', 0.01,   'Hz')   # 5000 -> 50.00Hz ✅
 
-    # «для ENERGY_* поле fmt='I' — условное обозначение 32-бит, реально читается как два H (hi, lo)»
-    ENERGY_TOTAL    = (0x001D, 'I', 0.01,   'kWh')  # 2w long BE, hi@1D lo@1E; 588.5s/шаг при 57.5W ✅
-    ENERGY_POS      = (0x0027, 'I', 0.01,   'kWh')  # long 2w, lo=4 ✅
+    # «для ENERGY_* поле fmt='I' — условное обозначение 32-бит, реально читается как два H (int, frac)»
+    ENERGY_TOTAL    = (0x001D, 'I', 0.01,   'kWh')  # 2w long BE, int@1D frac@1E; 588.5s/шаг при 57.5W ✅
+    ENERGY_POS      = (0x0027, 'I', 0.01,   'kWh')  # long 2w, frac=4 ✅
 
     ENERGY_REV      = (0x0031, 'I', 0.01,   'kWh')      # 0 при активной нагрузке; ненулевое не проверялось
     ENERGY_REACTIVE = (0x003B, 'I', 0.01,   'kVarh')    # 0 при активной нагрузке; ненулевое не проверялось
@@ -105,7 +105,7 @@ class Regs_Dds6619:
 class Cmds_Dds6619:
     getTelemetry = (0x04, Layouts_Dds6619.request__read)
     getSettings  = (0x03, Layouts_Dds6619.request__read)
-    writeReg     = (0x06, Layouts_Dds6619.request__write_reg)
+    writeReg     = (0x06, Layouts_Dds6619.request__write)
 
 
 # ======================================================================================================================

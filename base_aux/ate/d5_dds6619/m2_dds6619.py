@@ -97,7 +97,7 @@ class Dds6619_SerialModbus(DevConn_SerialText):
             return False
 
         parsed = Layouts_Dds6619.response__read_two.parse__to_dict(rx)
-        raw4 = struct.pack(">HH", parsed['hi'], parsed['lo'])
+        raw4 = struct.pack(">HH", parsed['int'], parsed['frac'])
         baud = struct.unpack(">f", raw4)[0]
         if abs(baud - 9600.0) > 0.01:
             print(f"[{self._address}]_validate_connection FAIL: baud={baud}")
@@ -110,7 +110,7 @@ class Dds6619_SerialModbus(DevConn_SerialText):
         result = dict()
         result['BAUD_RATE']    = str(self._read_float(0x0000))
         result['CHECK_BIT']    = str(self._read_float(0x0002))
-        result['DEV_ADDRESS'] = str(self._read_float(0x0008))
+        result['DEV_ADDRESS']  = str(self._read_float(0x0008))
         return result
 
     # ==================================================================================================================
@@ -135,7 +135,7 @@ class Dds6619_SerialModbus(DevConn_SerialText):
         if not rx or len(rx) != 9 or rx[1] != cmd:
             return None
         d = Layouts_Dds6619.response__read_two.parse__to_dict(rx)
-        val = (d['hi'] << 16) | d['lo']
+        val = (d['int'] << 16) | d['frac']
         return val * scale
 
     def _read_float(self, reg: int, cmd: int = 0x03) -> float | None:
@@ -143,7 +143,7 @@ class Dds6619_SerialModbus(DevConn_SerialText):
         if not rx or len(rx) != 9 or rx[1] != cmd:
             return None
         d = Layouts_Dds6619.response__read_two.parse__to_dict(rx)
-        return struct.unpack(">f", struct.pack(">HH", d['hi'], d['lo']))[0]
+        return struct.unpack(">f", struct.pack(">HH", d['int'], d['frac']))[0]
 
     # ==================================================================================================================
     # USER METHs
