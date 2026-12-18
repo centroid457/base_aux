@@ -2,9 +2,7 @@ import time
 import struct
 
 from base_aux.ate.m1_devconn import DevConn_SerialText
-from base_aux.ate.d5_dds6619.m1_protocol import (
-    Layouts_Dds6619, Regs_Dds6619
-)
+from base_aux.ate.d5_dds6619.m1_protocol import *
 
 
 # ======================================================================================================================
@@ -86,16 +84,16 @@ class Dds6619_SerialModbus(DevConn_SerialText):
         frame = Layouts_Dds6619.request__read.build(
             addr=self.ADDR, cmd=0x03, reg=Regs_Dds6619.BAUD_RATE[0], count=2,
         )
-        rx = self._query(frame)
-        if not rx:
+        responce = self._query(frame)
+        if not responce:
             print(f"[{self._address}]_validate_connection FAIL: no response")
             return False
 
-        if len(rx) != 9 or rx[1] != 0x03:
-            print(f"[{self._address}]_validate_connection FAIL: bad len/cmd [{rx.hex(':')}]")
+        if len(responce) != 9 or responce[1] != 0x03:
+            print(f"[{self._address}]_validate_connection FAIL: bad len/cmd [{responce.hex(':')}]")
             return False
 
-        parsed = Layouts_Dds6619.response__read_float.parse__to_dict(rx)
+        parsed = Layouts_Dds6619.response__read_float.parse__to_dict(responce)
         baud = parsed['value']
         if abs(baud - 9600.0) > 0.01:
             print(f"[{self._address}]_validate_connection FAIL: baud={baud}")
@@ -122,40 +120,39 @@ class Dds6619_SerialModbus(DevConn_SerialText):
 
     # ------------------------------------------------------------------------------------------------------------------
     def _query_reg__int(self, reg: int, scale: float = 1.0, cmd: int = 0x04) -> float | None:
-        rx = self._query_reg(cmd, reg, 1)
-        if not rx or len(rx) != 7 or rx[1] != cmd:
+        responce = self._query_reg(cmd, reg, 1)
+        if not responce or len(responce) != 7 or responce[1] != cmd:
             return None
-        val = Layouts_Dds6619.response__read_int.parse__to_dict(rx)['value']
+        val = Layouts_Dds6619.response__read_int.parse__to_dict(responce)['value']
         return val * scale
 
     def _query_reg__long(self, reg: int, scale: float = 1.0, cmd: int = 0x04) -> float | None:
-        rx = self._query_reg(cmd, reg, 2)
-        if not rx or len(rx) != 9 or rx[1] != cmd:
+        responce = self._query_reg(cmd, reg, 2)
+        if not responce or len(responce) != 9 or responce[1] != cmd:
             return None
-        return Layouts_Dds6619.response__read_long.parse__to_dict(rx)['value'] * scale
+        return Layouts_Dds6619.response__read_long.parse__to_dict(responce)['value'] * scale
 
     def _query_reg__float(self, reg: int, cmd: int = 0x03) -> float | None:
-        rx = self._query_reg(cmd, reg, 2)
-        if not rx or len(rx) != 9 or rx[1] != cmd:
+        responce = self._query_reg(cmd, reg, 2)
+        if not responce or len(responce) != 9 or responce[1] != cmd:
             return None
-        return Layouts_Dds6619.response__read_float.parse__to_dict(rx)['value']
+        return Layouts_Dds6619.response__read_float.parse__to_dict(responce)['value']
 
     # ==================================================================================================================
     # USER METHs
     # ==================================================================================================================
     def get_meas(self) -> dict:
-        # print(f"{time.time()=}")
         result = dict()
-        result['voltage_V'] = self._query_reg__int(Regs_Dds6619.VOLTAGE_Ua[0], Regs_Dds6619.VOLTAGE_Ua[2])
-        result['current_A'] = self._query_reg__int(Regs_Dds6619.CURRENT_Ia[0], Regs_Dds6619.CURRENT_Ia[2])
-        result['power_W'] = self._query_reg__int(Regs_Dds6619.POWER_Pa[0], Regs_Dds6619.POWER_Pa[2])
-        result['power_factor'] = self._query_reg__int(Regs_Dds6619.POWER_FACTOR[0], Regs_Dds6619.POWER_FACTOR[2])
-        result['frequency_Hz'] = self._query_reg__int(Regs_Dds6619.FREQUENCY_FR[0], Regs_Dds6619.FREQUENCY_FR[2])
+        result['voltage_V'] = self._query_reg__int(Regs_Dds6619.VOLTAGE_dV[0], Regs_Dds6619.VOLTAGE_dV[1])
+        result['current_A'] = self._query_reg__int(Regs_Dds6619.CURRENT_cA[0], Regs_Dds6619.CURRENT_cA[1])
+        result['power_W'] = self._query_reg__int(Regs_Dds6619.POWER_W[0], Regs_Dds6619.POWER_W[1])
+        result['power_factor'] = self._query_reg__int(Regs_Dds6619.POWER_FACTOR_m[0], Regs_Dds6619.POWER_FACTOR_m[1])
+        result['frequency_Hz'] = self._query_reg__int(Regs_Dds6619.FREQUENCY_dHz[0], Regs_Dds6619.FREQUENCY_dHz[1])
 
-        result['energy_total_kWh'] = self._query_reg__long(Regs_Dds6619.ENERGY_TOTAL[0], Regs_Dds6619.ENERGY_TOTAL[2])
-        result['energy_pos_kWh'] = self._query_reg__long(Regs_Dds6619.ENERGY_POS[0], Regs_Dds6619.ENERGY_POS[2])
-        result['energy_rev_kWh'] = self._query_reg__long(Regs_Dds6619.ENERGY_REV[0], Regs_Dds6619.ENERGY_REV[2])
-        result['energy_react_kVarh'] = self._query_reg__long(Regs_Dds6619.ENERGY_REACTIVE[0], Regs_Dds6619.ENERGY_REACTIVE[2])
+        result['energy_total_kWh'] = self._query_reg__long(Regs_Dds6619.ENERGY_TOTAL_ckWh[0], Regs_Dds6619.ENERGY_TOTAL_ckWh[1])
+        result['energy_pos_kWh'] = self._query_reg__long(Regs_Dds6619.ENERGY_POS_ckWh[0], Regs_Dds6619.ENERGY_POS_ckWh[1])
+        result['energy_rev_kWh'] = self._query_reg__long(Regs_Dds6619.ENERGY_REV_cWh[0], Regs_Dds6619.ENERGY_REV_cWh[1])
+        result['energy_react_kVarh'] = self._query_reg__long(Regs_Dds6619.ENERGY_REACTIVE_ckVarh[0], Regs_Dds6619.ENERGY_REACTIVE_ckVarh[1])
 
         for k, v in result.items():
             print(f"\t{k}: [{v}]")
