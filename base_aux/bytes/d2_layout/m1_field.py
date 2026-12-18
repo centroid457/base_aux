@@ -9,7 +9,7 @@ from base_aux.bytes.d2_layout.m0_typing import TYPING__VALUE_DECODED__DRAFT, TYP
 # ======================================================================================================================
 @dataclass
 class ByteField:
-    # TODO: add offset!!! to add direct clear check!!!
+    # TODO: add offset!!! to add direct clear check package!!! and parce field without layout
     name: str
     fmt: str     # с префиксом '<'/'>' или без (=> глобальный BE)
 

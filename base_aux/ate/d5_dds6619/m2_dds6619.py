@@ -96,7 +96,7 @@ class Dds6619_SerialModbus(DevConn_SerialText):
             print(f"[{self._address}]_validate_connection FAIL: bad len/cmd [{rx.hex(':')}]")
             return False
 
-        parsed = Layouts_Dds6619.response__read_two.parse__to_dict(rx)
+        parsed = Layouts_Dds6619.response__read_float.parse__to_dict(rx)
         raw4 = struct.pack(">HH", parsed['int'], parsed['frac'])
         baud = struct.unpack(">f", raw4)[0]
         if abs(baud - 9600.0) > 0.01:
@@ -116,7 +116,7 @@ class Dds6619_SerialModbus(DevConn_SerialText):
     # ==================================================================================================================
     # БАЗОВЫЕ ЧТЕНИЯ
     # ==================================================================================================================
-    def _read_regs(self, cmd: int, reg: int, count: int) -> bytes | None:
+    def _query_reg(self, cmd: int, reg: int, count: int) -> bytes | None:
         frame = Layouts_Dds6619.request__read.build(
             addr=self.ADDR, cmd=cmd, reg=reg, count=count,
         )
@@ -124,26 +124,23 @@ class Dds6619_SerialModbus(DevConn_SerialText):
 
     # ------------------------------------------------------------------------------------------------------------------
     def _read_int(self, reg: int, scale: float = 1.0, cmd: int = 0x04) -> float | None:
-        rx = self._read_regs(cmd, reg, 1)
+        rx = self._query_reg(cmd, reg, 1)
         if not rx or len(rx) != 7 or rx[1] != cmd:
             return None
-        val = Layouts_Dds6619.response__read_one.parse__to_dict(rx)['value']
+        val = Layouts_Dds6619.response__read_int.parse__to_dict(rx)['value']
         return val * scale
 
-    def _read_long(self, reg: int, scale: float = 1.0, cmd: int = 0x04) -> float | None:
-        rx = self._read_regs(cmd, reg, 2)
-        if not rx or len(rx) != 9 or rx[1] != cmd:
+    def _read_float(self, reg: int, func: int = 0x03) -> float | None:
+        rx = self._query_reg(func, reg, 2)
+        if not rx or len(rx) != 9 or rx[1] != func:
             return None
-        d = Layouts_Dds6619.response__read_two.parse__to_dict(rx)
-        val = (d['int'] << 16) | d['frac']
-        return val * scale
+        return Layouts_Dds6619.response__read_float.parse__to_dict(rx)['value']
 
-    def _read_float(self, reg: int, cmd: int = 0x03) -> float | None:
-        rx = self._read_regs(cmd, reg, 2)
-        if not rx or len(rx) != 9 or rx[1] != cmd:
+    def _read_long(self, reg: int, scale: float = 1.0, func: int = 0x04) -> float | None:
+        rx = self._query_reg(func, reg, 2)
+        if not rx or len(rx) != 9 or rx[1] != func:
             return None
-        d = Layouts_Dds6619.response__read_two.parse__to_dict(rx)
-        return struct.unpack(">f", struct.pack(">HH", d['int'], d['frac']))[0]
+        return Layouts_Dds6619.response__read_float.parse__to_dict(rx)['value'] * scale
 
     # ==================================================================================================================
     # USER METHs

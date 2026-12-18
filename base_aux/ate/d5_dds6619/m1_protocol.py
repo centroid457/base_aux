@@ -27,7 +27,7 @@ class Layouts_Dds6619:
     # 01 04 00 00 00 01 31 CA
     request__read = BytePkgLayout([
         ByteFieldBE("addr",  'B', 1),
-        ByteFieldBE("cmd",   'B'),   # , 0x04-телеметрия 03settings
+        ByteFieldBE("cmd",   'B'),   # , 0x04=телеметрия 03=settings
         ByteFieldBE("reg",   'H'),
         ByteFieldBE("count", 'H', 1),
         ByteFieldLE("crc",   'H', cs_func=crc16__modbus),   # LE!
@@ -45,7 +45,7 @@ class Layouts_Dds6619:
     # ==================================================================================================================
     # ---- ответ на чтение count=1 (Int, 1 word) — 7 байт ----
     # 01 03 02 46 16 0B EA
-    response__read_one = BytePkgLayout([
+    response__read_int = BytePkgLayout([
         ByteFieldBE("addr",  'B', 1),
         ByteFieldBE("cmd",   'B', 0x03),
         ByteFieldBE("count", 'B', 2),
@@ -55,12 +55,11 @@ class Layouts_Dds6619:
 
     # ---- ответ на чтение count=2 (Long/float, 2 words) — 9 байт ----
     # 01 03 04 46 16 00 00 0E BF
-    response__read_two = BytePkgLayout([
+    response__read_float = BytePkgLayout([
         ByteFieldBE("addr",  'B', 1),
         ByteFieldBE("cmd",   'B', 0x03),
         ByteFieldBE("count", 'B', 4),
-        ByteFieldBE("int",   'H'),      # старшее слово
-        ByteFieldBE("frac",  'H'),      # младшее слово
+        ByteFieldBE("value", 'f'),
         ByteFieldLE("crc",   'H', cs_func=crc16__modbus),
     ])
 
