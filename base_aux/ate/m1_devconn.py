@@ -38,7 +38,7 @@ class Base_DevConn:
     def get_ids(self) -> dict[str, str]: ...
 
     @classmethod
-    def _get_detected__first(cls, *init_args, **init_kwargs) -> Self | None: ...
+    def get_detected__first(cls, *init_args, **init_kwargs) -> Self | None: ...
 
     def _write(self, data: str, _post_delay: float | None = None) -> int: ...
 
@@ -64,7 +64,7 @@ class DevConn_SerialText(Base_DevConn):
 
     # ==================================================================================================================
     @classmethod
-    def _get_detected__first(cls, *init_args, **init_kwargs) -> Self | None:
+    def get_detected__first(cls, *init_args, **init_kwargs) -> Self | None:
         for address in Addresses_Serial().ADDRESSES_CASHED:
             dev = cls(address, *init_args, **init_kwargs)
             if dev._connect():
@@ -148,6 +148,7 @@ class DevConn_SerialText(Base_DevConn):
     def _read(
             self,
             rtimeout: float = None,
+            read_all: bool = None,
     ) -> str | None:
         print(f"[{self._address}]_read TRY")
         result = None
@@ -158,7 +159,10 @@ class DevConn_SerialText(Base_DevConn):
             self._conn.timeout = rtimeout
 
         try:
-            result_bytes = self._conn.readline()
+            if read_all:
+                result_bytes = self._conn.readall()
+            else:
+                result_bytes = self._conn.readline()
             print(f"[{self._address}]_read bytes[{result_bytes}]")
             result = result_bytes.decode().strip()
             print(f"[{self._address}]_read str[{result}]")
@@ -201,19 +205,11 @@ class DevConn_SerialText(Base_DevConn):
         for i in range(_retry):
             print()
             if self._write(data, _post_write_delay):
-                result = []
                 while True:
-                    line = self._read(rtimeout=rtimeout)
+                    result = self._read(rtimeout=rtimeout, read_all=read_all)
                     # if line is not None:
-                    if line:
-                        if read_all:
-                            result.append(line)
-                            continue
-                        else:
-                            return line
-                    else:
-                        if read_all and result:
-                            return '\n'.join(result)
+                    if result:
+                        return result
                     break
 
             time.sleep(_retry_timeout)

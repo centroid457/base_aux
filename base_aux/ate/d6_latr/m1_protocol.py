@@ -10,10 +10,56 @@ class ProtocolLatr:
     RST = "RST"     # Restart MCU programmatically
     RESET2BL = "RESET2BL"   # НЕ РАБОТАЕТ! Restart MCU and stay in bootloader = ResetToBootloader
 
+    HELP = "HELPANY"
+
 
 """
 =====================================================
+---- Sent utf8 encoded message: "help\r\n" ----
+RELAY ON
+Turn ON load relay
 
+RELAY OFF
+Turn OFF load relay
+
+VOUT=
+Set output voltage
+
+RST
+Restart MCU programmatically
+
+RESET2BL
+Restart MCU and stay in bootloader
+
+=====================================================
+---- Sent utf8 encoded message: "rst\r\n" ----   С ПИТАНИЕМ!!!
+
+ATC_CH_v1_0 start
+
+START I2C BUS TEST
+I2C #1 Found device id 0x57
+FINISH I2C BUS TEST
+
+Vout range test
+Vout_min=231 V
+Vout_max=258 V
+
+SET Vout default voltage 230V
+
+---- Sent utf8 encoded message: "rst\r\n" ----  БЕЗ ПИТАНИЯ!!!!!
+
+ATC_CH_v1_0 start
+
+START I2C BUS TEST
+I2C #1 Found device id 0x57
+FINISH I2C BUS TEST
+
+Vout range test
+Vout_min=0 V
+Vout_max=0 V
+
+SET Vout default voltage 230V
+=====================================================
 ---- Sent utf8 encoded message: "relay on\r\n" ----
 ---- Sent utf8 encoded message: "relay off\r\n" ----
 ---- Sent utf8 encoded message: "relay on\r\n" ----
@@ -34,39 +80,6 @@ OK
 ---- Sent utf8 encoded message: "vout=280\r\n" ----
 OK
 ---- Sent utf8 encoded message: "vout=400\r\n" ----
-
-
-=====================================================
----- Sent utf8 encoded message: "rst\r\n" ----
-
-ATC_CH_v1_0 start
-
-START I2C BUS TEST
-I2C #1 Found device id 0x57
-FINISH I2C BUS TEST
-
-Vout range test
-Vout_min=231 V
-Vout_max=258 V
-
-SET Vout default voltage 230V
-
-=====================================================
----- Sent utf8 encoded message: "help\r\n" ----
-RELAY ON
-Turn ON load relay
-
-RELAY OFF
-Turn OFF load relay
-
-VOUT=
-Set output voltage
-
-RST
-Restart MCU programmatically
-
-RESET2BL
-Restart MCU and stay in bootloader
 """
 
 
@@ -76,3 +89,4 @@ Restart MCU and stay in bootloader
 #   3. добавить чтение записанных значений!
 #   4. изменить значение RELAY ON/OFF на 1/0 и использовать присвоение RELAY=1
 #   5. добавить HELP - сейчас работает на любую неверную или пустую команду
+#   6. при отключенном основном питании -

@@ -5,11 +5,11 @@ from base_aux.ate.d3_aktakom_ael8430.m2_ael8430 import AktakomAel8340_SerialText
 # ======================================================================================================================
 class Test1:
     def test1__get_detected__first(self):
-        dev = AktakomAel8340_SerialTextScpi._get_detected__first()
+        dev = AktakomAel8340_SerialTextScpi.get_detected__first()
         assert dev is not None
 
     def test2__values(self):
-        dev = AktakomAel8340_SerialTextScpi._get_detected__first()
+        dev = AktakomAel8340_SerialTextScpi.get_detected__first()
         assert dev is not None
         dev.measure_a()
         dev.measure_v()
