@@ -413,6 +413,12 @@ class TextAux:
         return self.parse__number_single(num_type=EnumAdj_NumType.INT)
 
     def parse__float_single(self, fpoint: TYPING__FPOINT_DRAFT = EnumAdj_NumFPoint.AUTO) -> float | None:
+        try:
+            # fix specially for Aktakom exponential style [COM3]_read str[+0.00000000E+00]
+            return float(self.TEXT)
+        except:
+            pass
+
         return self.parse__number_single(fpoint=fpoint, num_type=EnumAdj_NumType.FLOAT)
 
     # =================================================================================================================

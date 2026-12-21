@@ -11,10 +11,14 @@ class Test1:
     def test2__values(self):
         dev = AktakomAel8340_SerialTextScpi.get_detected__first()
         assert dev is not None
-        dev.measure_a()
-        dev.measure_v()
-        dev.measure_r()
-        dev.measure_p()
+        print(f"-" * 100)
+
+        print(f"{dev.measure_a()=}")
+        print(f"{dev.measure_v()=}")
+        print(f"{dev.measure_r()=}")
+        print(f"{dev.measure_p()=}")
+
+        print(f"-" * 100)
 
 
 # ======================================================================================================================

@@ -225,7 +225,7 @@ class DevConn_SerialText(Base_DevConn):
         """
         result = self._query(*args, **kwargs)
         if result is not None:
-            return TextAux(result).parse__number_single()
+            return TextAux(result).parse__float_single()
 
     def _query__bool(self, *args, **kwargs) -> bool | None:
         """
