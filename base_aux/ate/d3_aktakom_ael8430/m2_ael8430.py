@@ -47,6 +47,7 @@ class AktakomAel8340_SerialTextScpi(DevConn_SerialText):
         return self._write_w_validation(ProtocolScpi_Ael83xx.BEEP)
 
     def selftest(self) -> bool:
+        # FIXME: - кажется этого нет!
         return self._query__bool(ProtocolScpi_Ael83xx.SELFTEST)
 
     # ------------------------------------------------------------------------------------------------------------------

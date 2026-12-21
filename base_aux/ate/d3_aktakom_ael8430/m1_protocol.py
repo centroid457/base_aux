@@ -62,6 +62,72 @@ class ProtocolScpi_Ael83xx:
     MEAS_VOLT = "MEAS:VOLT?"  # измеренное напряжение, В
     MEAS_RES = "MEAS:RES?"  # измеренное сопротивление, Ом
     MEAS_POW = "MEAS:POW?"  # измеренная мощность, Вт
+    """
+отключение нагрузки - не отключает измерители!
+измеритель напряжения остается на источнике а не на нагрузке!!!
+input off+power0
+----------------------------------------------------------------------------------------------------
+
+[COM3]_write TRY ['MEAS:CURR?\r\n'==4D:45:41:53:3A:43:55:52:52:3F:0D:0A]
+[COM3]_write OK result=12
+[COM3]_read TRY
+[COM3]_read bytes[b'+1.65939300E-03\r\n']
+[COM3]_read str[+1.65939300E-03]
+dev.measure_a()=0.001659393
+
+[COM3]_write TRY ['MEAS:VOLT?\r\n'==4D:45:41:53:3A:56:4F:4C:54:3F:0D:0A]
+[COM3]_write OK result=12
+[COM3]_read TRY
+[COM3]_read bytes[b'+0.00000000E+00\r\n']
+[COM3]_read str[+0.00000000E+00]
+dev.measure_v()=0.0
+
+[COM3]_write TRY ['MEAS:RES?\r\n'==4D:45:41:53:3A:52:45:53:3F:0D:0A]
+[COM3]_write OK result=11
+[COM3]_read TRY
+[COM3]_read bytes[b'+0.00000000E+00\r\n']
+[COM3]_read str[+0.00000000E+00]
+dev.measure_r()=0.0
+
+[COM3]_write TRY ['MEAS:POW?\r\n'==4D:45:41:53:3A:50:4F:57:3F:0D:0A]
+[COM3]_write OK result=11
+[COM3]_read TRY
+[COM3]_read bytes[b'+0.00000000E+00\r\n']
+[COM3]_read str[+0.00000000E+00]
+dev.measure_p()=0.0
+----------------------------------------------------------------------------------------------------
+input off+power5v
+----------------------------------------------------------------------------------------------------
+[COM3]_write TRY ['MEAS:CURR?\r\n'==4D:45:41:53:3A:43:55:52:52:3F:0D:0A]
+[COM3]_write OK result=12
+[COM3]_read TRY
+[COM3]_read bytes[b'+1.42979600E-03\r\n']
+[COM3]_read str[+1.42979600E-03]
+dev.measure_a()=0.001429796
+
+[COM3]_write TRY ['MEAS:VOLT?\r\n'==4D:45:41:53:3A:56:4F:4C:54:3F:0D:0A]
+[COM3]_write OK result=12
+[COM3]_read TRY
+[COM3]_read bytes[b'+5.04029600E+00\r\n']
+[COM3]_read str[+5.04029600E+00]
+dev.measure_v()=5.040296
+
+[COM3]_write TRY ['MEAS:RES?\r\n'==4D:45:41:53:3A:52:45:53:3F:0D:0A]
+[COM3]_write OK result=11
+[COM3]_read TRY
+[COM3]_read bytes[b'+3.52518600E+03\r\n']
+[COM3]_read str[+3.52518600E+03]
+dev.measure_r()=3525.186
+
+[COM3]_write TRY ['MEAS:POW?\r\n'==4D:45:41:53:3A:50:4F:57:3F:0D:0A]
+[COM3]_write OK result=11
+[COM3]_read TRY
+[COM3]_read bytes[b'+7.20659500E-03\r\n']
+[COM3]_read str[+7.20659500E-03]
+dev.measure_p()=0.007206595
+----------------------------------------------------------------------------------------------------
+    """
+
 
     # ============================================================
     # MODES

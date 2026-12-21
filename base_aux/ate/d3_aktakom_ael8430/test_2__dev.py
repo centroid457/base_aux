@@ -3,23 +3,43 @@ from base_aux.ate.d3_aktakom_ael8430.m2_ael8430 import AktakomAel8340_SerialText
 
 
 # ======================================================================================================================
-class Test1:
-    def test1__get_detected__first(self):
+class Test_Aktakom:
+    def test_1__get_detected__first(self):
         dev = AktakomAel8340_SerialTextScpi.get_detected__first()
         assert dev is not None
 
-    def test2__values(self):
-        dev = AktakomAel8340_SerialTextScpi.get_detected__first()
-        assert dev is not None
-        print(f"-" * 100)
+    def test_2__get_ids(self):
+        with AktakomAel8340_SerialTextScpi.get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
 
-        print(f"{dev.measure_a()=}")
-        print(f"{dev.measure_v()=}")
-        print(f"{dev.measure_r()=}")
-        print(f"{dev.measure_p()=}")
+            print(f"{dev.get_ids()=}")
+            dev.beep()
+    def test_3__meas(self):
+        with AktakomAel8340_SerialTextScpi.get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
 
-        print(f"-" * 100)
+            print(f"{dev.measure_a()=}")
+            print(f"{dev.measure_v()=}")
+            print(f"{dev.measure_r()=}")
+            print(f"{dev.measure_p()=}")
 
+            print(f"-" * 100)
+            dev.beep()
+
+    # def test_3__meas(self):
+    #     with AktakomAel8340_SerialTextScpi.get_detected__first() as dev:
+    #         assert dev is not None
+    #         print(f"-" * 100)
+    #
+    #         print(f"{dev.measure_a()=}")
+    #         print(f"{dev.measure_v()=}")
+    #         print(f"{dev.measure_r()=}")
+    #         print(f"{dev.measure_p()=}")
+    #
+    #         print(f"-" * 100)
+    #         dev.beep()
 
 # ======================================================================================================================
 class Test0_Examples:

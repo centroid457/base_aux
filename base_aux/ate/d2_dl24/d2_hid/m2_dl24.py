@@ -19,9 +19,9 @@ class AtorchDl24Hid:
         pass
 
     # -----------------------------------------------------------------------------------------------------------------
-    def __enter__(self):
-        self._connect()
-        return self
+    def __enter__(self) -> Self | None:
+        if self._connect():
+            return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self._disconnect()
