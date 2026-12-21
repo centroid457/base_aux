@@ -196,8 +196,8 @@ class DevConn_SerialText(Base_DevConn):
             _retry_timeout: float = 1,
             *,
             rtimeout: float = None,
-            read_lines: bool = None,
-    ) -> list[str] | str | None:
+            read_all: bool = None,
+    ) -> str | None:
         for i in range(_retry):
             print()
             if self._write(data, _post_write_delay):
@@ -206,20 +206,20 @@ class DevConn_SerialText(Base_DevConn):
                     line = self._read(rtimeout=rtimeout)
                     # if line is not None:
                     if line:
-                        if read_lines:
+                        if read_all:
                             result.append(line)
                             continue
                         else:
                             return line
                     else:
-                        if read_lines and result:
-                            return result
+                        if read_all and result:
+                            return '\n'.join(result)
                     break
 
             time.sleep(_retry_timeout)
 
-    def _query__lines(self, *args, **kwargs) -> list[str] | None:
-        kwargs["read_lines"] = True
+    def _query__all(self, *args, **kwargs) -> str | None:
+        kwargs["read_all"] = True
         return self._query(*args, **kwargs)
 
     def _query__float(self, *args, **kwargs) -> float | None:

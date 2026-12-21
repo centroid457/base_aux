@@ -1,11 +1,11 @@
 import pytest
-from base_aux.ate.d4_ptb.m2_ptb import Ptb_Serial
+from base_aux.ate.d4_ptb.m2_ptb import Ptb_SerialTxt
 
 
 # ======================================================================================================================
 class Test_Ptb:
     def test_1__get_detected__first(self):
-        with Ptb_Serial._get_detected__first() as dev:
+        with Ptb_SerialTxt._get_detected__first() as dev:
             assert dev is not None
             # dev.get_ids()
             print(f"-" * 100)
@@ -13,7 +13,7 @@ class Test_Ptb:
 
     # ------------------------------------------------------------------------------------------------------------------
     def test_2__relay1(self):
-        with Ptb_Serial._get_detected__first() as dev:
+        with Ptb_SerialTxt._get_detected__first() as dev:
             assert dev is not None
             # for value in [
             #     0,
@@ -35,7 +35,7 @@ class Test_Ptb:
                 func(1)
 
     def test_2__relay2(self):
-        with Ptb_Serial._get_detected__first() as dev:
+        with Ptb_SerialTxt._get_detected__first() as dev:
             assert dev is not None
             print(f"-" * 100)
             for value in [0, 100, 300, 400, 800, "BUS"]:
@@ -43,7 +43,7 @@ class Test_Ptb:
 
     # ------------------------------------------------------------------------------------------------------------------
     def test_3__check_bool(self):
-        with Ptb_Serial._get_detected__first() as dev:
+        with Ptb_SerialTxt._get_detected__first() as dev:
             assert dev is not None
             print(f"-" * 100)
 
@@ -57,7 +57,7 @@ class Test_Ptb:
 
     # ------------------------------------------------------------------------------------------------------------------
     def test_4__meas(self):
-        with Ptb_Serial._get_detected__first() as dev:
+        with Ptb_SerialTxt._get_detected__first() as dev:
             assert dev is not None
             print(f"-" * 100)
 
@@ -72,7 +72,7 @@ class Test_Ptb:
 
     # ------------------------------------------------------------------------------------------------------------------
     def test_5__psaddr(self):
-        with Ptb_Serial._get_detected__first() as dev:
+        with Ptb_SerialTxt._get_detected__first() as dev:
             assert dev is not None
             print(f"-" * 100)
 
@@ -83,7 +83,7 @@ class Test_Ptb:
 
     # ------------------------------------------------------------------------------------------------------------------
     def test_6__multylines(self):
-        with Ptb_Serial._get_detected__first() as dev:
+        with Ptb_SerialTxt._get_detected__first() as dev:
             assert dev is not None
             print(f"-" * 100)
 

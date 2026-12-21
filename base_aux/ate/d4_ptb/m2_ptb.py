@@ -5,7 +5,7 @@ from base_aux.buses.d1_addresses.m1_addresses_serial import *
 
 
 # ======================================================================================================================
-class Ptb_Serial(DevConn_SerialText):
+class Ptb_SerialTxt(DevConn_SerialText):
     NAME: str = "PTB"
     ADDR: int | None = None
 
@@ -79,14 +79,14 @@ class Ptb_Serial(DevConn_SerialText):
         return self._write_w_validation(f"set PSADDR={value}", _retry=0)
 
     # ------------------------------------------------------------------------------------------------------------------
-    def get__help(self) -> list[str]:
-        result = self._query__lines(f"HELP")
-        print(json.dumps(result, indent=2))
+    def get__help(self) -> str:
+        result = self._query__all(f"HELP")
+        print(json.dumps(result.splitlines(), indent=2))
         return result
 
-    def get__status(self) -> list[str]:
-        result = self._query__lines(f"get STATUS")
-        print(json.dumps(result, indent=2))
+    def get__status(self) -> str:
+        result = self._query__all(f"get STATUS")
+        print(json.dumps(result.splitlines(), indent=2))
         return result
 
     # ------------------------------------------------------------------------------------------------------------------
