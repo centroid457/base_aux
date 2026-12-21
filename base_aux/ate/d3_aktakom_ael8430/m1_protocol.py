@@ -8,7 +8,7 @@ class ProtocolScpi_Ael83xx:
 
     # ID ------------------------
     VER_SCPI = "SYST:VERS?"  # версия SCPI   =1999.0 =прибор следует стандарту SCPI 1999.0.
-    VER_HARD = "HARD:VERS?"  #
+    # VER_HARD = "HARD:VERS?"  # нет такого!!!
     IDN = "*IDN?"  # <manufacturer>,<model>,<serial>,<firmware>     =Array,3754A,0,1.32-1.00-1.0
     # Стандарт SCPI (IEEE 488.2) требует, чтобы *IDN? возвращал четыре поля, разделённые запятыми:
     # [Производитель, Модель, Серийный номер, Версия ПО]
@@ -18,14 +18,16 @@ class ProtocolScpi_Ael83xx:
     # Версия ПО: 1.32-1.00-1.0. Это трёхчастная версия прошивки (основной процессор, коммуникационная плата и т.д.)
 
     # недокументировано
-    _NAME = "SYST:NAME?"    # TODO: проверить!
-    _CHAN = "CHAN:ID?"      # TODO: проверить!
+    # _NAME = "SYST:NAME?"    # нет такого!!!
+    # _CHAN = "CHAN:ID?"      # нет такого!!!
 
     # CONTROL -------------------
-    RST = "*RST"    # to defaults!
+    RST = "*RST"    # to defaults! непонятно что сбрасывает! MODE остается! INP ON остается!
 
     # ============================================================
     # LOCK
+    # главная причина всего этого - не переключить управление а заблокировать локальное!!!
+    # без явных действий все работает везде!!!
     LOCAL = "SYST:LOC"  # вернуться в локальный режим
     REMOTE = "SYST:REM"  # перейти в удалённый режим
     RWLOCK = "SYST:RWL"  # блокировка местного управления
@@ -35,23 +37,25 @@ class ProtocolScpi_Ael83xx:
     ERR = "SYST:ERR?"  # следующая ошибка из очереди
     # -113,"Undefined header"
     # +0,"No error"
+    # когда есть ошибка в очереди - на экране горит надпись красная ERROR
+    # и как только очередь пустеет - она пропадает!!!
     ERR_RESPONCSE__SUCCESS = '+0,"No error"'
     BEEP = "syst:BEEPER?"
-    SELFTEST = "*TST?"      # selftest --> 0=good n>0=fail
+    SELFTEST = "*TST?"      # кажется вообще полный игнор!!! selftest --> 0=good n>0=fail сколько ждать то??? никакой индикации!!
 
     # ============================================================
     # PROTECTOR=OCP только! нет других OVP/OPP
-    OCP_LEV = "CURR:PROT:LEV {}"  # порог защиты по току
-    OCP_DELAY = "CURR:PROT:DELay {}"  # задержка срабатывания
-    OCP_STATE = "CURR:PROT:STATe {}"    # ON|OFF
+    OCP_LEV = "CURR:PROT:LEV {}"  # [0] порог защиты по току
+    OCP_DELAY = "CURR:PROT:DELay {}"  # [0] задержка срабатывания
+    OCP_STATE = "CURR:PROT:STATe {}"    # [0] ON|OFF
     OCP_CLR = "INP:PROT:CLE"  # снять сработавшую защиту
     OCP_RST = "*OPC"    # снять бит
 
     # ============================================================
     # WORK ----------------------
     # ON OFF
-    STATE_ONOFF = "INP {}"          # ON|OFF=или INP:STAT
-    ABORT_TRIG_TRANS = "ABORt"      # сброс триггера и transient
+    STATE_ONOFF = "INP {}"          # ON|OFF=или INP:STAT - никаких звуков!!!
+    ABORT_TRIG_TRANS = "ABORt"      # сброс триггера и transient=STATE не снимает!!!
 
     # MEAS
     MEAS_CURR = "MEAS:CURR?"  # измеренный ток, А
@@ -65,7 +69,7 @@ class ProtocolScpi_Ael83xx:
     # 0=MODE ----------------------
     SOURCE_MODE = "SOURCE:MODE {}"
     VARIANTS__MODE = [
-        'CCL', 'CCH',
+        'CCL', 'CCH',   # CCL def!
         'CVL', 'CVH',
         'CRL', 'CRH',
         'CP',

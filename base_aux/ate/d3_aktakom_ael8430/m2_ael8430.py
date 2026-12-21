@@ -35,7 +35,7 @@ class AktakomAel8340_SerialTextScpi(DevConn_SerialText):
         result = dict()
         result['IDN'] = self._query(ProtocolScpi_Ael83xx.IDN)
         result['VER_SCPI'] = self._query(ProtocolScpi_Ael83xx.VER_SCPI)
-        result['VER_HARD'] = self._query(ProtocolScpi_Ael83xx.VER_HARD)
+        # result['VER_HARD'] = self._query(ProtocolScpi_Ael83xx.VER_HARD)   # нет такого!!!
         return result
 
     # ==================================================================================================================
