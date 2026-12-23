@@ -1,20 +1,32 @@
 import time
+import pytest
 from base_aux.ate.d3_aktakom_ael8430.m2_ael8430 import AktakomAel8340_SerialTextScpi
 
 
 # ======================================================================================================================
 class Test_Aktakom:
     def test_1__get_detected__first(self):
-        dev = AktakomAel8340_SerialTextScpi.get_detected__first()
-        assert dev is not None
+        with AktakomAel8340_SerialTextScpi.get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
+            dev.beep()
 
     def test_2__get_ids(self):
         with AktakomAel8340_SerialTextScpi.get_detected__first() as dev:
             assert dev is not None
             print(f"-" * 100)
 
+            print(f"{dev._query__all('*IDN?;SYST:VERS?')=}")
+            dev.beep()
+
+    def test_2__several_(self):
+        with AktakomAel8340_SerialTextScpi.get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
+
             print(f"{dev.get_ids()=}")
             dev.beep()
+
     def test_3__meas(self):
         with AktakomAel8340_SerialTextScpi.get_detected__first() as dev:
             assert dev is not None
@@ -28,19 +40,44 @@ class Test_Aktakom:
             print(f"-" * 100)
             dev.beep()
 
-    # def test_3__meas(self):
-    #     with AktakomAel8340_SerialTextScpi.get_detected__first() as dev:
-    #         assert dev is not None
-    #         print(f"-" * 100)
-    #
-    #         print(f"{dev.measure_a()=}")
-    #         print(f"{dev.measure_v()=}")
-    #         print(f"{dev.measure_r()=}")
-    #         print(f"{dev.measure_p()=}")
-    #
-    #         print(f"-" * 100)
-    #         dev.beep()
+    @pytest.mark.parametrize("kwargs", [
+        dict(remote=True),
+        dict(rwlock=True),
+        dict(local=True),
+    ])
+    def test_4__locks(self, kwargs):
+        with AktakomAel8340_SerialTextScpi.get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
 
+            print(f"select {kwargs=}")
+            assert dev.control_lock(**kwargs)
+            assert dev.beep()
+            input("press Enter! ...")
+
+    @pytest.mark.parametrize("kwargs", [
+        # FIXME: ВНЕСТИ ТЕ ЗНАЧЕНИЯ ЧТО ЕСТЬ СЕЙЧАС ДЛЯ СОХРАНЕНИЯ!!! И ПРОВЕРИТЬ реальную защиту и отключение
+        dict(lev=8),
+        dict(delay=2),
+        dict(state=True),
+        dict(clear=True),
+    ])
+    def test_5__ocp(self, kwargs):
+        with AktakomAel8340_SerialTextScpi.get_detected__first() as dev:
+            assert dev is not None
+            print(f"-" * 100)
+
+            print(f"select {kwargs=}")
+            assert dev.control_ocp(**kwargs)
+            assert dev.beep()
+            input("press Enter! ...")
+
+
+# ======================================================================================================================
+# ======================================================================================================================
+# ======================================================================================================================
+# ======================================================================================================================
+# ======================================================================================================================
 # ======================================================================================================================
 class Test0_Examples:
     def test1__show_common(self):

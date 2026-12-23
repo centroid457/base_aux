@@ -1,3 +1,5 @@
+import json
+
 from base_aux.ate.d3_aktakom_ael8430.m1_protocol import ProtocolScpi_Ael83xx
 from base_aux.ate.m1_devconn import DevConn_SerialText
 from base_aux.aux_eq.m4_eq_valid3_derivatives import *
@@ -40,6 +42,77 @@ class AktakomAel8340_SerialTextScpi(DevConn_SerialText):
 
     # ==================================================================================================================
     # USER METHs
+
+    def get_all_params(self) -> dict[str, str | int | float]:
+        settings = {
+            # IDN
+            "SYST:VERS?": None,
+            "*IDN?": None,
+
+            # OCP
+            "CURR:PROT:LEV {}": None,       # [0] порог защиты по току
+            "CURR:PROT:DELay {}": None,     # [0] задержка срабатывания
+            "CURR:PROT:STATe {}": None,  # [0] ON|OFF
+
+            #
+            "SOURCE:MODE {}": None,
+            "SOURCE:FUNC {}": None,
+
+            # ----------------------------------------------------------------------------------------------------------
+            # subsyst-1=CURR
+            "CURR:LIM {}": None,
+            "CURR:LEV {}": None,
+            "CURR:LEV:TRIG {}": None,
+            "CURR:TLEV {}": None,
+            "CURR:SLEW:POS {}": None,
+            "CURR:SLEW:NEG {}": None,
+
+            # subsyst-2=VOLT
+            "VOLT:LIM {}": None,
+            "VOLT:LEV {}": None,
+            "VOLT:LEV:TRIG {}": None,
+            "VOLT:TLEV {}": None,
+            "VOLT:SLEW:POS {}": None,
+            "VOLT:SLEW:NEG {}": None,
+
+            # subsyst-3=RES
+            "RES:LIM {}": None,
+            "RES:LEV {}": None,
+            "RES:LEV:TRIG {}": None,
+            "RES:TLEV {}": None,
+            "RES:SLEW:POS {}": None,
+            "RES:SLEW:NEG {}": None,
+
+            # subsyst-4=POW
+            "POW:LIM {}": None,
+            "POW:LEV {}": None,
+            "POW:LEV:TRIG {}": None,
+            "POW:TLEV {}": None,
+            "POW:SLEW:POS {}": None,
+            "POW:SLEW:NEG {}": None,
+
+            # ----------------------------------------------------------------------------------------------------------
+            # trig-1=TRIG
+            "TRIGger:SOURce {}": None,
+            "TRIGger:DELay {}": None,
+            "TRIGger:FUNCtion {}": None,
+            "INITiate:CONTinuous {}": None,
+
+            # trig-2=TRANS
+            "TRANS:STATe {}": None,
+            "TRANS:SOURCE_MODE {}": None,
+            "TRANS:LTIME {}": None,
+            "TRANS:HTIME {}": None,
+            "TRANS:RTIM {}": None,
+            "TRANS:FTIM {}": None,
+        }
+        for cmd in settings:
+            value = self._query(cmd.replace(" {}", "?"))
+            settings[cmd] = value
+
+        print(json.dumps(settings, indent=2))
+
+    # ------------------------------------------------------------------------------------------------------------------
     def reset_defaults(self) -> bool:
         return self._write_w_validation(ProtocolScpi_Ael83xx.RST)
 
@@ -47,7 +120,7 @@ class AktakomAel8340_SerialTextScpi(DevConn_SerialText):
         return self._write_w_validation(ProtocolScpi_Ael83xx.BEEP)
 
     def selftest(self) -> bool:
-        # FIXME: - кажется этого нет!
+        # FIXME: - кажется этого нет! хотя команда отрабатывает без ошибки!
         return self._query__bool(ProtocolScpi_Ael83xx.SELFTEST)
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -178,7 +251,7 @@ class AktakomAel8340_SerialTextScpi(DevConn_SerialText):
             if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_INIT_IMM): return False
 
         if call:
-            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_CALL): return False
+            if not self._write_w_validation(ProtocolScpi_Ael83xx.TRIG_CALL_IMM): return False
         if abort:
             if not self._write_w_validation(ProtocolScpi_Ael83xx.ABORT_TRIG_TRANS): return False
 
